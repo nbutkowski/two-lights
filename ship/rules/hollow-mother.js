@@ -13,7 +13,7 @@ import { floorOf, limbsOf, seek, spawnEnemy, wingsOpen } from './combat.js';
 import { solidAt } from './sea.js';
 import { say } from './story.js';
 
-const HITS = 36, COOLS = { after: 2, by: .03 };     // so many shots warm her through; out of the light for so long she starts to cool, by so much a second
+const HITS = 28, COOLS = { after: .5, by: .12 };    // so many shots warm her through; out of the light for so long she starts to cool, by so much a second: it is a light held on her, not a count
 const BASKS = 5, BASKS_AT = 140, STILL_WARM = .3;    // how long she basks, and how near the lantern she comes to do it; and how warm she still is when she shuts her wings with every sac she had
 const CIRCLE = { out: 210, sway: 70, drawn: 60, ahead: .45, speed: [165, 135, 115, 95], comes: 520 };   // how far from the lantern, in and out of that, and how much nearer warm through; how fast, by sacs left; farther off than `comes` she comes straight back
 const SWELL = 1.1, EVERY = [0, 3, 3.8, 4.6];       // how long a sac swells before it does its thing; and from one sac's thing to the next one's, by sacs left
@@ -126,7 +126,7 @@ export function hollowMotherMind(st, e, go, near) {
     if (e.modeT <= 0 && left <= SWOOP.back && !e.back) { e.back = true; e.mode = 'windup'; e.modeT = REAR; e.tele = .05; st.events.push({ e: 'rear', x: e.x, y: e.y }); }
     else if (e.modeT <= 0) { e.back = false; e.mode = 'stun'; e.modeT = SWOOP.spent; }
   }
-  else if (e.swooped) { e.swooped = e.back = false; shuts(e, left, e.mawOpen); e.swoopT = SWOOP.every[left]; circles(st, e, go, sacs, near); }   // her swoop landed: she goes round again
+  else if (e.swooped) { e.swooped = e.back = false; shuts(e, left, 0); e.swoopT = SWOOP.every[left]; circles(st, e, go, sacs, near); }   // her swoop landed: it knocks the warmth out of her, and she goes round again
   else if (e.mawOpen >= 1) { still(go); e.mode = 'bask'; e.modeT = BASKS; sacs.forEach(z => { z.mode = 'bare'; z.tele = 0; }); st.events.push({ e: 'bask', x: e.x, y: e.y }); }
   else circles(st, e, go, sacs, near);
   if (wingsOpen(e)) e.kept = e.hp; else e.hp = e.kept = Math.max(e.hp, e.kept || 0);   // and shut, nothing that is eating at her gets any further either

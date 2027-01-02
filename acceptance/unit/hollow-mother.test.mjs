@@ -69,6 +69,21 @@ test('she never opens on a timer alone: left unlit for a minute she stays shut, 
   assert.equal(m.hp, D.hp);
 });
 
+test('warming her is a light held on her, not a count of hits: a light that leaves her for a few seconds has most of it to do again', () => {
+  const { st, m } = ground(); shine(st, m, 6, () => m.mawOpen >= .7); const warm = m.mawOpen; assert.ok(warm >= .7 && warm < 1, `the light warmed her to ${warm}`);
+  run(st, .4, { each: () => { quiet(st); } }); assert.ok(m.mawOpen > warm - .02, 'a light that only flickered off her lost what it had done');
+  run(st, 4, { each: () => { quiet(st); } }); assert.ok(m.mawOpen < warm / 2, `four seconds out of the light left her at ${m.mawOpen.toFixed(2)} of ${warm.toFixed(2)}`);
+  assert.equal(m.mode, '', 'she opened her wings all the same');
+});
+
+test('a swoop that lands knocks the warmth out of her: the light has it all to do again', () => {
+  const { st, m } = ground(); burst(st, m, 'spit'); st.ship.inv = 0; let n = 0, hurt = false;
+  run(st, 30, { each: events => { quiet(st); st.ship.shieldA = Math.atan2(st.ship.y - m.y, st.ship.x - m.x);   // the shield is turned away from her
+    if (n++ % 10 === 0 && m.mawOpen < .6 && m.mode === '') damageEnemy(st, m, 1, m.x, m.y); if (names(events).includes('hurt')) hurt = true; return !hurt; } });
+  assert.equal(hurt, true, 'no swoop landed'); run(st, 1.2, { each: () => { quiet(st); } });
+  assert.equal(m.mawOpen, 0, `she kept ${m.mawOpen} of her warmth`); assert.equal(wingsOpen(m), false);
+});
+
 test('while she basks a shot lands on the sac it is nearest, and a sac shot off takes its share of her strength with it', () => {
   const { st, m } = ground(); bask(st, m);
   const s = sac(st, 'wisps'); damageEnemy(st, m, 3, s.x, s.y);
