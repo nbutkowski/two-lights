@@ -1,10 +1,16 @@
 /* The Hollow Mother, in the lagoon of the Shallows: a moth the Dark hollowed out, with three sacs of its brood hung on her.
-   She circles the lantern the way a moth circles a lamp, her wings shut round the sacs, and shut nothing hurts her or them: a shot only warms her
-   (damageEnemy() in combat.js). Kept in the light she warms through, and then she opens her wings to it and basks, and the sacs are bare. Left out
-   of the light she cools. Each sac does one thing, after it has swollen: one spits, one hatches wisps, one hatches hunters. Shoot a sac off and
-   that thing is gone, and a share of her strength with it. With a sac gone she swoops as well: she rears, and comes straight through where the
-   ship was. A swoop that ends on the shield or in the rock leaves her reeling, wings open, and one that meets nothing leaves her spent for a moment, wings open too. With no sac left there is only the hollow in her, and
-   she swoops again and again. When the last of the Dark is burnt out of her she does not die: she wakes.
+   She circles the lantern the way a moth circles a lamp, her wings shut round the sacs, and shut nothing gets at her or them: a shot only warms
+   her (damageEnemy() in combat.js), and fire and barbs go out. A light held on her warms her through, and then she opens her wings to it and
+   basks, and the sacs are bare. Left out of the light as she goes idly round, she cools, so it is a light kept on her and not a count of shots.
+   Each sac does one thing, after it has swollen: one spits, one hatches wisps, one hatches a hunter that dives once. Shoot a sac off and that
+   thing is gone, and a share of her strength with it.
+   With a sac gone she swoops as well. She comes round to the side the shield is not turned to, rears there, and comes straight through where the
+   ship was: a shield left where it was never meets her, and a hand on it can turn it to her in the second she rears. What the swoop gives the
+   crew depends on two of them at once. Met on the shield, or flown into the rock, with a light on her as she strikes, she is dazzled and reels
+   with her wings open; with no light on her the shield only throws her back and the rock only stops her for a moment. A swoop that meets nothing
+   leaves her spent for a second, wings open. One that lands knocks the warmth out of her. Down to her last sac she swoops in twos.
+   With no sac left there is only the hollow in her, and it is burnt out a share at a time: each opening takes one share and no more, and she
+   cries out, shuts her wings and comes again. When the last of the Dark is burnt out of her she does not die: she wakes.
    Her warmth is sent to other devices as her gauge, `mawOpen` (snapshot.js): how far she is from opening. */
 import { TAU, adiff, clamp, rnd } from '../../engine/math.js';
 import { kindOf } from '../content/shadows.js';
@@ -53,8 +59,12 @@ function sacDoes(st, s, left, ship) {
   s.mouth = .5;
 }
 
-// a hunter of her brood has one dive in it: when that is over, whether it landed, missed or was met, the hunter bursts
-function broodIsSpent(st, e) { for (const z of st.enemies) if (z.brood === e.id) { if (z.mode === 'dive') z.dived = true; else if (z.dived) z.hp = 0; } }
+// a hunter of her brood has one dive in it: when that is over, whether it landed, missed or was met, the hunter bursts.
+// And it never dives unannounced: it is not ready until it has shown, from its place, the half second of warning a hunter gives (hunterMind() in minds.js)
+const WARNS = .49;
+function broodIsSpent(st, e) {
+  for (const z of st.enemies) if (z.brood === e.id) { if (z.mode === 'dive') z.dived = true; else if (z.dived) z.hp = 0; else if (!(z.tele > 0) && z.cool < WARNS) z.cool = WARNS; }
+}
 
 // the sacs take turns: one swells, does its thing, and after a while the next one swells
 function sacsTakeTurns(st, e, go, sacs, { dt, ship }) {

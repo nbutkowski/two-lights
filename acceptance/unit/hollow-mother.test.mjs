@@ -126,11 +126,13 @@ test('a sac swells for a second before it does its thing, and the swelling is on
   assert.ok(took >= 1 && took <= 1.5, `a spit came ${took} s after its sac began to swell`);
 });
 
-test('a hunter hatched from her sac dives once: whether it lands, misses or is met on the shield, it bursts when the dive is over', () => {
-  const { st, m } = ground(); st.ship.inv = 0; let dived = 0, lived = 0, hurts = 0, born = 0;
-  run(st, 40, { each: events => { st.enemies = st.enemies.filter(e => e.type !== 'wisp'); st.blobs.length = 0; const h = st.enemies.find(e => e.type === 'hunter'); hurts += events.filter(e => e.e === 'hurt').length;
-    if (h && !h.seen) { h.seen = true; born++; dived = lived = 0; } if (h && h.mode === 'dive') dived += DT; else if (h && dived) lived += DT; assert.ok(lived < .5, 'a hunter of hers dived, and was still about half a second after'); } });
-  assert.ok(born >= 2, `${born} hunters hatched in 40 s`); assert.ok(hurts <= born, `${born} hunters hurt the ship ${hurts} times`);
+test('a hunter hatched from her sac dives once, and shows it first: whether the dive lands, misses or is met on the shield, the hunter bursts when it is over', () => {
+  const { st, m } = ground(); st.ship.inv = 0; let dived = 0, lived = 0, hurts = 0, born = 0, told = 0;
+  run(st, 60, { each: events => { st.enemies = st.enemies.filter(e => e.type !== 'wisp'); st.blobs.length = 0; const h = st.enemies.find(e => e.type === 'hunter'); hurts += events.filter(e => e.e === 'hurt').length;
+    if (h && !h.seen) { h.seen = true; born++; dived = lived = told = 0; } if (h && h.mode !== 'dive' && !dived) told = Math.max(told, h.tele || 0);
+    if (h && h.mode === 'dive') { if (!dived) assert.ok(told > .8, `a hunter of hers dived having shown ${told.toFixed(2)} of its tell`); dived += DT; } else if (h && dived) lived += DT;
+    assert.ok(lived < .5, 'a hunter of hers dived, and was still about half a second after'); } });
+  assert.ok(born >= 3, `${born} hunters hatched in a minute`); assert.ok(hurts <= born, `${born} hunters hurt the ship ${hurts} times`);
 });
 
 test('her last sac does its thing more often than one of three does, but not so often that a light cannot be kept on her: five seconds apart and more', () => {
@@ -138,6 +140,20 @@ test('her last sac does its thing more often than one of three does, but not so 
   const three = ground(), one = ground(); burst(one.st, one.m, 'spit'); burst(one.st, one.m, 'wisps'); one.st.ship.shieldA = 0;
   const all = every(three.st), last = every(one.st);
   assert.ok(all > 4 && all < 5.2, `with three sacs, one swells every ${all.toFixed(1)} s`); assert.ok(last > 5 && last < 9.5, `the last sac swells every ${last.toFixed(1)} s`);
+});
+
+test('what her swoop asks of the shield the sea has asked already: a hunter of the coves comes round to the side the shield is not turned to, shows it is about to dive, and dives in a straight line that a shield turned to it throws back', () => {
+  const dives = turned => {
+    const { st } = ground({ closed: false }); st.ship.inv = 0; const h = spawnEnemy(st, 'hunter', st.ship.x + Math.cos(st.ship.shieldA) * 300, st.ship.y + Math.sin(st.ship.shieldA) * 300); h.cool = 5;   // (it has time to get to its place before it is ready)
+    let told = 0, off = null, hurt = false; const from = () => Math.atan2(h.y - st.ship.y, h.x - st.ship.x);
+    run(st, 14, { each: events => { told = Math.max(told, h.tele || 0); if (names(events).includes('dive')) { off = Math.abs(adiff(from(), st.ship.shieldA)); return false; } } });
+    assert.ok(off !== null, 'the hunter never dived');
+    run(st, 1.2, { each: events => { if (turned) st.ship.shieldA = from(); if (names(events).includes('hurt')) hurt = true; } });
+    return { told, off, hurt };
+  };
+  const left = dives(false), met = dives(true);
+  assert.ok(left.off > SHIELD_ARC / 2, `it dived from ${left.off.toFixed(2)} off the middle of the shield`); assert.ok(left.told > .5, 'it dived without showing it'); assert.equal(left.hurt, true, 'a dive at the open side did not land');
+  assert.equal(met.hurt, false, 'a dive met on the shield landed');
 });
 
 test('whole, she never swoops. With a sac gone she rears for more than a second, and then swoops straight at where the ship was', () => {
