@@ -5,7 +5,7 @@ import { ctx, glow, pad, screen } from '../../engine/screen.js';
 import { STICK_R, stickKnob, touch } from '../../engine/stick.js';
 import { actionAt, actionRest } from '../content/actions.js';
 import { GEMS } from '../content/gems.js';
-import { ETYPES, kindOf } from '../content/shadows.js';
+import { ETYPES, isGuardian, kindOf } from '../content/shadows.js';
 import { CREW_COLORS, FIREFLY, SHIP_MAX, STATION, STATIONS } from '../content/tuning.js';
 import { BRASS, SERIF, palFor, plaque, wrapText } from './brushes.js';
 import { drawMotes, drawTrunks } from './forest.js';
@@ -33,7 +33,7 @@ function bossTell(b) {
   if (b.mode === 'gape') return `${name} drags you in`;
   if (b.mode === 'windup') return `${name} winds up`;
   if (b.mode === 'charge') return `${name} is charging!`;
-  if (b.mode === 'stun' || b.mode === 'stunned') return `${name} reels`;
+  if (b.mode === 'stun') return `${name} reels`;
   if (b.mode === 'fall') return `${name} goes under`;
   if (D.maw && D.limbs) return b.mode === 'open' ? `${name}\u2019s maw is open` : `${name}\u2019s maw is shut`;   // hers opens when the crew opens it, not on a clock
   if (D.rime) return b.mode === 'mark' ? `${name} scores the ice` : b.mode === 'glide' ? `${name} glides` : b.mode === 'call' ? `${name} lifts a lamp` : b.mode === 'hide' ? `${name} is in the ice` : `${name} keeps her door`;
@@ -91,7 +91,7 @@ function drawSonar({ v, t, R, px, py, s, station, walking }) {
         if (e.mode === 'hide' || ETYPES[e.type].rooted || e.mode === 'flee') return;
         const d = dist(e.x, e.y, s.x, s.y); if (d > 1200) return; threats++;
         const hot = e.mode === 'dive' || e.mode === 'charge' || e.mode === 'windup' || e.tele > .3;
-        mark(e.x, e.y, e.type === 'boss' ? '#ece0ff' : hot ? '#ff8fb0' : '#c496ff', e.type === 'boss' ? 9 : (e.type === 'mine' || e.type === 'spore') ? 3.5 : 5.5, hot ? '255,120,160' : e.type === 'boss' ? '196,150,255' : null);
+        mark(e.x, e.y, isGuardian(e) ? '#ece0ff' : hot ? '#ff8fb0' : '#c496ff', isGuardian(e) ? 9 : (e.type === 'mine' || e.type === 'spore') ? 3.5 : 5.5, hot ? '255,120,160' : isGuardian(e) ? '196,150,255' : null);
       });
       if (v.boss) { label = bossTell(v.boss); labelCol = '#ffd3e4'; }
       else label = threats ? `lookout · ${threats} shadow${threats === 1 ? '' : 's'} near` : 'lookout · the water is quiet';

@@ -43,13 +43,13 @@ test('the Warrens has a shellback in it, past the carapace: a crew meets one bef
 test('a shellback charges like a carapace: it rears for most of a second, and a charge met with the shield leaves it cracked', () => {
   const st = warrens(), e = shellback(st, 240); e.cool = .05; st.ship.shieldA = 0;
   const heard = run(st, 3); assert.ok(heard.indexOf('rear') >= 0 && heard.indexOf('lunge') > heard.indexOf('rear')); assert.ok(heard.includes('crack'));
-  assert.equal(e.mode, 'stunned'); assert.ok(e.crack > 0);
+  assert.equal(e.mode, 'stun'); assert.ok(e.crack > 0);
 });
 
 test('a shellback that runs into the bark is cracked by it, as the Shell King is', () => {
   const st = warrens(), e = shellback(st); let x = e.x; while (!solidAt(st, x + 40, e.y)) x += 10;
   Object.assign(e, { x: x - 130, mode: 'charge', modeT: .6, dvx: 1, dvy: 0, vx: 560, vy: 0, face: 0 }); Object.assign(st.ship, { x: e.x - 500 });
-  const heard = run(st, .6); assert.ok(heard.includes('crack'), 'the bark did not crack it'); assert.equal(e.mode, 'stunned'); assert.ok(e.crack > 1.5);
+  const heard = run(st, .6); assert.ok(heard.includes('crack'), 'the bark did not crack it'); assert.equal(e.mode, 'stun'); assert.ok(e.crack > 1.5);
 });
 
 test('a shellback that cannot see the ship goes under the ground after it; the ground shakes for a second or more where it will come up, and a ship still there is thrown', () => {
@@ -67,8 +67,8 @@ test('under the ground nothing touches it, and it touches nothing', () => {
 
 test('a ship that is gone from where a shellback comes up leaves it on its back, cracked, and then a shot from any side hurts it', () => {
   const st = warrens(), e = hidden(st); let moved = false;
-  const heard = run(st, 8, at => { if (e.mode === 'rumble' && !moved) { at.x += 220; moved = true; } if (e.mode === 'stunned') return false; });
-  assert.ok(heard.includes('erupt') && heard.includes('crack')); assert.equal(e.mode, 'stunned'); assert.ok(e.crack > 1.5, 'it is not cracked for long enough to use');
+  const heard = run(st, 8, at => { if (e.mode === 'rumble' && !moved) { at.x += 220; moved = true; } if (e.mode === 'stun') return false; });
+  assert.ok(heard.includes('erupt') && heard.includes('crack')); assert.equal(e.mode, 'stun'); assert.ok(e.crack > 1.5, 'it is not cracked for long enough to use');
   const hp = e.hp; e.face = Math.atan2(st.ship.y - e.y, st.ship.x - e.x); st.bullets.push({ id: st.nextId++, x: e.x + Math.cos(e.face) * 10, y: e.y + Math.sin(e.face) * 10, vx: -Math.cos(e.face) * 500, vy: -Math.sin(e.face) * 500, life: 1, k: 'plain', dmg: 1 });
   run(st, .1); assert.ok(e.hp < hp, 'a shot from the front was turned, with it on its back');
 });

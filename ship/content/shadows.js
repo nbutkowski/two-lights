@@ -78,6 +78,10 @@ export const BOSS_DEF = {
 // what is true of this shadow: a guardian's own traits, or its kind's
 export const kindOf = e => BOSS_DEF[e.variant] || ETYPES[e.type];
 
+export const isGuardian = e => e.type === 'boss';
+// the guardian of a sea, or of a view of it, while it is there. `like`: only one of which this is true
+export const guardianOf = (sea, like = () => true) => sea.enemies.find(e => isGuardian(e) && like(e));
+
 export const STATIC = Object.fromEntries(Object.keys(ETYPES).filter(k => ETYPES[k].stays).map(k => [k, 1]));
 export const STATIC_CH = { ...Object.fromEntries(Object.keys(ETYPES).filter(k => ETYPES[k].letter).map(k => [ETYPES[k].letter, k])), K: 'barnacle' };   // K is a barnacle that leaves a husk
 

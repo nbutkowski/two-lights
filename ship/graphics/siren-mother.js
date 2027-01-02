@@ -5,7 +5,7 @@
    and the water runs in to her. Screaming, her eyes are slits, her mouth is as wide as her face and her hair stands out from her. */
 import { TAU, clamp } from '../../engine/math.js';
 import { glow } from '../../engine/screen.js';
-import { ETYPES, kindOf } from '../content/shadows.js';
+import { ETYPES, guardianOf, kindOf } from '../content/shadows.js';
 import { los } from '../rules/sea.js';
 import { CRY, screamLasts, screamRing } from '../rules/siren-mother.js';
 import { leafPath } from './brushes.js';
@@ -176,7 +176,7 @@ function into(m, t) {
    it stood; it weeps while its stump is dark, and burns when its stump is lit. And her scream: a bright ring going out from her, with barbs that
    point the way it is going; the wall of the choir, where it turns; and the echo coming back, broken and in the choir's colour */
 export function drawSirenMarks(g, v, t) {
-  const m = v.enemies.find(e => e.type === 'boss' && kindOf(e).turns && !e.lurk); if (!m || m.sink > .3) return;
+  const m = guardianOf(v, e => kindOf(e).turns && !e.lurk); if (!m || m.sink > .3) return;
   g.save();
   for (const e of v.enemies) {
     if (!ETYPES[e.type].lit) continue;

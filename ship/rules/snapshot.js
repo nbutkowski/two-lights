@@ -1,7 +1,7 @@
 /* The sea as others see it. hostView() is what the device running the sea draws; snapshot() is what it sends; guestView() turns the last few
    snapshots back into the same shape as hostView(). A new piece of state that guests must see goes in all three. */
 import { clamp, lerp, lerpAngle } from '../../engine/math.js';
-import { kindOf } from '../content/shadows.js';
+import { guardianOf, kindOf } from '../content/shadows.js';
 import { DOOR_GROUPS } from '../content/tuning.js';
 import { cloaked } from './combat.js';
 import { logLine } from './log.js';
@@ -37,7 +37,7 @@ export function snapshot(st, line, waiting) {
     no: st.nestOpen ? 1 : 0, bd: st.bossDead ? 1 : 0, ar: st.arena ? [Math.round(st.arena.x), Math.round(st.arena.y), st.arena.r, st.arenaClosed ? 1 : 0] : 0,
     stt: st.phase !== 'play' ? [r1(st.stats.time), st.stats.hurt, st.stats.dark, st.stats.swaps, st.stats.kills, st.stats.dashes] : 0, jl: st.phase === 'end' ? logLine(st.log) : undefined,
     cu: line,
-    bi: (() => { const b = st.enemies.find(e => e.type === 'boss'); return b ? [r1(b.cool), r1(b.modeT || 0), b.mode || '', b.variant, b.exposed > 0 ? 1 : 0, b.crack > 0 ? 1 : 0, r2(gauge(b)), r2(b.roar || 0)] : 0; })(),
+    bi: (() => { const b = guardianOf(st); return b ? [r1(b.cool), r1(b.modeT || 0), b.mode || '', b.variant, b.exposed > 0 ? 1 : 0, b.crack > 0 ? 1 : 0, r2(gauge(b)), r2(b.roar || 0)] : 0; })(),
     sc: st.scene[0] || 0,
     sk: r2(st.shake), ht: r2(st.hurtT), pz: waiting,
   };

@@ -4,7 +4,7 @@
    A pillar may hold a firefly, or be one of a guardian's (`of`): the Winter Mother has three great ones, and is the last one herself. */
 import { TAU, clamp, dist, rnd } from '../../engine/math.js';
 import { PILLAR, SIEGES } from '../content/pillars.js';
-import { ETYPES, kindOf } from '../content/shadows.js';
+import { ETYPES, isGuardian, kindOf } from '../content/shadows.js';
 import { FIREFLY } from '../content/tuning.js';
 import { spawnEnemy } from './combat.js';
 import { los, solidAt } from './sea.js';
@@ -55,7 +55,7 @@ function thawed(st, p) {
   p.free = true; p.lit = false; p.heat = 1; p.siege = null;
   if (f && f.status === FIREFLY.CAGED) { f.status = FIREFLY.LOOSE; f.x = ship.x; f.y = ship.y; }   // loose, and on the ship: it is gathered in this same step
   st.enemies.forEach(e => {
-    const d = dist(e.x, e.y, p.x, p.y); if (e.mode === 'hide' || e.type === 'boss' || kindOf(e).rooted || d > PILLAR.burst + e.r) return;
+    const d = dist(e.x, e.y, p.x, p.y); if (e.mode === 'hide' || isGuardian(e) || kindOf(e).rooted || d > PILLAR.burst + e.r) return;
     if (ETYPES[e.type].hp <= 1) { e.hp = 0; return; }
     e.vx = (e.x - p.x) / (d || 1) * 420; e.vy = (e.y - p.y) / (d || 1) * 420; e.stun = Math.max(e.stun, 1.2); if (e.mode === 'glide' || e.mode === 'dive') { e.mode = ''; e.modeT = 1.5; }
   });

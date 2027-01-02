@@ -1,7 +1,7 @@
 /* What each shadow does with itself.
    A mind is given the sea, the shadow, `go` (where the ship is from here, and where this shadow wants to go) and `near` (what everyone needs to know this step). */
 import { TAU, adiff, dist, lerp, lerpAngle, rnd } from '../../engine/math.js';
-import { ETYPES } from '../content/shadows.js';
+import { ETYPES, isGuardian } from '../content/shadows.js';
 import { CELL, FIREFLY } from '../content/tuning.js';
 import { bossPhase, hurtShip, inLight, lightNear, seek, spawnEnemy } from './combat.js';
 import { GUARDIAN_MINDS, guardianAsleep, guardianBlink, guardianHeart, guardianRoar } from './guardians.js';
@@ -130,7 +130,7 @@ function carapaceMind(st, e, go, { dt, ship }) {
     e.cool -= dt; if (e.cool <= 0 && go.d < 340 && los(st, e.x, e.y, ship.x, ship.y)) { e.mode = 'windup'; e.modeT = .85; st.events.push({ e: 'rear', x: e.x, y: e.y }); }
   } else if (e.mode === 'windup') { e.face = Math.atan2(go.uy, go.ux); go.tx = -go.ux * .4; go.ty = -go.uy * .4; e.modeT -= dt; if (e.modeT <= 0) { e.mode = 'charge'; e.modeT = .6; e.dvx = Math.cos(e.face); e.dvy = Math.sin(e.face); st.events.push({ e: 'lunge', x: e.x, y: e.y }); } }
   else if (e.mode === 'charge') { go.tx = e.dvx; go.ty = e.dvy; go.speed = 560; go.lock = true; e.modeT -= dt; if (e.modeT <= 0) { e.mode = 'stalk'; e.cool = 2.6; } }
-  else if (e.mode === 'stunned') { go.tx = go.ty = 0; e.modeT -= dt; if (e.modeT <= 0) { e.mode = 'stalk'; e.cool = 1.5; } }
+  else if (e.mode === 'stun') { go.tx = go.ty = 0; e.modeT -= dt; if (e.modeT <= 0) { e.mode = 'stalk'; e.cool = 1.5; } }
 }
 
 function siphonMind(st, e, go, { dt, ship }) {
@@ -182,7 +182,7 @@ export function drawnToLight(st, e, go, lure) {
 const MINDS = { wisp: wispMind, hunter: hunterMind, shade: shadeMind, spitter: spitterMind, magpie: magpieMind, lurker: lurkerMind, barnacle: barnacleMind, husk: huskMind, carapace: carapaceMind, shellback: shellbackMind, siphon: siphonMind, trumpet: trumpetMind, cold: coldMind, brood: broodMind, spore: sporeMind, skater: skaterMind, flurry: flurryMind, sac: sacMind };
 
 export function mindOf(st, e) {
-  if (e.type !== 'boss') return MINDS[e.type];
+  if (!isGuardian(e)) return MINDS[e.type];
   if (e.lurk) return guardianAsleep;
   if (e.heart) return guardianHeart;
   if (e.roar > 0 || bossPhase(st, e)) return guardianRoar;

@@ -1,7 +1,7 @@
 /* The crew's hands on the ship: walking, aiming, firing, flying, and going dark. */
 import { adiff, clamp, dist, lerp, lerpAngle, norm, rnd } from '../../engine/math.js';
 import { gTier, helmOf, helmProfile, lightOf, upTo } from '../content/gems.js';
-import { STATIC, kindOf } from '../content/shadows.js';
+import { STATIC, guardianOf, isGuardian, kindOf } from '../content/shadows.js';
 import { CUR_SPEED, DASH_SPEED, DASH_T, FIREFLY, LANTERN_ARC, LIGHT_MAX, REGEN_EVERY, SHIELD_TURN, SHIP_MAX, SHIP_R, STATION, ST_POS, WALL_HURT, ZERO } from '../content/tuning.js';
 import { act, restActions } from './actions.js';
 import { damageEnemy, hurtShip, riseBoss } from './combat.js';
@@ -112,7 +112,7 @@ function leaveWake(st, sp, dt) { const hg = st.gems[STATION.HELM], H = hg && HEL
 function burnThrough(st, dt) {
   const { ship } = st, hg = st.gems[STATION.HELM], hT = gTier(hg), hk = hg ? hg.k : '', { power = 1, reach = 14, feeds } = helmOf(hk).dash || {}, dmg = (1.5 + .5 * (hg ? hT : 1)) * power * dt / DASH_T;
   st.enemies.forEach(e => {
-    if (e.type === 'boss' || dist(e.x, e.y, ship.x, ship.y) >= SHIP_R + e.r + reach) return;
+    if (isGuardian(e) || dist(e.x, e.y, ship.x, ship.y) >= SHIP_R + e.r + reach) return;
     const was = e.hp > 0; damageEnemy(st, e, dmg); e.burn = Math.max(e.burn, 1.5);
     if (feeds && was && e.hp <= 0) feedPhoenix(st, e, hT);
   });
@@ -169,10 +169,10 @@ export function goDark(st, { ship }) {
     ship.vx = ship.vy = 0; ship.light = LIGHT_MAX; ship.inv = 2.5; ship.regen = 0;
     st.blobs.length = 0; st.bullets.length = 0; st.queue.length = 0; st.chunks.length = 0; st.slime.length = 0; st.webs.length = 0; st.torches.length = 0; ship.drone = null; ship.mass = 0; ship.dash = 0;
     st.enemies = st.enemies.filter(e => STATIC[e.type] || (e.type === 'magpie' && st.ff.some(f => f.status === FIREFLY.STOLEN && f.by === e.id)));
-    st.enemies.forEach(e => { if (STATIC[e.type]) { e.x = e.sx; e.y = e.sy; e.vx = e.vy = 0; e.tx = undefined; if (e.type === 'boss') { e.mode = ''; e.exposed = 0; } Object.assign(e, kindOf(e).rests); } });
+    st.enemies.forEach(e => { if (STATIC[e.type]) { e.x = e.sx; e.y = e.sy; e.vx = e.vy = 0; e.tx = undefined; if (isGuardian(e)) { e.mode = ''; e.exposed = 0; } Object.assign(e, kindOf(e).rests); } });
     st.ambientT = 10;
     if (heart) Object.assign(heart, { mode: 'heart', heartT: 0, gust: null, cool: 2 });
-    else if (inRing) { const was = st.enemies.find(e => e.type === 'boss'); st.enemies = st.enemies.filter(e => e.type !== 'boss' && e.of === undefined); const now = riseBoss(st, was || true); if (was) st.ff.forEach(f => { if (f.status === FIREFLY.STOLEN && f.by === was.id) f.by = now.id; }); }   // the scenario is strung again: the guardian back in the nest, the ring open
+    else if (inRing) { const was = guardianOf(st); st.enemies = st.enemies.filter(e => !isGuardian(e) && e.of === undefined); const now = riseBoss(st, was || true); if (was) st.ff.forEach(f => { if (f.status === FIREFLY.STOLEN && f.by === was.id) f.by = now.id; }); }   // the scenario is strung again: the guardian back in the nest, the ring open
   }
 }
 

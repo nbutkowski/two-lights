@@ -6,7 +6,7 @@ import { ctx, screen, shipScreen } from '../../engine/screen.js';
 import { STICK_R, steering, stickKnob, touch } from '../../engine/stick.js';
 import { actionAt, actionRest } from '../content/actions.js';
 import { nextSea, seaDef } from '../content/journey.js';
-import { BOSS_DEF } from '../content/shadows.js';
+import { BOSS_DEF, guardianOf } from '../content/shadows.js';
 import { FIREFLY, SHIELD_R, STATION } from '../content/tuning.js';
 import { fmtT } from '../rules/log.js';
 import { BRASS, SERIF, plaque, rule } from './brushes.js';
@@ -36,7 +36,7 @@ export function drawHurt({ v }) {
 }
 
 export function drawGuardianBar({ v }) {
-  const boss = v.enemies.find(e => e.type === 'boss' && !e.lurk);
+  const boss = guardianOf(v, e => !e.lurk);
   if (boss) {
     const UI = TV ? 1.8 : 1, w = Math.min(300 * UI, screen.cssW - 40), x = (screen.cssW - w) / 2, y = 10 + 4 * UI;
     plaque(ctx, x - 12, y - 8, w + 24, 36 * UI);

@@ -9,7 +9,7 @@
    passes, and met on the shield it is thrown back at her. Her throat is bare until the scream is spent, and that is the only time she can be finished. Her strength gone, she goes under slowly, and everything of hers goes with her. */
 import { adiff, clamp, dist, rnd } from '../../engine/math.js';
 import { gTier, lightOf, upTo } from '../content/gems.js';
-import { ETYPES, kindOf } from '../content/shadows.js';
+import { ETYPES, guardianOf, isGuardian, kindOf } from '../content/shadows.js';
 import { CUR_SPEED, HOLD_MAX, SHIELD_R, SHIP_MAX, SHIP_R, SHIP_RESP, STATION } from '../content/tuning.js';
 import { floorOf, hurtShip, limbsOf, spawnEnemy } from './combat.js';
 import { los, solidAt } from './sea.js';
@@ -25,13 +25,13 @@ export const CRY = { burns: 18, gasp: 1.1, first: .3, speed: 260, wall: 560, rin
 const HIDDEN = 5, BROOD = 3, FAR = 560;              // a ship out of her sight, or so far off, for so long is sent for, while fewer than so many hunters are about
 const FALL = { burst: .12, stills: 1.2 };            // as she goes under: what is hers bursts one thing at a time, and the eye comes to rest
 
-const mother = enemies => enemies.find(e => e.type === 'boss' && kindOf(e).turns && !e.lurk);
+const mother = sea => guardianOf(sea, e => kindOf(e).turns && !e.lurk);
 const stumpsOf = (st, e) => st.enemies.filter(z => z.of === e.id && ETYPES[z.type].lit);
 const hears = (st, from, ship) => los(st, from.x, from.y, ship.x, ship.y);   // a voice reaches only what it can see
 /* how hard the water of the eye turns, 0 to 1: it stirs when two trumpets are left, and turns in earnest from then on. Not while she sleeps, and not
    once she is going under. Takes the rules' shadows or a view's, so the picture can ask too */
 export function eyeTurn(enemies) {
-  const m = mother(enemies); if (!m || m.mode === 'fall') return 0;
+  const m = mother({ enemies }); if (!m || m.mode === 'fall') return 0;
   return STIR[enemies.filter(e => e.type === kindOf(m).limbs.type).length] || 0;
 }
 export const eyeTurns = enemies => eyeTurn(enemies) > 0;
@@ -48,7 +48,7 @@ export function screamRing(u, r) {
 // what her water does to the ship: a singing trumpet drags it to her, and the turning eye carries it round her. The trumpet drags only a ship it can
 // see, and the eye carries only a ship she can: behind a pillar the song is broken and the water is still. Gives how it is carried
 export function sirenWater(st, dt) {
-  const m = mother(st.enemies), { ship } = st, none = [0, 0]; if (!m || m.hp <= 0) return none;
+  const m = mother(st), { ship } = st, none = [0, 0]; if (!m || m.hp <= 0) return none;
   const D = kindOf(m), d = dist(m.x, m.y, ship.x, ship.y); if (d < 1) return none;
   const ox = (ship.x - m.x) / d, oy = (ship.y - m.y) / d, horn = d < D.maw.reach && limbsOf(st, m).find(t => t.job === 'pull' && t.mode === 'sing');
   if (horn && hears(st, horn, ship)) { ship.vx -= ox * DRAG * dt; ship.vy -= oy * DRAG * dt; }
@@ -58,7 +58,7 @@ export function sirenWater(st, dt) {
 
 // the turning eye at each place, as a share of a stream's speed. Null while the eye is still
 function eyeAt(st) {
-  const m = mother(st.enemies); if (!m || !m.turn) return null;
+  const m = mother(st); if (!m || !m.turn) return null;
   const k = kindOf(m).turns * m.turn / CUR_SPEED, { reach } = kindOf(m).maw;
   return (x, y) => { const d = dist(m.x, m.y, x, y); return d > 1 && d < reach ? [-(y - m.y) / d * k, (x - m.x) / d * k] : null; };
 }
@@ -66,7 +66,7 @@ function eyeAt(st) {
 /* Her water as a helm has to reckon with it: a current at each place, as a share of a stream's speed. The turning eye, and, while the trumpet that
    pulls is singing, a stream to her as strong as a helm has to steer to stand still in its drag. Null while her water is still */
 export function eyeFlow(st) {
-  const m = mother(st.enemies); if (!m) return null;
+  const m = mother(st); if (!m) return null;
   const eye = eyeAt(st), horn = limbsOf(st, m).find(t => t.job === 'pull' && t.mode === 'sing'), k = DRAG / (SHIP_MAX * SHIP_RESP) * SHIP_MAX / CUR_SPEED, { reach } = kindOf(m).maw; if (!eye && !horn) return null;
   return (x, y) => {
     const d = dist(m.x, m.y, x, y), c = eye && eye(x, y), dragged = horn && d > 1 && d < reach && los(st, horn.x, horn.y, x, y); if (!c && !dragged) return null;
@@ -122,7 +122,7 @@ export function sirenKeeps(st, e) {
   }
   if (T.lit && of && of.fell) { st.events.push({ e: 'pop', x: e.x, y: e.y, big: true }); e.faded = true; return false; }   // it withers with her, and is not counted twice
   if (T.lit && of && !of.fell) { e.hp = T.hp; if (e.mode === 'sing') { e.mode = 'lit'; st.events.push({ e: 'lit', x: e.x, y: e.y, job: e.job }); } return true; }
-  if (e.type !== 'boss' || !kindOf(e).falls || e.fell === 'under') return false;
+  if (!isGuardian(e) || !kindOf(e).falls || e.fell === 'under') return false;
   if (!e.fell) fall(st, e);
   e.hp = 1; return true;
 }

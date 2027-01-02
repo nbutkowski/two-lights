@@ -10,7 +10,7 @@ import { adiff, clamp, dist, rnd } from '../../engine/math.js';
 import { kindOf } from '../content/shadows.js';
 import { helmProfile } from '../content/gems.js';
 import { LIGHT_MAX, SHIP_R, STATION } from '../content/tuning.js';
-import { floorOf, hurtShip, limbsOf, seek, spawnEnemy } from './combat.js';
+import { floorOf, hurtShip, limbsOf, seek, spawnEnemy, still } from './combat.js';
 import { collide, los, solidAt } from './sea.js';
 import { cue, say } from './story.js';
 
@@ -209,14 +209,14 @@ function roundTheShield(st, e, { ship, openSide, arc }) {
 function charges(st, e, go, near) {
   const { dt, ship } = near;
   if (e.mode === 'windup') {
-    go.tx = go.ty = 0; go.lock = true; e.vx = e.vy = 0; e.modeT -= dt;   // reared, it stands where it is: the run it chose is the run it takes
+    still(go); e.vx = e.vy = 0; e.modeT -= dt;   // reared, it stands where it is: the run it chose is the run it takes
     if (e.modeT > SHELL.aim || e.dvx === undefined) { const lx = ship.x + ship.vx * .2 - e.x, ly = ship.y + ship.vy * .2 - e.y, lm = Math.hypot(lx, ly) || 1; e.dvx = lx / lm; e.dvy = ly / lm; }
     if (e.modeT <= 0) { e.mode = 'charge'; e.modeT = SHELL.charge; e.charged = true; e.hurtWas = st.stats.hurt; st.events.push({ e: 'lunge', x: e.x, y: e.y }); }
   } else if (e.mode === 'charge') {
     go.tx = e.dvx; go.ty = e.dvy; go.speed = SHELL.speed; go.lock = true; e.modeT -= dt;
     if (e.modeT <= 0) { e.mode = ''; e.cool = SHELL.every; e.charged = false; }
   } else {
-    if (e.round) { go.tx = go.ty = 0; go.lock = true; e.vx = e.vy = 0; } else hover(st, e, go, near, 300, 110);   // out of the dark where it has a clear run, it stays there
+    if (e.round) { still(go); e.vx = e.vy = 0; } else hover(st, e, go, near, 300, 110);   // out of the dark where it has a clear run, it stays there
     e.cool -= dt;
     if (e.cool > 0 || go.d > SHELL.from || !los(st, e.x, e.y, ship.x, ship.y)) { if (e.cool <= 0) e.round = false; return; }
     // it will not rear at the shield. With the shield turned its way it goes round through the dark, and rears where it comes out, wherever the shield is by then:
@@ -292,7 +292,7 @@ function breathes(st, e, { dt, ship, arc }) {
    A mote that gets through costs a light, throws the ship back, and the heart has to be filled again from the start */
 export function heartMind(st, e, go, near) {
   const { dt, ship } = near, A = st.arena;
-  go.tx = go.ty = 0; go.lock = true; e.vx = e.vy = 0; e.roar = Math.max(0, e.roar - dt); e.mouth = .35 + .25 * Math.sin(st.time * 4); e.tele = 0; e.bare = false;
+  still(go); e.vx = e.vy = 0; e.roar = Math.max(0, e.roar - dt); e.mouth = .35 + .25 * Math.sin(st.time * 4); e.tele = 0; e.bare = false;
   st.queue.length = 0; st.ambientT = Math.max(st.ambientT, 30);   // nothing comes out of the dark while the heart is open, not even the wisps that wander every sea
   if (A && st.arenaClosed) { const k = Math.min(1, dt * 4); e.x += (A.x - e.x) * k; e.y += (A.y - e.y) * k; }   // where there is water all round it
   const through = breathes(st, e, near), inside = dist(e.x, e.y, ship.x, ship.y) < e.r * HEART.ring;
@@ -317,7 +317,7 @@ export function lastDarkMind(st, e, go, near) {
     if (!e.reel) Object.assign(e, { mode: '', exposed: 0, cool: 1.2 });
   }
   else if (e.mode === 'stun') { lies(e, go, dt); e.modeT -= dt; if (e.modeT <= 0) Object.assign(e, { mode: '', cool: Math.max(e.cool, SHELL.every * .6), charged: false }); }
-  else if (e.mode === 'gape') { go.tx = go.ty = 0; go.lock = true; if (!worn || worn.job !== 'maw' || !worn.mode) e.mode = ''; }
+  else if (e.mode === 'gape') { still(go); if (!worn || worn.job !== 'maw' || !worn.mode) e.mode = ''; }
   else if (!worn) bare(st, e, go, near);
   else if (worn.job === 'shell') charges(st, e, go, near);
   else if (worn.job === 'maw') { const s = seek(st, e, ship.x, ship.y), far = go.d > 340 ? 1 : 0; go.tx = s.x * far; go.ty = s.y * far; go.speed = 60; }   // it has no need to come close

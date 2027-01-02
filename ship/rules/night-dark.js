@@ -11,9 +11,9 @@
    too, and in a light it charges twice running.
    Burnt to half, it runs, and every lighthouse in its sea is lit. */
 import { adiff, clamp, dist } from '../../engine/math.js';
-import { kindOf } from '../content/shadows.js';
+import { guardianOf, kindOf } from '../content/shadows.js';
 import { FIREFLY, FREED_R, LIGHT_MAX, PALL, SHIP_R } from '../content/tuning.js';
-import { bossSpot, cloaked, floorOf, inFreedLight, limbsOf, seek, spawnEnemy } from './combat.js';
+import { bossSpot, cloaked, floorOf, inFreedLight, limbsOf, seek, spawnEnemy, still } from './combat.js';
 import { lightEveryLighthouse } from './lighthouses.js';
 import { los, solidAt } from './sea.js';
 import { shieldArc } from './stations.js';
@@ -32,7 +32,6 @@ const EDGE = 24, TURNS_ON = 420;                          // how far outside a l
 
 // the freed light this place is in, if it is burning
 const freedLightAt = (st, x, y) => st.freed.find(f => !(f.out > 0) && dist(f.x, f.y, x, y) < FREED_R);
-const still = go => { go.tx = go.ty = 0; go.lock = true; };
 
 // a cage has been shot open: its light burns where it stood, the lantern has one of its own back, and what guarded the cage comes out
 export function freeLight(st, cage) {
@@ -48,7 +47,7 @@ export function freeLight(st, cage) {
 export function freedLightsBurn(st, { dt }) {
   if (!st.freed.length) return;
   for (const f of st.freed) f.out = Math.max(0, f.out - dt);
-  const e = st.enemies.find(z => z.type === 'boss' && !!kindOf(z).thief); if (!e) return;
+  const e = guardianOf(st, z => !!kindOf(z).thief); if (!e) return;
   e.litT = !e.mode && inFreedLight(st, e.x, e.y) ? (e.litT || 0) + dt : 0;
   if (e.litT > LINGERS && e.stun > 0) e.stun = 0;
 }

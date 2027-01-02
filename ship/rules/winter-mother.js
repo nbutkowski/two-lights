@@ -12,7 +12,7 @@
    Her numbers: ship/content/winter.js. */
 import { TAU, adiff, clamp, dist } from '../../engine/math.js';
 import { GREAT, LAST, LAST_SIEGE } from '../content/pillars.js';
-import { BOSS_DEF, ETYPES, kindOf } from '../content/shadows.js';
+import { BOSS_DEF, ETYPES, guardianOf, kindOf } from '../content/shadows.js';
 import { LIGHT_MAX, SHIELD_R } from '../content/tuning.js';
 import { FLURRIES, LAMP_AT, RIME, WIND, WINTER, lampBearing as bearing, ringPlaces } from '../content/winter.js';
 import { floorOf, limbsOf, spawnEnemy } from './combat.js';
@@ -24,7 +24,7 @@ import { say } from './story.js';
 const FOREVER = 1e9;   // how long she reels, as floorOf() asks it: her last share is never to be had by shooting
 const HOME_BY = 7;      // at the last she is at the middle of her hall by so long, or stops where she is
 
-const mother = st => st.enemies.find(e => e.type === 'boss' && kindOf(e).rime);
+const mother = st => guardianOf(st, e => kindOf(e).rime);
 const hallOf = (st, e) => st.arena || { x: e.sx, y: e.sy, r: 720 };
 const herLast = (st, e) => st.pillars.find(p => p.great === 2 && p.of === e.id);
 

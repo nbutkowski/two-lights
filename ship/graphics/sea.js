@@ -2,7 +2,7 @@
 import { TAU, clamp, dist, hash, lerp, lerpAngle } from '../../engine/math.js';
 import { DARK_RES, ctx, dark, dctx, glow, particles, quality, rings } from '../../engine/screen.js';
 import { lightOf } from '../content/gems.js';
-import { kindOf } from '../content/shadows.js';
+import { guardianOf, kindOf } from '../content/shadows.js';
 import { CELL, FIREFLY, FREED_R } from '../content/tuning.js';
 import { los, solidAt } from '../rules/sea.js';
 import { eyeTurn } from '../rules/siren-mother.js';
@@ -75,7 +75,7 @@ export function drawCurrents({ lv, t, c0, c1, r0, r1 }) {
 // None in rock, and none where she cannot see: behind a pillar the water is still
 export function drawTurningEye({ v, t, seen }) {
   const turn = eyeTurn(v.enemies); if (!turn || !v.arena) return;
-  const m = v.enemies.find(e => e.type === 'boss'), speed = kindOf(m).turns * turn, A = v.arena;
+  const m = guardianOf(v), speed = kindOf(m).turns * turn, A = v.arena;
   ctx.strokeStyle = `rgba(159,243,236,${(.1 + .14 * turn).toFixed(3)})`; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath();
   for (let R = 150; R < A.r * 2; R += 96) {
     const n = Math.floor(TAU * R / 110);

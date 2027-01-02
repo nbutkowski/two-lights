@@ -3,6 +3,7 @@ import { TV } from '../../engine/device.js';
 import { TAU, dist } from '../../engine/math.js';
 
 import { GEMS } from '../content/gems.js';
+import { isGuardian } from '../content/shadows.js';
 import { CELL, DOOR_CH, DOOR_GROUPS, FIREFLY, FREED_R } from '../content/tuning.js';
 import { $ } from '../../engine/dom.js';
 import { guide, pingGuide } from './guide.js';
@@ -92,7 +93,7 @@ export function drawMini(v) {
   lv.gems.forEach((gm, i) => { if (!v.gemTaken || !v.gemTaken[i]) dot(gm.x, gm.y, GEMS[gm.k].col, 1.6); });
   lv.checkpoints.forEach((c, i) => dot(c.x, c.y, v.cps[i] ? '#8ad7ff' : '#4a6090', 1.3));
   dot(lv.nestC.x, lv.nestC.y, v.nestOpen ? '#ffe4aa' : 'rgba(255,228,170,0.45)', 2.2);
-  v.enemies.forEach(e => { if (e.mode !== 'hide' && (e.type === 'boss' || dist(e.x, e.y, v.ship.x, v.ship.y) < 900)) dot(e.x, e.y, 'rgba(220,120,255,0.8)', e.type === 'boss' ? 3 : 1); });
+  v.enemies.forEach(e => { if (e.mode !== 'hide' && (isGuardian(e) || dist(e.x, e.y, v.ship.x, v.ship.y) < 900)) dot(e.x, e.y, 'rgba(220,120,255,0.8)', isGuardian(e) ? 3 : 1); });
   fog.seen[Math.floor(v.ship.y / CELL) * lv.cols + Math.floor(v.ship.x / CELL)] = 1;
   dot(v.ship.x, v.ship.y, '#ffffff', 2.4);
   pingGuide(g, v, px, nowM);

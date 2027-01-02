@@ -1,7 +1,7 @@
 /* What each action does when it is asked for and ready. Says whether it happened: then it has to rest. Names and times are in ship/content/actions.js. */
 import { dist } from '../../engine/math.js';
 import { actionAt, actionRest } from '../content/actions.js';
-import { ETYPES, kindOf } from '../content/shadows.js';
+import { ETYPES, isGuardian, kindOf } from '../content/shadows.js';
 import { DASH_SPEED, DASH_T, STATION } from '../content/tuning.js';
 
 // in the direction of the push, or dead ahead with the stick at rest
@@ -16,7 +16,7 @@ function dash(st, inp, mag) {
 const BRACE_R = 210;
 function brace(st) {
   const { ship } = st, away = (o, speed) => { const d = dist(o.x, o.y, ship.x, ship.y); if (d > BRACE_R + (o.r || 0)) return false; o.vx = (o.x - ship.x) / (d || 1) * speed; o.vy = (o.y - ship.y) / (d || 1) * speed; return true; };
-  st.enemies.forEach(e => { if (e.mode !== 'hide' && !(e.swallowed > 0) && !kindOf(e).rooted && away(e, kindOf(e).heavy || e.type === 'boss' ? 160 : 460)) { e.stun = Math.max(e.stun, e.type === 'boss' ? 0 : .5); if (ETYPES[e.type].brittle) e.hp = 0; } });   // what is brittle does not come back
+  st.enemies.forEach(e => { if (e.mode !== 'hide' && !(e.swallowed > 0) && !kindOf(e).rooted && away(e, kindOf(e).heavy || isGuardian(e) ? 160 : 460)) { e.stun = Math.max(e.stun, isGuardian(e) ? 0 : .5); if (ETYPES[e.type].brittle) e.hp = 0; } });   // what is brittle does not come back
   st.blobs.forEach(b => away(b, 260));
   st.events.push({ e: 'brace', x: ship.x, y: ship.y, r: BRACE_R }); return true;
 }

@@ -5,7 +5,7 @@
    SHIELDS  turns     a blob meets the shield; true if it flies on  meets    a shadow is pushed off by the shield       digested   a swallowed shadow is gone
             works     every step */
 import { dist, rnd } from '../../engine/math.js';
-import { ETYPES } from '../content/shadows.js';
+import { ETYPES, isGuardian } from '../content/shadows.js';
 import { SHIELD_R, SHIP_MAX } from '../content/tuning.js';
 import { addTorch, addWeb, burst, damageEnemy, flakShards, igniteNear, nearestShadow } from './combat.js';
 
@@ -44,12 +44,12 @@ const emberBursts = (st, b, except) => burst(st, b.x, b.y, 70 + 22 * b.tier, 2, 
 export const LIGHTS = {
   ember: { strikes: emberBursts, hitsRock(st, b) { emberBursts(st, b, null); } },
   net: {
-    strikes(st, b, e) { addWeb(st, e.x, e.y, b.tier); e.stuck = Math.max(e.stuck || 0, e.type === 'boss' ? .25 : .9); e.webT = b.tier; },
+    strikes(st, b, e) { addWeb(st, e.x, e.y, b.tier); e.stuck = Math.max(e.stuck || 0, isGuardian(e) ? .25 : .9); e.webT = b.tier; },
     ends(st, b, x, y) { addWeb(st, x, y, b.tier); },
   },
   ice: {
     // colder with every hit: slow, and at the third it stands still for a moment
-    strikes(st, b, e) { e.chill = (e.slow > 0 && e.chill || 0) + 1; e.slow = Math.max(e.slow, 1.6 + .4 * b.tier); e.cold = true; if (e.chill < 3) return; e.chill = 0; e.stun = Math.max(e.stun, (e.type === 'boss' ? .2 : .7) + .15 * b.tier); st.events.push({ e: 'freeze', x: e.x, y: e.y }); },
+    strikes(st, b, e) { e.chill = (e.slow > 0 && e.chill || 0) + 1; e.slow = Math.max(e.slow, 1.6 + .4 * b.tier); e.cold = true; if (e.chill < 3) return; e.chill = 0; e.stun = Math.max(e.stun, (isGuardian(e) ? .2 : .7) + .15 * b.tier); st.events.push({ e: 'freeze', x: e.x, y: e.y }); },
   },
   flare: {
     strikes(st, b, e) { if (ETYPES[e.type].heavy) addTorch(st, b.x, b.y, b.tier); else { e.flare = 3.5 + b.tier; e.flareCt = b.tier; st.events.push({ e: 'lantern', x: e.x, y: e.y }); } },
@@ -66,7 +66,7 @@ export const LIGHTS = {
 
 // flown into a shadow: the harder the faster. at: how it lies from the ship
 function ram(st, e, { ax, ay }, { ship, shieldTier, shipSpeed }) {
-  const hurt = .6 + .5 * shieldTier + shipSpeed / SHIP_MAX * (1 + .6 * shieldTier); damageEnemy(st, e, e.type === 'boss' ? hurt * .4 : hurt, ship.x + ax * SHIELD_R, ship.y + ay * SHIELD_R);
+  const hurt = .6 + .5 * shieldTier + shipSpeed / SHIP_MAX * (1 + .6 * shieldTier); damageEnemy(st, e, isGuardian(e) ? hurt * .4 : hurt, ship.x + ax * SHIELD_R, ship.y + ay * SHIELD_R);
   e.vx = ax * 360; e.vy = ay * 360; st.events.push({ e: 'spike', x: ship.x + ax * SHIELD_R, y: ship.y + ay * SHIELD_R });
 }
 const toRim = (b, ship, { nx, ny }) => { b.x = ship.x + nx * (SHIELD_R + 12); b.y = ship.y + ny * (SHIELD_R + 12); };

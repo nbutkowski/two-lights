@@ -1,6 +1,6 @@
 /* What the ship and the shadows do to each other: harm, traps, light, and new shadows. */
 import { TAU, dist, rnd } from '../../engine/math.js';
-import { BOSS_DEF, ETYPES, kindOf } from '../content/shadows.js';
+import { BOSS_DEF, ETYPES, isGuardian, kindOf } from '../content/shadows.js';
 import { CELL, FREED_R, INVUL } from '../content/tuning.js';
 import { inLighthouseLight } from './lighthouses.js';
 import { los, solidAt } from './sea.js';
@@ -22,9 +22,9 @@ export function damageEnemy(st, e, dmg, x, y) {
   if (K.loosens && !(e.crack > 0)) dmg = 0;                 // and a plate until it is loose
   if (dmg <= 0) { st.events.push({ e: 'clank', x: x === undefined ? e.x : x, y: y === undefined ? e.y : y }); return; }
   if (e.type === 'spore' && e.mode === 'bloom') return;            // too late once it has bloomed
-  if (e.type === 'boss' && e.exposed > 0) dmg *= 3;
-  if (e.stuck > 0) dmg *= e.type === 'boss' ? 1.25 : 1.8;                         // wrapped in web: everything bites deeper
-  if (e.type === 'boss' && e.roar > 0) dmg *= .1;                                 // roaring: nothing much gets through
+  if (isGuardian(e) && e.exposed > 0) dmg *= 3;
+  if (e.stuck > 0) dmg *= isGuardian(e) ? 1.25 : 1.8;                         // wrapped in web: everything bites deeper
+  if (isGuardian(e) && e.roar > 0) dmg *= .1;                                 // roaring: nothing much gets through
   e.hp -= dmg; e.flash = .14;
   e.hp = Math.max(e.hp, floorOf(st, e));
   if (e.type === 'magpie' && e.mode !== 'flee') { e.mode = 'flee'; e.fleeT = 1.2; }
@@ -119,6 +119,9 @@ export function seek(st, e, tx, ty) {
   }
   return { x: dx, y: dy };
 }
+
+// for a mind: this shadow stays where it is, at once and not by drifting to a stop
+export const still = go => { go.tx = go.ty = 0; go.lock = true; };
 
 export function addWeb(st, x, y, ct) { if (solidAt(st, x, y)) return; st.webs.push({ id: st.nextId++, x, y, life: 7 + 2.5 * (ct || 1), life0: 7 + 2.5 * (ct || 1), ct: ct || 1 }); if (st.webs.length > 14) st.webs.shift(); st.events.push({ e: 'web', x, y }); }
 export function addTorch(st, x, y, ct) { st.torches.push({ id: st.nextId++, x, y, life: 5 + 2 * (ct || 1), life0: 5 + 2 * (ct || 1) }); if (st.torches.length > 5) st.torches.shift(); st.events.push({ e: 'torch', x, y }); }

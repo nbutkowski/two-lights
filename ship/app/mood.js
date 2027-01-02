@@ -1,6 +1,6 @@
 /* What the soundtrack should be doing. */
 import { dist } from '../../engine/math.js';
-import { STATIC } from '../content/shadows.js';
+import { STATIC, guardianOf } from '../content/shadows.js';
 import { MUSIC, audio } from './audio.js';
 import { session } from './session.js';
 
@@ -14,7 +14,7 @@ export function updateMusic(v, now) {
   if (v && session.running) {
     if (v.phase === 'victory') m = 'victory';
     else if (v.phase === 'theft') m = 'theft';
-    else if (v.enemies.some(e => e.type === 'boss' && e.mode !== 'flee')) m = 'boss';
+    else if (guardianOf(v, e => e.mode !== 'flee')) m = 'boss';
     else {
       let near = 0; for (const e of v.enemies) if (!STATIC[e.type] && e.mode !== 'hide' && e.type !== 'mine' && dist(e.x, e.y, v.ship.x, v.ship.y) < 700) near++;
       if (near >= 2) { m = 'combat'; musicQuietSince = now; }

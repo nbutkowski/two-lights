@@ -14,9 +14,9 @@
    cries out, shuts her wings and comes again. When the last of the Dark is burnt out of her she does not die: she wakes.
    Her warmth is sent to other devices as her gauge, `mawOpen` (snapshot.js): how far she is from opening. */
 import { TAU, adiff, clamp, rnd } from '../../engine/math.js';
-import { kindOf } from '../content/shadows.js';
+import { guardianOf, kindOf } from '../content/shadows.js';
 import { LIGHT_MAX } from '../content/tuning.js';
-import { floorOf, limbsOf, seek, spawnEnemy, wingsOpen } from './combat.js';
+import { floorOf, limbsOf, seek, spawnEnemy, still, wingsOpen } from './combat.js';
 import { solidAt } from './sea.js';
 import { say } from './story.js';
 
@@ -34,7 +34,6 @@ const SWOOP = { speed: 430, lasts: .85, spent: 1.1, every: [7, 7.5, 10.5], twos:
 const DIM = { below: 3, pace: .5 };                    // a moth comes to a bright lamp: with fewer lights than this left in the lantern, the time to her next swoop and to her sacs' next turn runs at this pace
 
 const HOLLOW = 3;                                    // in how many goes the hollow is burnt out: one opening takes one share of it and no more
-const still = go => { go.tx = go.ty = 0; go.lock = true; };
 const strength = (D, left) => D.hp * (D.floor + (1 - D.floor) * left / D.limbs.jobs.length);   // what she has while so many sacs are left
 const hollowLeft = (D, burnt) => strength(D, 0) * (HOLLOW - burnt) / HOLLOW;   // what is left of the hollow when so many shares of it are burnt out
 
@@ -167,7 +166,7 @@ export function hollowMotherMind(st, e, go, near) {
 }
 
 // for the copilot: she has reared at the ship, or is on her way, and only a shield turned to her will meet her
-export const swoopsAt = st => st.enemies.find(e => e.type === 'boss' && !!kindOf(e).basks && (e.mode === 'windup' || e.mode === 'charge')) || null;
+export const swoopsAt = st => guardianOf(st, e => !!kindOf(e).basks && (e.mode === 'windup' || e.mode === 'charge')) || null;
 
 // the last of the Dark is burnt out of her: every shadow it made bursts, the lantern is full again, and where she fell there is a moth, awake
 export function motherWakes(st, e) {

@@ -6,6 +6,7 @@ import { makeLog } from '../../engine/log.js';
 import { net } from '../../engine/net.js';
 import { quality } from '../../engine/screen.js';
 import { RELEASE } from '../content/releases.js';
+import { guardianOf } from '../content/shadows.js';
 import { ask } from './ask.js';
 import { toast } from './screens.js';
 import { session } from './session.js';
@@ -18,7 +19,7 @@ export const log = DEBUG ? makeLog({ hide }) : null;
 // what is the case now. A line is written when one of these changes
 function nowIs() {
   const st = session.state, view = session.view, links = net.links();
-  return { mode: device.mode || 'none', sea: (view && view.sea) || '', guardian: !!(st ? st.bossSpawned : view && view.enemies.some(e => e.type === 'boss')), 'quality step': quality.level, 'cool running': quality.cool,
+  return { mode: device.mode || 'none', sea: (view && view.sea) || '', guardian: !!(st ? st.bossSpawned : view && guardianOf(view)), 'quality step': quality.level, 'cool running': quality.cool,
     quiet: links.map((c, i) => net.quiet(i) ? i + 1 : 0).filter(Boolean).join(' and ') };
 }
 let was = {};

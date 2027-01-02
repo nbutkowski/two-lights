@@ -8,9 +8,9 @@
    about, each twice running; the ground comes up with him, in clods thrown at a ship that got clear.
    When he falls he does not burst: the Dark goes out of him, the lamps he used to mend light again, and what is left is Horace. */
 import { TAU, adiff, clamp, dist } from '../../engine/math.js';
-import { BOSS_DEF, ETYPES, kindOf } from '../content/shadows.js';
+import { BOSS_DEF, ETYPES, isGuardian, kindOf } from '../content/shadows.js';
 import { CELL } from '../content/tuning.js';
-import { damageEnemy, floorOf, hurtShip, limbsOf, pickSpawnPoint, seek, spawnEnemy } from './combat.js';
+import { damageEnemy, floorOf, hurtShip, limbsOf, pickSpawnPoint, seek, spawnEnemy, still } from './combat.js';
 import { los, solidAt } from './sea.js';
 import { say } from './story.js';
 import { doorMiddle } from './world.js';
@@ -32,13 +32,13 @@ const LAMP = { first: .7, every: .55 };                      // after he falls: 
 // how far round from the way he faces a plate sits
 export const sideOf = job => SIDE[job];
 // does this guardian wear plates? Takes a shadow of the rules or of a view
-export const wearsPlates = e => e.type === 'boss' && !!kindOf(e).limbs && !!ETYPES[kindOf(e).limbs.type].loosens;
+export const wearsPlates = e => isGuardian(e) && !!kindOf(e).limbs && !!ETYPES[kindOf(e).limbs.type].loosens;
 // the plate a shot would strike that lands there, or nothing where he is bare
 const plateAt = (st, e, x, y) => { const round = adiff(Math.atan2(y - e.y, x - e.x), e.face), job = Math.abs(round) <= TAU / 6 ? 'brow' : round < 0 ? 'left' : 'right'; return limbsOf(st, e).find(p => p.job === job); };
 // the plate that comes loose next: they go in the order his kind names them
 const nextPlate = (st, e) => kindOf(e).limbs.jobs.map(job => limbsOf(st, e).find(p => p.job === job)).find(Boolean);
 // dazed, or reeling from a plate lost, he has no bite: a ship that brushes him is only pushed off
-export const harmless = e => wearsPlates(e) && (e.mode === 'stunned' || e.mode === 'reel');
+export const harmless = e => wearsPlates(e) && (e.mode === 'stun' || e.mode === 'reel');
 // would a shot from there be turned? It would by a plate that is not loose, and by the ground over him
 export const shellTurns = (st, e, x, y) => { const plate = plateAt(st, e, x, y); return e.sink > .5 || (!!plate && !(plate.crack > 0)); };
 // a place to shoot the loose plate from, so far out from him: or null when none is loose
@@ -151,7 +151,7 @@ function lieDazed(st, e, go, { dt }, stage) {
 
 // a plate has just come off. When he has his breath back he fights on, or with enough of them gone makes for his den, once
 function reel(st, e, go, { dt }, stage) {
-  go.tx = go.ty = 0; go.lock = true; e.mouth = .6; e.modeT -= dt; e.reel = Math.max(0, e.modeT); if (e.modeT > 0) return;
+  still(go); e.mouth = .6; e.modeT -= dt; e.reel = Math.max(0, e.modeT); if (e.modeT > 0) return;
   if (!makeForDen(st, e, stage)) { e.mode = ''; e.cool = .9; }
 }
 
@@ -179,13 +179,13 @@ function scoop(st, e, go, { dt, ship }, stage) {
 }
 
 function goUnder(st, e, go, { dt }) {
-  go.tx = go.ty = 0; go.lock = true; e.sink = Math.min(1, (e.sink || 0) + dt * 2.6); if (e.sink < 1) return;
+  still(go); e.sink = Math.min(1, (e.sink || 0) + dt * 2.6); if (e.sink < 1) return;
   e.mode = 'burrow'; e.modeT = UNDER.lasts; st.events.push({ e: 'burrow', x: e.x, y: e.y }); say(st, kindOf(e).lines.burrow);
 }
 
 // under the ground and after the ship; nothing touches him. The mound shows where he is
 function digToShip(st, e, go, { dt }, stage) {
-  go.tx = go.ty = 0; go.lock = true; e.sink = 1; e.vx = e.vy = 0; e.modeT -= dt;
+  still(go); e.sink = 1; e.vx = e.vy = 0; e.modeT -= dt;
   const sp = Math.min(go.d, (stage > 3 ? UNDER.faster : UNDER.speed) * dt); e.x += go.ux * sp; e.y += go.uy * sp;
   const q = e.r * .7, free = !(solidAt(st, e.x, e.y) || solidAt(st, e.x + q, e.y) || solidAt(st, e.x - q, e.y) || solidAt(st, e.x, e.y + q) || solidAt(st, e.x, e.y - q));
   if ((go.d < 44 || e.modeT <= 0) && (free || e.modeT < -1)) { e.aimed = go.d < 130; e.mode = 'rumble'; e.modeT = RUMBLE; st.events.push({ e: 'rumble', x: e.x, y: e.y }); }
@@ -193,12 +193,12 @@ function digToShip(st, e, go, { dt }, stage) {
 
 // he comes up. Under the ship, it is thrown; under nothing, where the ship was when the ground began to shake, he lands on his back, dazed
 function comeUp(st, e, go, { dt }, stage) {
-  go.tx = go.ty = 0; go.lock = true; e.sink = 1; e.vx = e.vy = 0; e.modeT -= dt; if (e.modeT > 0) return;
+  still(go); e.sink = 1; e.vx = e.vy = 0; e.modeT -= dt; if (e.modeT > 0) return;
   e.sink = 0; st.shake = Math.max(st.shake, .7); st.events.push({ e: 'erupt', x: e.x, y: e.y }); e.face = Math.atan2(go.uy, go.ux);
   if (stage > 3 && go.d >= UNDER.reach) throwClods(st, e, e.face, SPRAY);   // a ship that got clear is not clear of these without its shield turned back, or a pillar between
   if (go.d >= UNDER.reach && e.aimed) {
     const loose = nextPlate(st, e); if (loose) e.face -= SIDE[loose.job];   // on his back, and the plate that comes loose is the one turned to the ship
-    e.mode = 'stunned'; e.modeT = DAZE.miss; e.crack = DAZE.miss + LOOSE; e.dazed = true; e.again = null; st.events.push({ e: 'crack', x: e.x, y: e.y }); say(st, kindOf(e).lines.crack, true); return;
+    e.mode = 'stun'; e.modeT = DAZE.miss; e.crack = DAZE.miss + LOOSE; e.dazed = true; e.again = null; st.events.push({ e: 'crack', x: e.x, y: e.y }); say(st, kindOf(e).lines.crack, true); return;
   }
   if (go.d < UNDER.reach) hurtShip(st, -go.ux, -go.uy, 380);
   e.again = stage > 3 && !e.again ? 'sink' : null; e.mode = ''; e.cool = e.again ? CHARGE.again : go.d < UNDER.reach ? 1.5 : .8;   // with no shell left he goes under twice running
@@ -206,7 +206,7 @@ function comeUp(st, e, go, { dt }, stage) {
 
 // under the ground to his den, and the door shut behind him: the lamps that open it go dark
 function boltForDen(st, e, go, { dt }) {
-  const den = denOf(st, e); go.tx = go.ty = 0; go.lock = true; e.vx = e.vy = 0;
+  const den = denOf(st, e); still(go); e.vx = e.vy = 0;
   if (!den) { e.mode = ''; e.sink = 0; e.cool = .9; return; }
   if (e.sink < 1) { e.sink = Math.min(1, (e.sink || 0) + dt * 2.6); if (e.sink >= 1) st.events.push({ e: 'burrow', x: e.x, y: e.y }); return; }
   const d = dist(e.x, e.y, den.x, den.y), sp = Math.min(d, DEN.speed * dt); if (d > 0) { e.x += (den.x - e.x) / d * sp; e.y += (den.y - e.y) / d * sp; }
@@ -227,10 +227,10 @@ function sendHunters(st) {
 
 // shut in his den. Nothing reaches him, and he sends hunters, until the lamps are lit and the door opens on him: then the light drives him out, dazed
 function sitInDen(st, e, go, { dt }) {
-  const den = denOf(st, e); go.tx = go.ty = 0; go.lock = true; e.vx = e.vy = 0; e.sink = Math.max(0, (e.sink || 0) - dt * 2.6);
+  const den = denOf(st, e); still(go); e.vx = e.vy = 0; e.sink = Math.max(0, (e.sink || 0) - dt * 2.6);
   if (!den) { e.mode = ''; e.cool = .9; return; }
   if (st.doorOpen[den.g]) {
-    e.mode = 'stunned'; e.modeT = DAZE.caught; e.crack = DAZE.caught + LOOSE; e.dazed = true; e.sink = 0; e.face = den.out;
+    e.mode = 'stun'; e.modeT = DAZE.caught; e.crack = DAZE.caught + LOOSE; e.dazed = true; e.sink = 0; e.face = den.out;
     e.flung = { x: den.door.x - den.ux * DEN.flung * CELL, y: den.door.y - den.uy * DEN.flung * CELL };   // the light drives him out of it: he lies in the hall, in front of his door
     st.enemies.forEach(z => { if (z.type === 'hunter') { z.hp = 0; z.faded = true; st.events.push({ e: 'pop', x: z.x, y: z.y }); } }); st.queue.length = 0;   // and the hunters he called go with the dark
     st.shake = Math.max(st.shake, .5); st.events.push({ e: 'crack', x: e.x, y: e.y }); say(st, kindOf(e).lines.crack, true); return;
@@ -239,13 +239,12 @@ function sitInDen(st, e, go, { dt }) {
   e.cool -= dt; if (e.cool <= 0) { e.cool = DEN.every; sendHunters(st); }
 }
 
-const MOVES = { stunned: lieDazed, reel, windup: rear, charge, scoop, sink: goUnder, burrow: digToShip, rumble: comeUp, bolt: boltForDen, den: sitInDen };
+const MOVES = { stun: lieDazed, reel, windup: rear, charge, scoop, sink: goUnder, burrow: digToShip, rumble: comeUp, bolt: boltForDen, den: sitInDen };
 
 export function shellKingMind(st, e, go, near) {
   const D = kindOf(e), stage = 1 + D.limbs.jobs.length - limbsOf(st, e).length;   // 1: whole. 2, 3: one plate gone, two. 4: none left
   e.crack = Math.max(0, e.crack - near.dt); e.tele = 0;
   if (stage === 1) e.farT = 0;   // whole, a ship he can see he throws at, however far off: he goes under only for one that hides from him
   if (!e.dir) e.dir = e.id % 2 ? 1 : -1;
-  if (e.mode === 'stun') e.mode = 'stunned';
   (MOVES[e.mode] || prowl)(st, e, go, near, stage);
 }

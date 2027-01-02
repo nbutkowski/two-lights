@@ -1,7 +1,7 @@
 /* What every shadow looks like. A new kind needs a line in PORTRAITS. */
 import { TAU, clamp, dist, hash } from '../../engine/math.js';
 import { ctx, glow } from '../../engine/screen.js';
-import { BOSS_DEF, ETYPES, kindOf } from '../content/shadows.js';
+import { BOSS_DEF, ETYPES, guardianOf, isGuardian, kindOf } from '../content/shadows.js';
 import { sideOf, wearsPlates } from '../rules/shell-king.js';
 import { SERIF, blobPath, leafPath } from './brushes.js';
 import { drawColdLamp, drawFlurry, drawWinterMother } from './mere.js';
@@ -190,7 +190,7 @@ let kept = 0;
    The Big Dark's grows thinner with each light it loses. Through it show the only warnings it gives in the dark: its mouth, alight while it gathers its spit,
    and the smoke it blows at a light it means to put out. When a light has done all it can, it draws the cloak about it and shuts its eyes to slits */
 function drawCloak(g, e, t, r, shipx, shipy) {
-  const big = e.type === 'boss', K = kindOf(e), cy = e.y - r * .15, m = e.mouth || 0, alpha = g.globalAlpha;
+  const big = isGuardian(e), K = kindOf(e), cy = e.y - r * .15, m = e.mouth || 0, alpha = g.globalAlpha;
   const spent = big && !!K.limbs && kept > 0 && kept < K.limbs.jobs.length && e.hpf <= K.floor + (1 - K.floor) * kept / K.limbs.jobs.length + .006;   // a guest is told its strength to two places
   if (e.cloak) {
     const breath = big && e.mode === 'breath', R = r * 1.32 * (big ? .85 + .05 * kept : 1) * (breath ? 1.12 + .06 * Math.sin(t * 14) : 1);
@@ -336,9 +336,9 @@ function drawBigDark(g, e, t, { r }) {
   // the ember at the heart: faint until the heart is open
   g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y + r * .42, heart ? r * .9 : r * .32, '255,180,90', heart ? .9 : .22 + .08 * Math.sin(t * 2)); g.globalCompositeOperation = 'source-over';
   g.fillStyle = heart ? '#fff3cf' : 'rgba(255,200,122,.6)'; g.beginPath(); g.arc(e.x, e.y + r * .42, heart ? 7 : 3.5, 0, TAU); g.fill();
-  if (e.type === 'boss' && e.exposed) { g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y, r * 1.3, '255,120,170', .5 + .3 * Math.sin(t * 9)); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#ff9ac0'; g.beginPath(); g.arc(e.x, e.y + 20, 9, 0, TAU); g.fill(); }
+  if (isGuardian(e) && e.exposed) { g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y, r * 1.3, '255,120,170', .5 + .3 * Math.sin(t * 9)); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#ff9ac0'; g.beginPath(); g.arc(e.x, e.y + 20, 9, 0, TAU); g.fill(); }
   if (e.mode === 'flee') { g.globalAlpha = clamp(e.modeT / 3, 0, 1); }
-  if (e.type === 'boss' && e.mode === 'windup') { g.strokeStyle = `rgba(255,120,160,${.5 + .5 * Math.sin(t * 25)})`; g.lineWidth = 4; cowl(); g.stroke(); }
+  if (isGuardian(e) && e.mode === 'windup') { g.strokeStyle = `rgba(255,120,160,${.5 + .5 * Math.sin(t * 25)})`; g.lineWidth = 4; cowl(); g.stroke(); }
 }
 
 function drawSkater(g, e, t) {
@@ -383,14 +383,14 @@ function drawEnemy(g, e, t, shipx, shipy) {
     g.save(); g.globalAlpha *= k; g.translate(e.x, e.y); g.scale(.6 + .4 * k, .3 + .7 * k); g.translate(-e.x, -e.y);
     drawEnemy(g, Object.assign({}, e, { sink: 0 }), t, shipx, shipy); g.restore(); return;
   }
-  if (e.type === 'boss' && e.variant && e.lurk) {
+  if (isGuardian(e) && e.variant && e.lurk) {
     // a guardian still sunk in the nest: low, dim, waiting
     const D = BOSS_DEF[e.variant], look = D.look, big = look === 'boss', k = big ? 1 : D.r / ETYPES[look].r;
     g.save(); g.globalAlpha *= .4; g.translate(e.x, e.y); g.scale(k * .9, k * .55); g.translate(-e.x, -e.y);
     drawEnemy(g, Object.assign({}, e, { type: big ? 'boss' : look, variant: big ? e.variant : undefined, r: big ? e.r : ETYPES[look].r, lurk: false }), t, shipx, shipy);
     g.restore(); glow(g, e.x, e.y, r * 1.4, '120,60,200', .2); return;
   }
-  if (e.type === 'boss' && e.variant && BOSS_DEF[e.variant].look !== 'boss') {
+  if (isGuardian(e) && e.variant && BOSS_DEF[e.variant].look !== 'boss') {
     const D = BOSS_DEF[e.variant], look = D.look, k = D.r / ETYPES[look].r;
     g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y, r * 2.2, '120,60,200', .45); g.globalCompositeOperation = 'source-over';
     g.save(); g.translate(e.x, e.y); g.scale(k, k); g.translate(-e.x, -e.y);
@@ -399,7 +399,7 @@ function drawEnemy(g, e, t, shipx, shipy) {
     g.strokeStyle = `rgba(255,210,122,${.3 + .2 * Math.sin(t * 3)})`; g.lineWidth = 2; g.setLineDash([6, 9]); g.lineDashOffset = -t * 30; g.beginPath(); g.arc(e.x, e.y, r + 12, 0, TAU); g.stroke(); g.setLineDash([]);
     return;
   }
-  if (!kindOf(e).cage && e.type !== 'cold') { g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y, r * 2.4, '120,60,200', e.type === 'boss' ? .5 : .7); g.globalCompositeOperation = 'source-over'; }   // a shadow's own violet; a caged light is no shadow
+  if (!kindOf(e).cage && e.type !== 'cold') { g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y, r * 2.4, '120,60,200', isGuardian(e) ? .5 : .7); g.globalCompositeOperation = 'source-over'; }   // a shadow's own violet; a caged light is no shadow
   g.strokeStyle = RIM; g.lineWidth = 1.6;
   (PORTRAITS[e.variant] || PORTRAITS[e.type] || drawBigDark)(g, e, t, { r, shipx, shipy });
   if (kindOf(e).cloak) drawCloak(g, e, t, r, shipx, shipy);
@@ -411,7 +411,7 @@ function drawEnemy(g, e, t, shipx, shipy) {
 
 // limbs that grow out of a guardian are hers: a root runs under the water from each to her. A cage is only kept
 function drawRoots(v, t) {
-  const of = v.enemies.find(e => e.type === 'boss' && kindOf(e).limbs && !kindOf(e).limbs.layered && !ETYPES[kindOf(e).limbs.type].cage && !ETYPES[kindOf(e).limbs.type].worn); if (!of) return;
+  const of = guardianOf(v, e => kindOf(e).limbs && !kindOf(e).limbs.layered && !ETYPES[kindOf(e).limbs.type].cage && !ETYPES[kindOf(e).limbs.type].worn); if (!of) return;
   ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.setLineDash([2, 12]);
   v.enemies.forEach(e => {
     // the root of a stump is dead and grey, until the stump is lit: then light runs down it to her
@@ -435,22 +435,22 @@ export function drawShadows({ v, s, t, seen }) {
   kept = 0; for (const e of v.enemies) if (kindOf(e).cage) kept++;
   ((BOSS_DEF[v.lv.bossKind] || {}).den ? drawHorace : drawWoken)(ctx, v, t);   // what is left of a guardian that woke: a moth, or one with a den to go home to
   v.enemies.forEach(e => {
-    if (!seen(e.x, e.y, e.r * 2.6 + (e.type === 'whirl' ? 260 : e.type === 'boss' ? 240 : e.type === 'siphon' || e.type === 'lightcage' || e.flare > 0 ? 130 : 40))) return;
+    if (!seen(e.x, e.y, e.r * 2.6 + (e.type === 'whirl' ? 260 : isGuardian(e) ? 240 : e.type === 'siphon' || e.type === 'lightcage' || e.flare > 0 ? 130 : 40))) return;
     if (e.flare > 0) { const fl = .8 + .2 * Math.sin(t * 15); ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y, 120 * fl, '255,224,138', .6); ctx.globalCompositeOperation = 'source-over'; }
     drawEnemy(ctx, e, t, s.x, s.y);
     const plated = wearsPlates(e) ? v.enemies.filter(p => p.type === kindOf(e).limbs.type) : null;   // the plates a guardian in plates still has on
     if (plated && !e.lurk && !(e.sink > .3)) { drawBareSides(ctx, e, t, plated); if (e.mode === 'scoop') drawScoop(ctx, e, t); }
-    if (e.type === 'boss' && kindOf(e).limbs && kindOf(e).limbs.layered) drawBared(ctx, e, t, v.enemies);
+    if (isGuardian(e) && kindOf(e).limbs && kindOf(e).limbs.layered) drawBared(ctx, e, t, v.enemies);
     if (e.tele > 0) {
       // about to strike: a ring closes in on it and its glow turns hot
       const u = e.tele; ctx.strokeStyle = `rgba(255,120,160,${.25 + .65 * u})`; ctx.lineWidth = 1.5 + 2.5 * u; ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 18 - 13 * u, 0, TAU); ctx.stroke();
       if (u > .55) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y, e.r * 1.8, '255,120,160', (u - .55) * 1.3); ctx.globalCompositeOperation = 'source-over'; }
     }
-    if (e.type === 'boss' && e.roar > 0) {
+    if (isGuardian(e) && e.roar > 0) {
       const u = 1 - e.roar / 1.1; ctx.strokeStyle = `rgba(230,200,255,${(1 - u) * .8})`; ctx.lineWidth = 4 * (1 - u) + 1;
       for (let k = 0; k < 3; k++) { const uu = (u + k * .33) % 1; ctx.globalAlpha = 1 - uu; ctx.beginPath(); ctx.arc(e.x, e.y, e.r + uu * 220, 0, TAU); ctx.stroke(); } ctx.globalAlpha = 1;
     }
-    if (e.type === 'boss' && e.mode === 'heart') {
+    if (isGuardian(e) && e.mode === 'heart') {
       // the heart: warm, and warmer the longer the lantern sits in it; a ring to sit inside, a ring that fills
       const pr = clamp((e.heartT || 0) / 3.5, 0, 1), rr = e.r * .6;
       ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y, e.r * (.5 + pr * 1.3), '255,210,122', .35 + .5 * pr); ctx.globalCompositeOperation = 'source-over';
@@ -458,7 +458,7 @@ export function drawShadows({ v, s, t, seen }) {
       if (pr > 0) { ctx.strokeStyle = '#fff3cf'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(e.x, e.y, rr + 9, -Math.PI / 2, -Math.PI / 2 + TAU * pr); ctx.stroke(); }
       ctx.fillStyle = '#fff3cf'; ctx.font = `700 13px ${SERIF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(pr > 0 ? 'HOLD' : 'FLY IN', e.x, e.y - rr - 18);
     }
-    if (e.type === 'boss' && !(plated && plated.some(p => p.crack)) && !(e.roar > 0) && !(e.sink > .3) && !e.lurk && (e.exposed || e.crack || (kindOf(e).maw && e.mawOpen > .5) || (kindOf(e).cloak && !e.cloak && e.mode !== 'flee'))) {
+    if (isGuardian(e) && !(plated && plated.some(p => p.crack)) && !(e.roar > 0) && !(e.sink > .3) && !e.lurk && (e.exposed || e.crack || (kindOf(e).maw && e.mawOpen > .5) || (kindOf(e).cloak && !e.cloak && e.mode !== 'flee'))) {
       drawReticle(e.x, e.y, e.r + 22, t);   // the weak point is open. On a guardian in plates that still has one on, it is the loose plate: see below
     }
     if (kindOf(e).loosens && e.crack && !e.lurk && !(e.sink > .3)) drawReticle(e.x, e.y, 30, t);

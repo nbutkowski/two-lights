@@ -1,7 +1,7 @@
 /* Everything in flight or adrift: bullets, blobs, stone chunks, slime, and what the bramble and the flytrap do. */
 import { TAU, adiff, clamp, dist, lerp, lerpAngle } from '../../engine/math.js';
 import { lightOf, shieldOf } from '../content/gems.js';
-import { ETYPES, STATIC, kindOf } from '../content/shadows.js';
+import { ETYPES, STATIC, isGuardian, kindOf } from '../content/shadows.js';
 import { BEACON_HIT, BEACON_R, FIREFLY, SHIELD_ARC, SHIELD_R, SHIP_R } from '../content/tuning.js';
 import { burst, damageEnemy, hurtShip, igniteNear, igniteSlime, inLight, nearestShadow, spawnEnemy, spawnRing } from './combat.js';
 import { lightLighthouse } from './lighthouses.js';
@@ -77,7 +77,7 @@ function driftChunks(st, dt) {
     const c = st.chunks[i]; c.life -= dt; c.x += c.vx * dt; c.y += c.vy * dt; c.vx *= .96; c.vy *= .96;
     if (c.life <= 0 || solidAt(st, c.x, c.y)) { st.chunks.splice(i, 1); continue; }
     if (c.hot) igniteNear(st, c.x, c.y, 6, 1);
-    const hit = st.enemies.find(e => e.mode !== 'hide' && e.type !== 'boss' && dist(e.x, e.y, c.x, c.y) < e.r + 8);
+    const hit = st.enemies.find(e => e.mode !== 'hide' && !isGuardian(e) && dist(e.x, e.y, c.x, c.y) < e.r + 8);
     if (hit) { chunkStrikes(st, c, hit); st.chunks.splice(i, 1); }
   }
 }
@@ -131,7 +131,7 @@ export function bramblePatrols(st, { dt, ship, shieldGem, shieldTier }) {
       if (e.type === 'mine') { e.hp = 0; st.events.push({ e: 'block', x: e.x, y: e.y }); return; }
       if (dr.bite > 0) return;
       dr.bite = .42; const ax = (e.x - dr.x) / (d || 1), ay = (e.y - dr.y) / (d || 1);
-      const dmg = 1.2 + .6 * shieldTier; damageEnemy(st, e, e.type === 'boss' ? dmg * .4 : dmg, e.x, e.y);
+      const dmg = 1.2 + .6 * shieldTier; damageEnemy(st, e, isGuardian(e) ? dmg * .4 : dmg, e.x, e.y);
       if (!STATIC[e.type]) { e.vx = ax * 380; e.vy = ay * 380; e.stun = Math.max(e.stun, .4); }
       if (e.hp <= 0) ship.mass = Math.min(1, ship.mass + .2);
       st.events.push({ e: 'bite', x: e.x, y: e.y });

@@ -2,6 +2,7 @@
 import { TV, device } from '../../engine/device.js';
 import { clamp, dist, lerp } from '../../engine/math.js';
 import { cam, canvas, ctx, dctx, glow, screen, shipScreen } from '../../engine/screen.js';
+import { guardianOf } from '../content/shadows.js';
 import { CELL, FIREFLY, SHIP_MAX } from '../content/tuning.js';
 import { palFor } from './brushes.js';
 import { renderCtrl } from './controller.js';
@@ -23,7 +24,7 @@ export function render(v, now, dt) {
   const lv = v.lv, s = v.ship, t = v.time;
   // the camera breathes: pulls back as the ship speeds up or a guardian is near, punches in on a hit
   {
-    const spd = clamp(Math.hypot(s.vx, s.vy) / SHIP_MAX, 0, 1.3), bossNear = v.enemies.some(e => e.type === 'boss' && e.mode !== 'flee' && dist(e.x, e.y, s.x, s.y) < 760);
+    const spd = clamp(Math.hypot(s.vx, s.vy) / SHIP_MAX, 0, 1.3), bossNear = !!guardianOf(v, e => e.mode !== 'flee' && dist(e.x, e.y, s.x, s.y) < 760);
     const want = (1 - .09 * spd) * (bossNear ? .9 : 1);
     screen.zoom = lerp(screen.zoom, want, 1 - Math.exp(-dt * 2.2)); screen.kick = Math.max(0, screen.kick - dt * 3.5);
     screen.scale = screen.baseScale * screen.zoom * (1 + screen.kick * .35);

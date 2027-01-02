@@ -3,7 +3,7 @@
 import { TAU, adiff, clamp, dist, lerpAngle, rnd } from '../../engine/math.js';
 import { actionAt, actionRest } from '../content/actions.js';
 import { gTier, lightOf, upTo } from '../content/gems.js';
-import { BOSS_DEF, STATIC, kindOf } from '../content/shadows.js';
+import { BOSS_DEF, STATIC, guardianOf, isGuardian, kindOf } from '../content/shadows.js';
 import { BULLET_SPEED, CELL, CUR_SPEED, FIREFLY, HOLD_MAX, LANTERN_ARC, SHIP_MAX, SHIP_R, STATION } from '../content/tuning.js';
 import { beyondLock } from './climb.js';
 import { cloaked, floorOf, inLight, limbsOf, seek } from './combat.js';
@@ -24,13 +24,13 @@ const opens = e => kindOf(e).opens || 'sing';
 // what is not worth a shot: a guardian still sunk in the nest, or anything of its, a maw shut so tight that nothing gets through, and a cloak
 const cannotBeHurt = (st, e) => e.lurk || (!!kindOf(e).maw && kindOf(e).maw.shut === 0 && e.mode !== 'open') || cloaked(st, e) || (kindOf(e).shut === 0 && e.mode !== opens(e)) || (!!kindOf(e).rime && e.hp <= floorOf(st, e)) || !!kindOf(e).loosens || (wearsPlates(e) && shellTurns(st, e, st.ship.x, st.ship.y)) || wrapped(st, e);   // nor a cold lamp until it is soft, nor what is rimed, nor a plate: the shot is for whoever wears it, from a side where it will not be turned
 // a guardian that wears its limbs, with one of them still on it and shut round it
-const wears = e => e.type === 'boss' && !e.lurk && !e.heart && !!(kindOf(e).limbs || {}).layered;
+const wears = e => isGuardian(e) && !e.lurk && !e.heart && !!(kindOf(e).limbs || {}).layered;
 const wrapped = (st, e) => wears(e) && !(e.reel > 0) && limbsOf(st, e).length > 0;
 // a guardian that wears its limbs one over another, or one of those limbs: as wide as the stumps it stands among, so a stump across its middle does not hide it.
 // Held to the rule that rock hides, the copilot let the bars of the last Big Dark hang open unshot, and two fights in six never ended
-const layeredOne = (st, e) => { const g = e.of !== undefined ? st.enemies.find(z => z.id === e.of) : e; return !!g && g.type === 'boss' && !!(kindOf(g).limbs || {}).layered; };
+const layeredOne = (st, e) => { const g = e.of !== undefined ? st.enemies.find(z => z.id === e.of) : e; return !!g && isGuardian(g) && !!(kindOf(g).limbs || {}).layered; };
 // what is: something that is open only for a while comes before whatever is nearest
-const openNow = e => (kindOf(e).shut !== undefined && e.mode === opens(e)) || (e.type === 'boss' && ((!!kindOf(e).maw && e.mode === 'open') || !!kindOf(e).cloak || !!kindOf(e).rime || (wearsPlates(e) && e.crack > 0) || !!e.bare)) || e.mode === 'bare' || (!!kindOf(e).basks && (e.mode === 'bask' || e.mode === 'stun'));   // a cloaked guardian that can be hurt at all is bare, a rimed one is reeling, and one that basks is open while its wings are
+const openNow = e => (kindOf(e).shut !== undefined && e.mode === opens(e)) || (isGuardian(e) && ((!!kindOf(e).maw && e.mode === 'open') || !!kindOf(e).cloak || !!kindOf(e).rime || (wearsPlates(e) && e.crack > 0) || !!e.bare)) || e.mode === 'bare' || (!!kindOf(e).basks && (e.mode === 'bask' || e.mode === 'stun'));   // a cloaked guardian that can be hurt at all is bare, a rimed one is reeling, and one that basks is open while its wings are
 // and a cage is the way to get at what keeps it: worth more than whatever is not right on top of the ship
 const prized = e => openNow(e) || !!kindOf(e).cage;
 const worth = (e, ship) => dist(e.x, e.y, ship.x, ship.y) - (openNow(e) ? 400 : kindOf(e).cage ? 250 : 0);
@@ -42,7 +42,7 @@ export const copilot = {
     const { ship, lv } = st;
     const near = (p) => dist(p.x, p.y, ship.x, ship.y);
     if (st.nestOpen) return { x: lv.nestC.x, y: lv.nestC.y, why: 'nest' };
-    const b = lv.boss && !st.bossDead && st.enemies.find(e => e.type === 'boss' && !e.lurk);
+    const b = lv.boss && !st.bossDead && guardianOf(st, e => !e.lurk);
     if (b && kindOf(b).cloak) return this.inItsLair(st, b);   // where the ship stands is the whole of that fight: no errands, not even after a firefly it has taken
     if (b && wearsPlates(b)) return this.inHisHall(st, b);
     if (b && b.heart) return { x: b.x, y: b.y, why: 'heart' };   // the lantern is carried in
@@ -155,7 +155,7 @@ export const copilot = {
     const { ship } = st, sp = Math.hypot(ship.vx, ship.vy);
     // a line has been laid on the ice through the ship: off it, to the side the ship is already on, before anything else
     for (const e of foes) {
-      const hers = e.type === 'boss' && (e.mode === 'mark' || e.mode === 'glide') && e.len > 0; if (!hers && !(e.type === 'skater' && e.mode === 'glide')) continue;   // and off a skater's, which is the same thing smaller
+      const hers = isGuardian(e) && (e.mode === 'mark' || e.mode === 'glide') && e.len > 0; if (!hers && !(e.type === 'skater' && e.mode === 'glide')) continue;   // and off a skater's, which is the same thing smaller
       const sx = ship.x - e.x, sy = ship.y - e.y, along = sx * e.dvx + sy * e.dvy, side = sy * e.dvx - sx * e.dvy;
       if (along > -60 && along < (hers ? e.len + 80 : 420) && Math.abs(side) < e.r + SHIP_R + (hers ? 40 : 18)) { const to = (Math.abs(side) > 24 ? side : (ob.y - ship.y) * e.dvx - (ob.x - ship.x) * e.dvy) >= 0 ? 1 : -1; return { x: -e.dvy * to, y: e.dvx * to }; }   // dead on it: to the side the ship was going anyway
     }
@@ -167,7 +167,7 @@ export const copilot = {
     let k = 0; for (let i = 1; i < Math.min(P.length, 6); i++) { if (dist(P[i][0], P[i][1], ship.x, ship.y) > 230) break; if (this.clear(st, ship.x, ship.y, P[i][0], P[i][1])) k = i; else break; }
     const wx = P[k][0], wy = P[k][1], d = dist(wx, wy, ship.x, ship.y), goalD = dist(ob.x, ob.y, ship.x, ship.y);
     // a cloaked guardian rears at the edge of a light and comes straight through it: step off its line at the last, to whichever side has water
-    const rears = st.enemies.find(e => e.type === 'boss' && kindOf(e).cloak && ((e.mode === 'windup' && e.modeT < .35) || e.mode === 'charge') && dist(e.x, e.y, ship.x, ship.y) < 560);
+    const rears = guardianOf(st, e => kindOf(e).cloak && ((e.mode === 'windup' && e.modeT < .35) || e.mode === 'charge') && dist(e.x, e.y, ship.x, ship.y) < 560);
     if (rears) {
       const ed = dist(rears.x, rears.y, ship.x, ship.y) || 1, going = rears.mode === 'charge', ux = going ? rears.dvx : (ship.x - rears.x) / ed, uy = going ? rears.dvy : (ship.y - rears.y) / ed;
       const off = (ship.x - rears.x) * -uy + (ship.y - rears.y) * ux, side = Math.abs(off) > 12 ? Math.sign(off) : solidAt(st, ship.x - uy * 130, ship.y + ux * 130) ? -1 : 1;   // the side it is already on, or else the side with water
@@ -191,9 +191,9 @@ export const copilot = {
     foes.forEach(e => {
       const ed = dist(e.x, e.y, ship.x, ship.y) || 1, ex = (ship.x - e.x) / ed, ey = (ship.y - e.y) / ed;
       if (e.type === 'whirl') { if (ed < 280) { fx += ex * (1 - ed / 280) * 1.2; fy += ey * (1 - ed / 280) * 1.2; } return; }
-      if (e.type === 'boss' && (e.mode === 'burrow' || e.mode === 'rumble')) { if (ed < 260) { const qx = ed < 12 ? Math.cos(ship.a) : ex, qy = ed < 12 ? Math.sin(ship.a) : ey; fx += qx * 1.8; fy += qy * 1.8; } return; }   // something is coming up under the ship: get off it
-      if ((kindOf(e).shell || e.type === 'boss') && (e.mode === 'charge' || e.mode === 'windup') && ed < 320) { const side = (ship.x - e.x) * e.dvy - (ship.y - e.y) * e.dvx > 0 ? 1 : -1; fx += -e.dvy * side * 1.1 + ex * .3; fy += e.dvx * side * 1.1 + ey * .3; return; }
-      if (e.type === 'boss' && kindOf(e).rooted && kindOf(e).maw) { if (ed < e.r + 140) { const side = (cu ? cu[1] * ex - cu[0] * ey : ex * dy - ey * dx) > 0 ? 1 : -1; fx += ex * 1.1 - ey * side * .8; fy += ey * 1.1 + ex * side * .8; } return; }   // round a rooted maw, not through it, and the way its water goes
+      if (isGuardian(e) && (e.mode === 'burrow' || e.mode === 'rumble')) { if (ed < 260) { const qx = ed < 12 ? Math.cos(ship.a) : ex, qy = ed < 12 ? Math.sin(ship.a) : ey; fx += qx * 1.8; fy += qy * 1.8; } return; }   // something is coming up under the ship: get off it
+      if ((kindOf(e).shell || isGuardian(e)) && (e.mode === 'charge' || e.mode === 'windup') && ed < 320) { const side = (ship.x - e.x) * e.dvy - (ship.y - e.y) * e.dvx > 0 ? 1 : -1; fx += -e.dvy * side * 1.1 + ex * .3; fy += e.dvx * side * 1.1 + ey * .3; return; }
+      if (isGuardian(e) && kindOf(e).rooted && kindOf(e).maw) { if (ed < e.r + 140) { const side = (cu ? cu[1] * ex - cu[0] * ey : ex * dy - ey * dx) > 0 ? 1 : -1; fx += ex * 1.1 - ey * side * .8; fy += ey * 1.1 + ex * side * .8; } return; }   // round a rooted maw, not through it, and the way its water goes
       if (e.drags) { const hold = clamp((250 - ed) / 60, 0, 1.6); fx += ex * hold; fy += ey * hold; return; }   // something is dragging the ship in: near it, pull against it
       if (e.type === 'spore' || STATIC[e.type] || e.swallowed > 0) return;
       const covered = Math.abs(adiff(Math.atan2(e.y - ship.y, e.x - ship.x), ship.shieldA)) < arc / 2;
@@ -211,7 +211,7 @@ export const copilot = {
   },
   update(st, dt) {
     const { ship, lv } = st, human = st.crew[0], me = st.crew[1];
-    const foes = st.enemies.filter(e => e.mode !== 'hide' && !cannotBeHurt(st, e) && dist(e.x, e.y, ship.x, ship.y) < (e.type === 'boss' || e.of !== undefined ? 560 : 380) && (los(st, ship.x, ship.y, e.x, e.y) || layeredOne(st, e)));   // what rock hides is not there to be shot
+    const foes = st.enemies.filter(e => e.mode !== 'hide' && !cannotBeHurt(st, e) && dist(e.x, e.y, ship.x, ship.y) < (isGuardian(e) || e.of !== undefined ? 560 : 380) && (los(st, ship.x, ship.y, e.x, e.y) || layeredOne(st, e)));   // what rock hides is not there to be shot
     const safe = inLight(st, ship.x, ship.y);   // spit dies at the edge of a light: in one, it is not worth the shield
     const threats = st.blobs.filter(b => { const d = dist(b.x, b.y, ship.x, ship.y); return !safe && d < 260 && (b.vx * (ship.x - b.x) + b.vy * (ship.y - b.y)) > 0; }).sort((p, q) => dist(p.x, p.y, ship.x, ship.y) - dist(q.x, q.y, ship.x, ship.y));   // the nearest first
     const beaconNear = lv.beacons.findIndex((b, i) => st.beacon[i] < 1 && dist(b.x, b.y, ship.x, ship.y) < 330);
@@ -219,10 +219,10 @@ export const copilot = {
     const cageNear = lv.cages.findIndex((c, i) => !st.cages[i].open && dist(c.x, c.y, ship.x, ship.y) < 380);
     const frozen = st.pillars.find(p => !p.free && !p.lit && !p.asleep && dist(p.x, p.y, ship.x, ship.y) < 380);   // a pillar near enough to wake
     // shadows all round the ship, and a brace at the shield to throw them back with
-    const crowd = st.enemies.filter(e => e.mode !== 'hide' && e.type !== 'boss' && !kindOf(e).rooted && dist(e.x, e.y, ship.x, ship.y) < 165).length + threats.filter(b => dist(b.x, b.y, ship.x, ship.y) < 120).length;
+    const crowd = st.enemies.filter(e => e.mode !== 'hide' && !isGuardian(e) && !kindOf(e).rooted && dist(e.x, e.y, ship.x, ship.y) < 165).length + threats.filter(b => dist(b.x, b.y, ship.x, ship.y) < 120).length;
     const brace = (actionAt(lv, st.gems, STATION.SHIELD) || {}).id === 'brace' && actionRest(ship, STATION.SHIELD) <= 0;
     const nearest = foes.reduce((a, e) => (!a || worth(e, ship) < worth(a, ship)) ? e : a, null);
-    const gliding = st.enemies.find(e => e.type === 'boss' && (e.mode === 'mark' || e.mode === 'glide') && e.len > 0 && dist(e.x, e.y, ship.x, ship.y) < e.len + 120);   // she is coming down a line at the ship: a shield turned to her stops her
+    const gliding = guardianOf(st, e => (e.mode === 'mark' || e.mode === 'glide') && e.len > 0 && dist(e.x, e.y, ship.x, ship.y) < e.len + 120);   // she is coming down a line at the ship: a shield turned to her stops her
     const ram = st.enemies.find(e => kindOf(e).shell && (e.mode === 'windup' || e.mode === 'charge') && dist(e.x, e.y, ship.x, ship.y) < 420) || swoopsAt(st);   // something armoured is about to charge, or the Hollow Mother has reared: that is for the shield
     const shutIn = st.enemies.find(e => e.mode === 'den' && !!kindOf(e).den), denLamp = shutIn ? lv.beacons.filter((b, i) => b.g === kindOf(shutIn).den && st.beacon[i] < 1 && dist(b.x, b.y, ship.x, ship.y) < 430).sort((p, q) => dist(p.x, p.y, ship.x, ship.y) - dist(q.x, q.y, ship.x, ship.y))[0] : null;   // a guardian shut in its den: its lamps come before its hunters, unless one is on top of the ship
     const opening = foes.some(e => wearsPlates(e) && e.crack > 0) || !!denLamp; if ((ram && me.station !== STATION.SHIELD) || (opening && !this.opened)) this.think = Math.min(this.think, .12);   // something to block, or a plate that is loose only while he is dazed: no dawdling. Not for every opening: thinking again at once when a cold lamp went soft took the copilot off the shield early, and lost it the Winter Mother three times in ten
@@ -231,7 +231,7 @@ export const copilot = {
     // a guardian wrapped in what it wears: there is nothing to shoot at, and when it rears only the shield will do
     const worn = st.enemies.find(e => wrapped(st, e) && dist(e.x, e.y, ship.x, ship.y) < 700), rears = worn && (worn.mode === 'windup' || worn.mode === 'charge');
     const helmNeeded = st.enemies.some(e => e.drags || e.heart);   // and when something drags the ship in, somebody has to hold it off; and somebody has to carry the lantern into a heart
-    const screams = st.enemies.find(e => e.type === 'boss' && kindOf(e).turns && meetsRing(st, e) !== null), ringAt = screams && me.station !== STATION.HELM ? meetsRing(st, screams) : null;   // the ring of her scream: the shield meets it, turned to her and then away
+    const screams = guardianOf(st, e => kindOf(e).turns && meetsRing(st, e) !== null), ringAt = screams && me.station !== STATION.HELM ? meetsRing(st, screams) : null;   // the ring of her scream: the shield meets it, turned to her and then away
     const needed = rears || ringAt !== null ? STATION.SHIELD : helmNeeded ? STATION.HELM : -1;
     /* choose a station, but not too eagerly */
     this.think -= dt; if (needed >= 0 && me.station !== needed && human.station !== needed) this.think = Math.min(this.think, .12);
@@ -241,8 +241,8 @@ export const copilot = {
       const lightFor = (x, y) => Math.abs(adiff(Math.atan2(y - ship.y, x - ship.x), ship.a)) < LANTERN_ARC / 2 ? STATION.FRONT_LIGHT : STATION.BACK_LIGHT;
       let want = -1;
       // water that moves the ship needs a hand on the helm: with a crewmate at a light or the shield, the copilot keeps it
-      const adrift = !!flowIn(st)(ship.x, ship.y) || st.enemies.some(e => e.type === 'boss' && !e.lurk && !!kindOf(e).turns);
-      const held = st.arenaClosed && st.enemies.some(e => e.type === 'boss' && (kindOf(e).rime || kindOf(e).cloak));   // a fight that is all held ground, or one where the ship must go from light to light: the helm is not left empty
+      const adrift = !!flowIn(st)(ship.x, ship.y) || !!guardianOf(st, e => !e.lurk && !!kindOf(e).turns);
+      const held = st.arenaClosed && !!guardianOf(st, e => kindOf(e).rime || kindOf(e).cloak);   // a fight that is all held ground, or one where the ship must go from light to light: the helm is not left empty
       if (needed >= 0 && free(needed)) want = needed;
       else if (worn && !combat && free(STATION.SHIELD)) want = STATION.SHIELD;
       else if ((held || this.idleT > 2.5) && free(STATION.HELM)) want = STATION.HELM;    // nothing to shoot from here: get the ship moving instead
@@ -269,7 +269,7 @@ export const copilot = {
       let ob = this.objective(st);
       const bloom = st.enemies.find(e => e.type === 'spore' && e.mode === 'bloom' && dist(e.x, e.y, ship.x, ship.y) < (e.bloomR || 0) + 140);
       if (bloom) { const d0 = dist(bloom.x, bloom.y, ship.x, ship.y) || 1; const ax = (ship.x - bloom.x) / d0, ay = (ship.y - bloom.y) / d0; const sk = seek(st, { x: ship.x, y: ship.y, r: SHIP_R, id: 0 }, ship.x + ax * 500, ship.y + ay * 500); return { x: sk.x * .9, y: sk.y * .9 }; }
-      return this.drive(st, dt, ob, combat, st.enemies.filter(e => e.mode !== 'hide' && dist(e.x, e.y, ship.x, ship.y) < (e.type === 'boss' ? 1300 : 360)));
+      return this.drive(st, dt, ob, combat, st.enemies.filter(e => e.mode !== 'hide' && dist(e.x, e.y, ship.x, ship.y) < (isGuardian(e) ? 1300 : 360)));
     }
     if (me.station === STATION.SHIELD) {
       let tx = null, ty = null;
