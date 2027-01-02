@@ -13,7 +13,7 @@
 import { TAU, adiff, clamp, dist } from '../../engine/math.js';
 import { GREAT, LAST, LAST_SIEGE } from '../content/pillars.js';
 import { BOSS_DEF, kindOf } from '../content/shadows.js';
-import { SHIELD_R } from '../content/tuning.js';
+import { LIGHT_MAX, SHIELD_R } from '../content/tuning.js';
 import { FLURRIES, LAMP_AT, RIME, WIND, WINTER, lampBearing as bearing, ringPlaces } from '../content/winter.js';
 import { floorOf, limbsOf, spawnEnemy } from './combat.js';
 import { newPillar } from './pillars.js';
@@ -84,7 +84,8 @@ function rimeComes(st, m, lamps) {
   }
   for (const mk of st.marks) {
     if (mk.k !== 'rime' || mk.t < mk.T) continue;
-    for (const [x, y] of ringPlaces(mk, RIME.shards)) st.blobs.push({ id: st.nextId++, x, y, vx: (mk.x - x) / mk.len * RIME.speed, vy: (mk.y - y) / mk.len * RIME.speed, life: mk.len / RIME.speed + .3, rime: 1, px: mk.x, py: mk.y });
+    const from = ringPlaces(mk, RIME.shards).sort((p, q) => dist(p[0], p[1], st.ship.x, st.ship.y) - dist(q[0], q[1], st.ship.x, st.ship.y));   // the one nearest the ship first
+    for (const [x, y] of from) st.blobs.push({ id: st.nextId++, x, y, vx: (mk.x - x) / mk.len * RIME.speed, vy: (mk.y - y) / mk.len * RIME.speed, life: mk.len / RIME.speed + .3, rime: 1, px: mk.x, py: mk.y });
     mk.k = ''; st.events.push({ e: 'rime', x: mk.x, y: mk.y });
   }
   if (st.marks.some(k => !k.k)) st.marks = st.marks.filter(k => k.k);
@@ -122,8 +123,9 @@ function reel(st, e, left) {
   const D = kindOf(e), lost = D.limbs.jobs.filter(j => !left.some(l => l.job === j) && !e.gone.includes(j));
   e.gone.push(...lost); e.job = e.gone.join(' '); e.lamps = left.length;   // `job` is what both phones are told of her: the lamps she has lost
   e.open = WINTER.reel; e.crack = WINTER.reel; e.rimed = 0; e.mode = 'reel'; e.tele = 0; e.legs = 0; e.vx = e.vy = 0; st.marks.length = 0;
+  st.enemies.forEach(z => { if (z.type === 'skater' || z.type === 'flurry') { z.hp = 0; z.faded = true; } }); st.blobs.length = 0;   // and what her lamps had called up falls with it: the crew has her to itself while she reels
   st.shake = Math.max(st.shake, .9); st.events.push({ e: 'phase', variant: e.variant, p: 1 + D.limbs.jobs.length - left.length, x: e.x, y: e.y });
-  lost.forEach(job => st.events.push({ e: 'lampoff', x: e.x, y: e.y, job }));
+  lost.forEach(job => { st.events.push({ e: 'lampoff', x: e.x, y: e.y, job }); if (st.ship.light < LIGHT_MAX) { st.ship.light++; st.ship.regen = 0; st.events.push({ e: 'regen' }); } });   // the light that lamp was keeping comes to the lantern
   say(st, left.length ? D.lines.first : D.lines.last);
 }
 
@@ -160,7 +162,7 @@ function lampStarts(st, e, job, ship, go) {
 // and now it does it
 function lampLands(st, e, job, go) {
   const mine = st.marks.filter(m => m.k === (job === 'call' ? 'rise' : job));
-  if (job === 'call' && st.enemies.filter(z => z.type === 'skater').length < 6) mine.forEach(m => spawnEnemy(st, 'skater', m.x, m.y));
+  if (job === 'call') mine.slice(0, Math.max(0, WINTER.most - st.enemies.filter(z => z.type === 'skater').length)).forEach(m => spawnEnemy(st, 'skater', m.x, m.y));   // up to as many as she keeps about at once
   if (job === 'snow' && st.enemies.filter(z => z.type === 'flurry').length < 12) mine.forEach(m => { for (const [x, y] of ringPlaces(m)) spawnEnemy(st, 'flurry', x, y); });
   if (job === 'shard') {   // down the rays that were drawn, and nowhere else
     const fan = st.marks.find(m => m.k === 'fan') || { ...fanFrom(e, go), len: WINTER.reach, sw: (WINTER.shards - 1) * WINTER.fan };
@@ -188,7 +190,7 @@ export function winterMind(st, e, go, { dt, ship }) {
   }
   if (left.length < e.lamps) reel(st, e, left);
   if (e.mode !== 'call') e.mouth = Math.max(0, (e.mouth || 0) - dt * 2);
-  e.mild = e.mode === 'reel' || e.mode === 'home';   // reeling, or going home with nothing left to fight with, she has no bite: she and the ship only push apart
+  e.mild = e.mode !== 'glide';   // she has no bite but her glide: reeling, going home, or between moves, she and the ship only push apart
   e.hp = Math.max(e.hp, floorOf(st, e));   // fire and barbs get no further under her rime than shots do
   if (e.mode === 'reel') {
     e.open -= dt; e.crack = Math.max(0, e.open); e.vx = e.vy = 0;
@@ -211,7 +213,7 @@ export function winterMind(st, e, go, { dt, ship }) {
     const stopped = e.glid > .25 && Math.hypot(e.vx, e.vy) < 160, ax = e.x + e.dvx * 40, ay = e.y + e.dvy * 40;   // she ran into the shield, or the ship
     if (e.modeT > 0 && !stopped && dist(ax, ay, A.x, A.y) < A.r - e.r && !solidAt(st, ax, ay)) return;
     go.tx = go.ty = 0; go.lock = false; e.mode = ''; e.legs--; e.vx *= .25; e.vy *= .25;
-    if (e.legs > 0 && !stopped) layLine(st, e, go, WINTER.again); else e.beat = WINTER.beat[left.length] || 1.5;
+    if (e.legs > 0 && !stopped && !left.some(l => l.mode === 'soft')) layLine(st, e, go, WINTER.again); else e.beat = WINTER.beat[left.length] || 1.5;
     return;
   }
   if (e.mode === 'call') {
@@ -223,32 +225,47 @@ export function winterMind(st, e, go, { dt, ship }) {
     lampLands(st, e, e.doing, go); e.mode = ''; e.beat = WINTER.beat[left.length] || 1.5;
     return;
   }
-  // between moves she goes back to her post before the Door, unless the ship is standing on it
+  // between moves she goes back to her post in the middle of her hall, where each lamp hangs on the side its pillar stands
   const px = e.sx - e.x, py = e.sy - e.y, pd = Math.hypot(px, py); e.face = Math.atan2(go.uy, go.ux);
-  if (go.d < 230) { go.tx = -go.ux; go.ty = -go.uy; go.speed = 70; } else if (pd > 30) { go.tx = px / pd; go.ty = py / pd; go.speed = Math.min(WINTER.post, pd * 2); }
+  /* with a lamp gone soft she hurries there and stands over it: she does not glide, and that lamp does nothing, until it is shot off or goes hard again.
+     So the crew has a clear shot at it from the side it was earned on, with only her other lamps to mind */
+  const soft = left.some(l => l.mode === 'soft');
+  if (pd > 30) { go.tx = px / pd; go.ty = py / pd; go.speed = Math.min(soft ? WINTER.hurry : WINTER.post, pd * 3); }
+  if (soft && pd > 60) e.beat = Math.max(e.beat, WINTER.settle);
   if (!left.length) { e.mode = 'home'; return; }
   e.beat -= dt; if (e.beat > 0 || go.d > 1200) return;
   /* what she does next. A pillar just woken is answered by the lamp it is kept for (`next`), and the round goes on from there. Otherwise it is the round:
      a lamp does its job, she glides, the next lamp, she glides. A move whose lamp is gone is passed over, and she does not glide twice running */
-  const { jobs } = kindOf(e).limbs, worn = job => left.some(l => l.job === job), round = jobs.length * 2; let move = worn(e.next) ? e.next : ''; e.next = '';
+  const { jobs } = kindOf(e).limbs, worn = job => left.some(l => l.job === job && l.mode !== 'soft'), round = jobs.length * 2; let move = worn(e.next) ? e.next : ''; e.next = '';
   if (move) e.turn = jobs.indexOf(move) * 2 + 1;
-  for (let k = 0; k < round && !move; k++) { const slot = e.turn++ % round, m = slot % 2 ? 'glide' : jobs[slot / 2]; if (m === 'glide' ? e.last !== 'glide' : worn(m)) move = m; }
-  e.last = move; go.tx = go.ty = 0;   // with nothing she could do this time round but glide again, she waits a beat
+  for (let k = 0; k < round && !move; k++) { const slot = e.turn++ % round, m = slot % 2 ? 'glide' : jobs[slot / 2]; if (m === 'glide' ? e.last !== 'glide' && !soft : worn(m)) move = m; }
+  e.last = move; go.tx = go.ty = 0; if (!move) e.beat = .5;   // with nothing she can do this time round, she waits
   if (move === 'glide') { e.legs = WINTER.legs[left.length] || 1; layLine(st, e, go, WINTER.mark); } else if (move) lampStarts(st, e, move, ship, go);
 }
 
 /* where a ship should be, in her hall: beside her at the last; out from the lamp that has gone soft; near her while she can be hurt; and otherwise beside a
-   great pillar, one that is lit before one that is not. While the Door's wind is on the ice it is a little upwind of that, and held closely */
+   great pillar, one that is lit before one that is not. While the Door's wind is on the ice it is a little upwind of that, and held closely. And never on a
+   line that she or a skater is coming down: then it is the nearest place clear of the line, on the side the ship already is */
 export function holdAgainst(st, m) {
   const { ship } = st, far = p => dist(p.x, p.y, ship.x, ship.y), wind = st.marks.find(k => k.k === 'wind');
   const beside = (p, by) => { const d = far(p) || 1, at = { x: p.x + (ship.x - p.x) / d * by, y: p.y + (ship.y - p.y) / d * by }; return wind ? { x: at.x - Math.cos(wind.a) * 50, y: at.y - Math.sin(wind.a) * 50, hold: 14 } : at; };
-  const last = herLast(st, m); if (last) return beside(last, 130);
+  const clear = at => {
+    for (const e of st.enemies) {
+      const hers = e === m && (e.mode === 'mark' || e.mode === 'glide') && e.len > 0; if (!hers && !(e.type === 'skater' && e.mode === 'glide')) continue;
+      const wide = e.r + 30 + (hers ? 30 : 25), reach = hers ? e.len + 80 : 440, side = p => (p.y - e.y) * e.dvx - (p.x - e.x) * e.dvy, along = (at.x - e.x) * e.dvx + (at.y - e.y) * e.dvy;
+      if (along < -60 || along > reach || Math.abs(side(at)) >= wide) continue;
+      const to = (Math.abs(side(ship)) > 12 ? side(ship) : side(at)) >= 0 ? 1 : -1, by = to * wide - side(at);   // to the side the ship is on, as far as clears it
+      return { ...at, x: at.x - e.dvy * by, y: at.y + e.dvx * by, hold: 14 };
+    }
+    return at;
+  };
+  const last = herLast(st, m); if (last) return clear(beside(last, 130));
   const soft = limbsOf(st, m).find(l => l.mode === 'soft');
   if (soft) {   // round her, not through her, to the side that lamp hangs on
     const to = Math.atan2(soft.y - m.y, soft.x - m.x), at = Math.atan2(ship.y - m.y, ship.x - m.x), a = at + clamp(adiff(to, at), -.8, .8);
-    return { x: m.x + Math.cos(a) * 270, y: m.y + Math.sin(a) * 270 };
+    return clear({ x: m.x + Math.cos(a) * 270, y: m.y + Math.sin(a) * 270 });
   }
   if (m.hp > floorOf(st, m) + .01) return beside(m, 280);
   const greats = st.pillars.filter(p => p.great === 1 && !p.free && p.of === m.id), p = greats.find(z => z.lit) || greats.reduce((a, z) => !a || far(z) < far(a) ? z : a, null);
-  return p ? beside(p, 110) : { x: ship.x, y: ship.y };
+  return p ? clear(beside(p, 110)) : { x: ship.x, y: ship.y };
 }

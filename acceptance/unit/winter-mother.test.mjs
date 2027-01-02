@@ -12,6 +12,7 @@ import { damageEnemy, floorOf, riseBoss } from '../../ship/rules/combat.js';
 import { copilot } from '../../ship/rules/copilot.js';
 import { solidAt } from '../../ship/rules/sea.js';
 import { guestView, hostView, snapshot } from '../../ship/rules/snapshot.js';
+import { holdAgainst } from '../../ship/rules/winter-mother.js';
 import { newState } from '../../ship/rules/state.js';
 import { step } from '../../ship/rules/step.js';
 import { DT, dice, still } from './sea.mjs';
@@ -368,4 +369,26 @@ test('at the last both are against the thaw: the rime comes to her twice, and th
   const { st, mother } = hall(); run(st, 1.5); for (const job of JOBS) shootOff(st, mother, job); until(st, () => !!herPillar(st), 12); const p = herPillar(st);
   shootAt(st, p, PILLAR.wake); const heard = run(st, LAST.thaw + 6, { each: () => { st.ship.inv = 1e6; Object.assign(st.ship, { x: p.x, y: p.y + 120, vx: 0, vy: 0 }); } });
   assert.equal(heard.filter(e => e.e === 'rimecall').length, RIME.at[0].length); assert.ok(heard.filter(e => e.e === 'windcall').length >= 1); assert.ok(heard.filter(e => e.e === 'siege').length >= 2);
+});
+
+test('with a lamp gone soft she comes back to her post and stands over it: she lays no line and does not glide, and that lamp does nothing, until it is shot off or goes hard again', () => {
+  const { st, mother } = hall(); run(st, 1.5); shootOff(st, mother, 'shard'); thawGreat(st, 'snow'); assert.equal(lamp(st, 'snow').mode, 'soft');
+  const post = { x: st.arena.x, y: st.arena.y + 90 }; let begun = '', far = 0, t = 0;
+  run(st, WINTER.soft - 1, { hold: true, each: () => { st.ship.inv = 1e6; t += DT; const m = mother.doing || mother.mode; if (t > 2.5 && (mother.mode === 'mark' || mother.mode === 'glide' || mother.doing === 'snow')) begun = m; if (t > 4) far = Math.max(far, Math.hypot(mother.x - post.x, mother.y - post.y)); } });
+  assert.equal(begun, '', 'once what she had begun is done she begins no glide, and the soft lamp throws nothing'); assert.ok(far < 80, `she stands at her post: ${Math.round(far)}`);
+  assert.equal(lamp(st, 'snow').mode, 'soft'); assert.ok(of(st, 'skater').length > 0, 'her other lamp goes on with its work');
+});
+
+test('a lamp shot off gives back the light it was keeping: the lantern has one more, and never more than it can hold', () => {
+  const { st, mother } = hall(); quiet(mother); run(st, 1.5); st.ship.light = 2; st.ship.regen = 0;
+  const heard = shootOffOnly(st, 'shard'); assert.equal(st.ship.light, 3); assert.ok(heard.some(e => e.e === 'regen'), 'and it is heard');
+  until(st, () => mother.mode !== 'reel' && !(mother.roar > 0), 12, () => { st.ship.regen = 0; }); st.ship.light = LIGHT_MAX; shootOffOnly(st, 'snow'); assert.equal(st.ship.light, LIGHT_MAX);
+});
+
+test('the copilot at the helm holds its ground beside a thawing pillar, and stands clear of a line laid through that place', () => {
+  const { st, mother } = hall(); quiet(mother); run(st, 1.5); const p = great(st, 'shard'); shootAt(st, p, PILLAR.wake); run(st, .05); Object.assign(st.ship, { x: p.x - 110, y: p.y, vx: 0, vy: 0 });
+  const at = holdAgainst(st, mother); assert.ok(Math.hypot(at.x - p.x, at.y - p.y) < p.warmth - 20, 'in the warmth');
+  const d = Math.hypot(at.x - mother.x, at.y - mother.y); Object.assign(mother, { mode: 'mark', len: d + 300, dvx: (at.x - mother.x) / d, dvy: (at.y - mother.y) / d });
+  const clear = holdAgainst(st, mother), side = Math.abs((clear.y - mother.y) * mother.dvx - (clear.x - mother.x) * mother.dvy);
+  assert.ok(side >= mother.r + SHIP_R + 20, `clear of her line by ${Math.round(side)}`); assert.ok(Math.hypot(clear.x - p.x, clear.y - p.y) < p.warmth + 60, 'and no farther from the pillar than it must be');
 });
