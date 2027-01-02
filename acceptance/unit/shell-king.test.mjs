@@ -150,20 +150,38 @@ test('he cannot be brought lower than the plates he has left allow', () => {
   shoot(st, beside(king, 'left'), king, 40); assert.ok(Math.abs(king.hp - D.hp * (D.floor + (1 - D.floor) * 2 / 3)) < .01, `he is at ${king.hp}`);
 });
 
-test('with every plate on he rears and charges, and throws clods at a ship that keeps away, but never goes under the ground', () => {
+test('with every plate on he rears and charges, and throws clods at a ship that keeps away, and does not go under the ground for a ship he can see', () => {
   Math.random = dice(11); const { st, king } = hall();
   const close = names(run(st, 30)); assert.ok(close.includes('rear') && close.includes('lunge')); assert.ok(!close.includes('burrow'));
   sail(st, { x: st.arena.x - 500, y: st.arena.y }); Object.assign(king, { x: st.arena.x + 300, y: st.arena.y + 150, mode: '', cool: .1, again: null, stun: 0 });   // he is across the hall, with nothing between
   const far = names(run(st, 30)); assert.ok(far.includes('scoop'), 'he throws nothing'); assert.ok(!far.includes('burrow'));
 });
 
-test('whole, he does not go under the ground even for a ship that hides from him behind a pillar, and he does not charge what he cannot see', () => {
+test('whole, he does not run at a ship he cannot see: one that hides from him behind a pillar he digs out, going under the ground after it', () => {
   const { st, king } = hall(); Math.random = dice(3); sail(st, { x: pillars(st)[0].x, y: pillars(st)[0].y + 175 });
   const heard = names(hide(st, king, 40)); assert.equal(plates(st).length, 3);
-  assert.ok(!heard.includes('burrow') && !heard.includes('rumble'), 'whole, he went under the ground'); assert.ok(!heard.includes('crack'), 'he ran into the pillar the ship was behind, and no one made him');
-  assert.ok(!heard.includes('lunge'), 'he charged a ship he could not see');
+  assert.ok(!heard.includes('lunge'), 'he charged a ship he could not see'); assert.ok(!heard.includes('crack'), 'he ran into the pillar the ship was behind, and no one made him');
+  assert.ok(heard.includes('burrow') && heard.includes('erupt'), 'he left it behind its pillar for forty seconds');
 });
 
+test('a ship he has seen, that is behind a pillar by the time he runs, leads him into the pillar: he lies dazed with a plate loose, and the ship is not touched', () => {
+  const { st, king } = hall(); Math.random = dice(3); const A = st.arena, open = q => !solidAt(st, q.x, q.y) && from(q, A) < A.r - 110;
+  let set = null;   // a pillar with open floor on both sides of it: he stands on one side, the ship beside the pillar where he can see it, and its hiding place is straight behind the pillar from him
+  for (const p of pillars(st)) for (let k = 0; k < 8 && !set; k++) {
+    const a = k * Math.PI / 4, u = { x: Math.cos(a), y: Math.sin(a) }, he = { x: p.x + u.x * 330, y: p.y + u.y * 330 }, seen = { x: p.x + u.x * 100 - u.y * 200, y: p.y + u.y * 100 + u.x * 200 }, hidden = { x: p.x - u.x * 175, y: p.y - u.y * 175 };
+    if (open(he) && open(seen) && open(hidden)) set = { he, seen, hidden, a };
+  }
+  assert.ok(set, 'the hall has no such pillar'); sail(st, set.seen); Object.assign(king, set.he, { mode: '', cool: .05, again: null, stun: 0, n: 0, face: set.a + Math.PI });
+  const had = st.ship.light, heard = names(run(st, .4)); assert.ok(heard.includes('rear'), 'he did not rear at a ship he could see'); assert.equal(king.mode, 'windup');
+  sail(st, set.hidden); heard.push(...names(run(st, 2.5)));
+  assert.ok(heard.includes('lunge'), 'he did not run'); assert.ok(heard.includes('crack'), 'he did not run into the pillar'); assert.equal(king.mode, 'stunned'); assert.ok(plate(st, 'left').crack > 0); assert.equal(st.ship.light, had);
+});
+test('a ship that sits still behind a pillar gets nothing for it: he comes round, runs at it where it sits, and is not dazed', () => {
+  const { st, king } = hall(); Math.random = dice(3); sail(st, { x: pillars(st)[0].x, y: pillars(st)[0].y + 175 }); Object.assign(king, { x: pillars(st)[0].x + 40, y: pillars(st)[0].y - 300, mode: '', cool: 1 });
+  let dazed = false, hurts = 0;
+  run(st, 15, { each: ev => { st.ship.inv = 0; for (const e of ev) { if (e.e === 'crack') dazed = true; if (e.e === 'hurt') hurts++; } } });
+  assert.ok(!dazed, 'he was dazed, and the ship had done nothing'); assert.ok(hurts >= 2, `in fifteen seconds it was hurt ${hurts} times`);
+});
 test('with a plate gone, a ship that hides behind a pillar is dug out: he goes under the ground after it, and still does not run into the pillar', () => {
   const { st, king } = hall(); Math.random = dice(3); shed(st, king, 'left'); sail(st, { x: pillars(st)[0].x, y: pillars(st)[0].y + 175 });
   const heard = names(hide(st, king, 40));
@@ -308,7 +326,7 @@ const bare = () => { const { st, king } = hall(); king.denned = true; for (const
 
 test('with no shell left the ground comes up with him: each time he comes up he throws clods at the ship, faster than it can fly; with a plate on he throws none', () => {
   const { st, king } = bare(); st.blobs.length = 0; aboutToComeUp(st, king);
-  const heard = names(run(st, .2)); assert.ok(heard.includes('erupt')); assert.ok(st.blobs.length >= 5, `${st.blobs.length} clods`);
+  const heard = names(run(st, .2)); assert.ok(heard.includes('erupt')); assert.ok(st.blobs.length >= 3, `${st.blobs.length} clods`);
   for (const c of st.blobs) { assert.ok(Math.hypot(c.vx, c.vy) > SHIP_MAX + 80, 'a ship can fly away from them'); assert.ok(c.vx < 0, 'they are not thrown at the ship'); }
   const plated = hall(); shed(plated.st, plated.king, 'left'); sail(plated.st, middle(plated.st)); plated.st.blobs.length = 0; aboutToComeUp(plated.st, plated.king);
   assert.ok(names(run(plated.st, .2)).includes('erupt')); assert.equal(plated.st.blobs.length, 0, 'with a plate still on he threw clods as he came up');

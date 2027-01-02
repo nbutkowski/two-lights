@@ -22,7 +22,7 @@ const TURN = 2.4;                                            // how fast he turn
 const REST = [0, 1.8, 1.6, 1.4, 1.1];                        // between two moves, by how far the fight has gone: whole, one plate gone, two, none left
 const CHARGE = { speed: 540, lasts: .85, lead: .22, again: .45 }, CLOD = { speed: 240, life: 3.6, fan: .22 };
 const UNDER = { speed: 300, faster: 340, lasts: 2.3, reach: 112 };
-const SPRAY = { n: 2, fan: .2, speed: 420, life: 1.5 };      // with no shell left the ground comes up with him: clods to each side of the one thrown straight at the ship, how fast, how long they fly
+const SPRAY = { n: 1, fan: .2, speed: 420, life: 1.5 };      // with no shell left the ground comes up with him: clods to each side of the one thrown straight at the ship, how fast, how long they fly
 const DEN = { after: 2, deep: 2, speed: 430, first: 3, every: 7, pack: 1, most: 2, sill: 40, wide: 2, flung: 3.5, tumble: 760 };   // after: how many plates gone sends him there. deep: cells behind its door. sill, wide: how far in front of the door, and how many cells to each side of its middle, a ship is in the doorway. flung, tumble: how many cells in front of the door the light drives him, and how fast he goes
 const LAMP = { first: .7, every: .55 };                      // after he falls: until the first lamp lights, and from one to the next
 
@@ -108,7 +108,7 @@ const START = { windup: startRear, scoop: startScoop, sink: startUnder };
 // what he does next: from far off he throws, or goes under once he has learned to; close by he charges, or goes under, never under twice running
 function pickMove(st, e, go, stage) {
   if (wantsDen(st, e, stage)) return 'sink';                    // the ship is in his den: he does not charge it there, he digs it out
-  if (!los(st, e.x, e.y, st.ship.x, st.ship.y)) return stage > 1 ? 'sink' : null;   // he does not charge or throw at what he cannot see. Once he has learned to, he digs it out; whole, he comes round to it
+  if (!los(st, e.x, e.y, st.ship.x, st.ship.y)) return stage > 1 ? 'sink' : null;   // he does not charge or throw at what he cannot see. With a plate gone he digs it out at once; whole, only when it has hidden from him a while (his kind's `unstuck`)
   if (e.again) return e.again;                                  // the second of a pair
   if (go.d > 520) return stage > 1 ? 'sink' : 'scoop';
   if (go.d > 370) return stage > 1 && e.last === 'scoop' ? 'sink' : 'scoop';
@@ -148,7 +148,7 @@ function reel(st, e, go, { dt }, stage) {
 
 function rear(st, e, go, { dt, ship }) {
   go.tx = go.ty = 0; turnTo(e, go, dt, 7); e.modeT -= dt; if (e.modeT > 0) return;
-  if (!los(st, e.x, e.y, ship.x, ship.y)) { e.mode = ''; e.cool = .5; e.again = null; return; }   // the ship is behind the bark now: he lets it be, and does not run into what he can see is there
+  // he only rears at a ship he can see, and once he has reared he runs: a ship that is behind a pillar by then has led him into it
   const lx = ship.x + ship.vx * CHARGE.lead - e.x, ly = ship.y + ship.vy * CHARGE.lead - e.y, lm = Math.hypot(lx, ly) || 1;   // at where the ship will be
   e.mode = 'charge'; e.modeT = CHARGE.lasts; e.dvx = lx / lm; e.dvy = ly / lm; st.events.push({ e: 'lunge', x: e.x, y: e.y });
 }
@@ -236,7 +236,7 @@ const MOVES = { stunned: lieDazed, reel, windup: rear, charge, scoop, sink: goUn
 export function shellKingMind(st, e, go, near) {
   const D = kindOf(e), stage = 1 + D.limbs.jobs.length - limbsOf(st, e).length;   // 1: whole. 2, 3: one plate gone, two. 4: none left
   e.crack = Math.max(0, e.crack - near.dt); e.tele = 0;
-  if (stage === 1) e.blind = e.jam = e.farT = 0;   // whole, he has not learned to go under the ground: a ship that hides from him he walks round to
+  if (stage === 1) e.farT = 0;   // whole, a ship he can see he throws at, however far off: he goes under only for one that hides from him
   if (!e.dir) e.dir = e.id % 2 ? 1 : -1;
   if (e.mode === 'stun') e.mode = 'stunned';
   (MOVES[e.mode] || prowl)(st, e, go, near, stage);
