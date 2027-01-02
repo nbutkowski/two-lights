@@ -17,12 +17,10 @@ import { holdAgainst } from './winter-mother.js';
 const flowIn = st => { const eye = eyeFlow(st); return (x, y) => curAt(st, x, y) || (eye && eye(x, y)) || null; };
 const otherLight = s => s === STATION.FRONT_LIGHT ? STATION.BACK_LIGHT : STATION.FRONT_LIGHT;
 
-// A medium-competent partner: picks the station the human is not using by what is happening, steers along a
-// grid path, aims with a little lag and scatter, and never dodges. Deliberately not optimal.
-// what is not worth a shot: a guardian still sunk in the nest, or anything of its, a maw shut so tight that nothing gets through, and a cloak
 // where to hold ground beside a pillar: close under it, or a little further off if that is the only way to be out of a current
 const besidePillar = (st, p) => { for (const [x, y, hold] of [[0, 110], [0, -110], [110, 0], [-110, 0], [0, 168, 30], [0, -168, 30]]) if (!solidAt(st, p.x + x, p.y + y) && !curAt(st, p.x + x, p.y + y)) return { x: p.x + x, y: p.y + y, hold }; return { x: p.x, y: p.y + 110 }; };
 const opens = e => kindOf(e).opens || 'sing';
+// what is not worth a shot: a guardian still sunk in the nest, or anything of its, a maw shut so tight that nothing gets through, and a cloak
 const cannotBeHurt = (st, e) => e.lurk || (!!kindOf(e).maw && kindOf(e).maw.shut === 0 && e.mode !== 'open') || cloaked(st, e) || (kindOf(e).shut === 0 && e.mode !== opens(e)) || (!!kindOf(e).rime && e.hp <= floorOf(st, e)) || !!kindOf(e).loosens || (wearsPlates(e) && shellTurns(st, e, st.ship.x, st.ship.y)) || wrapped(st, e);   // nor a cold lamp until it is soft, nor what is rimed, nor a plate: the shot is for whoever wears it, from a side where it will not be turned
 // a guardian that wears its limbs, with one of them still on it and shut round it
 const wears = e => e.type === 'boss' && !e.lurk && !e.heart && !!(kindOf(e).limbs || {}).layered;

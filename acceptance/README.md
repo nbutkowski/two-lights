@@ -5,6 +5,7 @@ They play Lantern Ship in real browsers: a host and a guest, or a TV and its con
 ```bash
 npm ci && npx playwright install chromium webkit   # once
 npm test                       # everything: units and rules in Node, then the game in browsers
+npm run check                  # lint, units and rules: all that needs no browser
 npm run test:unit              # one rule or decision at a time, in Node, under a second
 npm run test:rules             # the rules alone, a few seconds
 npm run same                   # does the working tree play exactly as the last commit does? under a minute

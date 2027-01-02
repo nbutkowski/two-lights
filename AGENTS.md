@@ -16,6 +16,7 @@ This file is the only copy. `CLAUDE.md`, `GEMINI.md` and `.github/copilot-instru
 ```bash
 cd acceptance && npm ci        # once
 npm run lint                   # mistakes in the code, broken links and stale names in the docs
+npm run check                  # lint, units and rules, with no browser: run it after every change
 npm test                       # everything, as Android and as iPhone
 npm run test:unit              # single functions, in Node, under a second
 npm test -- tv -g "copilot"    # one spec, one test

@@ -1,7 +1,7 @@
 /* The docs promise that links lead somewhere and that code they name exists. This holds them to it. */
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..'), at = f => path.join(ROOT, f);
-const DOCS = ['README.md', 'AGENTS.md', 'GLOSSARY.md', 'docs/architecture.md', 'acceptance/README.md', 'vendor/README.md'];
+const DOCS = ['README.md', 'AGENTS.md', 'GLOSSARY.md', 'acceptance/README.md', 'vendor/README.md', ...fs.readdirSync(at('docs'), { recursive: true }).filter(f => f.endsWith('.md')).map(f => path.join('docs', f))];
 const LINKS = ['CLAUDE.md', 'GEMINI.md', '.github/copilot-instructions.md'];
 const code = ['engine', 'ship'].flatMap(d => fs.readdirSync(at(d), { recursive: true }).filter(f => f.endsWith('.js')).map(f => fs.readFileSync(at(path.join(d, f)), 'utf8'))).join('\n');
 const wrong = [];

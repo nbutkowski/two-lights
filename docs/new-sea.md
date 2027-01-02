@@ -10,7 +10,7 @@ A sea is a folder in `ship/content/seas/`, a line in the journey and an entry in
    | File | What is in it | What the settings mean |
    |---|---|---|
    | `sea.js` | name, hint, guardian, and what the ship has here | below |
-   | `map.js` | the plan: a field with caves, gyres, or a mere, and what is put on it | `ship/content/compose.js`, `gyres.js`, `mere.js` |
+   | `map.js` | the plan, one of `PLANS` in `ship/content/journey.js`, and what is put on it | `ship/content/compose.js` (`field`, the usual one), `ship/content/gyres.js`, `ship/content/islands.js`, `ship/content/mere.js`, `ship/content/rivermouth.js`, `ship/content/honeycomb.js` |
    | `palette.js` | colours | `palFor()` in `ship/graphics/brushes.js` |
    | `tune.js` | music | `ship/content/tunes.js` |
    | `story.js` | lines, when they are said, scenes | `ship/content/script.js` |
