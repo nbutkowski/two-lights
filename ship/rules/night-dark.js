@@ -27,7 +27,7 @@ const BARK = 2.2;                                         // how long it reels, 
 const ROUND = { ways: 48, past: .2 };                     // going round: how many places about a light it looks at for somewhere to come from, and how far past the shield's edge one has to be
 const SPIT = { every: [3.2, 3, 2.6, 2.6], gathers: 1, speed: 150, apart: .32 };     // how often by lights freed, how long its mouth is alight first, and how far apart its gouts fly
 const LINGERS = 1.6, SHY = 185, BROOD = 3, SULKS = 2.5;                                         // how long it will try to walk out of a light; how near it lets a ship come in the dark; it sends a wisp with its spit while fewer than so many small shadows are about; and how long it does nothing at all once a light is spent
-const GONE = { sinks: .5, rises: 1.2, whole: .1, out: 300, lost: 2.4, far: 640, left: 2.5 };   // into the dark and out of it: how long it takes to go under; how long it is a shape in the water, with no bite and nothing to hit, before it is whole; how far from the ship it comes up; and how long out of sight, or how far off for how long, before it goes
+const GONE = { sinks: .5, rises: 1.2, whole: .1, out: 300, lost: 2.4, far: 640, left: 2.5, holds: 2.5 };   // into the dark and out of it: how long it takes to go under; how long it is a shape in the water, with no bite and nothing to hit, before it is whole; how far from the ship it comes up; and how long out of sight, or how far off for how long, before it goes
 const EDGE = 24, TURNS_ON = 420;                          // how far outside a light it keeps; and how near a ship has to be for it to charge again from where it is
 
 // the freed light this place is in, if it is burning
@@ -158,7 +158,12 @@ function comesUp(st, e, { ship, openSide }) {
 function gone(st, e, go, near) {
   still(go); e.modeT -= near.dt;
   if (e.modeT > GONE.rises) { e.sink = Math.min(1, (e.sink || 0) + near.dt / GONE.sinks * 1.5); return; }
-  if (!e.came) { e.came = true; e.sink = 1; const p = e.spot || comesUp(st, e, near); e.spot = null; if (p) { e.x = p[0]; e.y = p[1]; } e.vx = e.vy = 0; st.events.push({ e: 'blink', x: e.x, y: e.y }); }
+  if (!e.came) {
+    // never up in front of a ship that is under way: if that is where it means to come up, it stays under until the ship has gone by, or for as long as it can hold its breath
+    const { ship } = near, p = e.spot || comesUp(st, e, near) || [e.x, e.y], ahead = Math.hypot(ship.vx, ship.vy) > 80 && (p[0] - ship.x) * ship.vx + (p[1] - ship.y) * ship.vy > 0 && dist(p[0], p[1], ship.x, ship.y) < GONE.out;
+    if (ahead && (e.held = (e.held || 0) + near.dt) < GONE.holds) { e.modeT = GONE.rises; e.sink = 1; return; }
+    e.came = true; e.held = 0; e.sink = 1; e.spot = null; e.x = p[0]; e.y = p[1]; e.vx = e.vy = 0; st.events.push({ e: 'blink', x: e.x, y: e.y });
+  }
   e.sink = e.modeT > GONE.whole ? .52 + .48 * (e.modeT - GONE.whole) / (GONE.rises - GONE.whole) : Math.max(0, e.modeT) / GONE.whole * .52;
   if (e.modeT <= 0) { e.mode = ''; e.sink = 0; e.cool = Math.max(e.cool, .9); }
 }

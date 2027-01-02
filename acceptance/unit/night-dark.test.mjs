@@ -545,3 +545,15 @@ test('cowering, it does not stand in the way of a ship that leaves the light: fl
   for (let i = 0; i < 3 * 60; i++) { step(st, [{ ...to, h: 0, d: 0 }], DT); st.events.length = 0; st.scene.length = 0; if (dark.mode === 'gone') under = true; }
   assert.ok(under, 'it stood where it was'); assert.equal(st.stats.hurt, was, 'the ship was hurt on it');
 });
+
+test('it does not come up in front of a ship that is under way: flown at while it is under, it stays under until the ship has gone by', () => {
+  const { st, dark } = lair(); free(st, 'west'); run(st, 1.3); sail(st, inRoom(st, 'west'));
+  Object.assign(dark, inRoom(st, 'west', 250), { mode: 'stun', modeT: .5, keeps: 0 }); damageEnemy(st, dark, 200, dark.x, dark.y); run(st, 8); assert.equal(dark.spent, true);
+  const d = Math.hypot(dark.x - st.ship.x, dark.y - st.ship.y), to = { x: (dark.x - st.ship.x) / d, y: (dark.y - st.ship.y) / d }; let came = 0; st.ship.inv = 0;
+  for (let i = 0; i < 4 * 60; i++) {
+    step(st, [{ ...to, h: 0, d: 0 }], DT); const s = st.ship;
+    if (names(st.events).includes('blink')) { came++; const off = Math.hypot(dark.x - s.x, dark.y - s.y), ahead = (dark.x - s.x) * s.vx + (dark.y - s.y) * s.vy > 0; assert.ok(!(ahead && off < 300 && Math.hypot(s.vx, s.vy) > 80), `it came up ${off.toFixed(0)} px ahead of a ship doing ${Math.hypot(s.vx, s.vy).toFixed(0)}`); }
+    st.events.length = 0; st.scene.length = 0;
+  }
+  assert.ok(came > 0, 'it never came up again');
+});
