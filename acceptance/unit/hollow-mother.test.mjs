@@ -37,9 +37,11 @@ function ground({ closed = true } = {}) {
   return { st, m };
 }
 // a light is held on her for so long while her wings are shut: a shot lands every sixth of a second
-function shine(st, m, seconds, until = () => false) { let n = 0; return run(st, seconds, { each: () => { st.ship.shieldA = Math.atan2(m.y - st.ship.y, m.x - st.ship.x);   // and the shield is kept turned to her, so that no swoop lands
-  if (n++ % 10 === 0 && m.hp > 0 && m.mode !== 'stun' && m.mode !== 'bask') damageEnemy(st, m, 1, m.x, m.y); return !until(); } }); }
-const bask = (st, m) => { const heard = shine(st, m, 20, () => m.mode === 'bask'); assert.equal(m.mode, 'bask', 'she did not bask'); return heard; };
+// somebody's hand is on the shield, and turns it to her whenever she has reared, so that no swoop lands
+const turnsShield = (st, m) => { st.crew[0].station = STATION.SHIELD; if (m.mode === 'windup' || m.mode === 'charge') st.ship.shieldA = Math.atan2(m.y - st.ship.y, m.x - st.ship.x); };
+function shine(st, m, seconds, until = () => false) { let n = 0; const heard = run(st, seconds, { each: () => { turnsShield(st, m);
+  if (n++ % 10 === 0 && m.hp > 0 && m.mode !== 'stun' && m.mode !== 'bask') damageEnemy(st, m, 1, m.x, m.y); return !until(); } }); st.crew[0].station = STATION.HELM; return heard; }
+const bask = (st, m) => { const heard = shine(st, m, 45, () => m.mode === 'bask'); assert.equal(m.mode, 'bask', 'she did not bask'); return heard; };
 // a sac is shot off while she basks, and she has roared about it
 function burst(st, m, job) { if (m.mode !== 'bask') bask(st, m); const s = sac(st, job); damageEnemy(st, m, ETYPES.sac.hp + 1, s.x, s.y); const heard = run(st, .1); run(st, 1.3); return heard; }
 const quiet = st => { st.enemies = st.enemies.filter(e => e.type === 'boss' || e.type === 'sac'); st.blobs.length = 0; };
@@ -84,6 +86,12 @@ test('a swoop that lands knocks the warmth out of her: the light has it all to d
     if (n++ % 10 === 0 && m.mawOpen < .6 && m.mode === '') damageEnemy(st, m, 1, m.x, m.y); if (names(events).includes('hurt')) hurt = true; return !hurt; } });
   assert.equal(hurt, true, 'no swoop landed'); run(st, 1.2, { each: () => { quiet(st); } });
   assert.equal(m.mawOpen, 0, `she kept ${m.mawOpen} of her warmth`); assert.equal(wingsOpen(m), false);
+});
+
+test('a bask that takes no sac is not her last: she shuts her wings, cools if she is left, and basks again when the light has warmed her through again', () => {
+  const { st, m } = ground(); bask(st, m); run(st, 5.2, { each: () => { quiet(st); } }); assert.equal(m.mode, '', 'she did not shut her wings'); assert.equal(sacs(st).length, 3);
+  const warm = m.mawOpen; run(st, 2.5, { each: () => { quiet(st); } }); assert.ok(m.mawOpen < warm - .15, `left out of the light she stayed at ${m.mawOpen}`);
+  bask(st, m);
 });
 
 test('while she basks a shot lands on the sac it is nearest, and a sac shot off takes its share of her strength with it', () => {
@@ -178,17 +186,35 @@ test('a light that warms her through while she is coming round to swoop does not
   assert.deepEqual(heard, ['rear', 'expose', 'bask'], 'what the crew saw after the sac burst');
 });
 
+test('with a sac gone she will not bask again until she has swooped: however fast the light warms her through, the swoop comes first', () => {
+  const { st, m } = ground(); burst(st, m, 'spit'); const heard = []; let n = 0;
+  run(st, 24, { each: events => { quiet(st); turnsShield(st, m);
+    if (n++ % 4 === 0 && !wingsOpen(m)) damageEnemy(st, m, 1, m.x, m.y);   // a light twice as quick as the lantern's own
+    heard.push(...names(events).filter(e => e === 'rear' || e === 'bask')); return !heard.includes('bask'); } });
+  assert.deepEqual(heard, ['rear', 'bask'], 'what the crew saw after the sac burst');
+});
+
+test('a shield nobody is holding that swings round to her while she rears does not meet her: she breaks off, and comes round to where it is not', () => {
+  const { st, m } = ground(); burst(st, m, 'spit'); let reared = 0, brokeOff = false; const heard = [];
+  run(st, 40, { each: events => { quiet(st); heard.push(...names(events).filter(e => e === 'rear' || e === 'lunge' || e === 'expose'));
+    if (m.mode === 'windup' && !brokeOff) { reared += DT; if (reared > .6) st.ship.shieldA = Math.atan2(m.y - st.ship.y, m.x - st.ship.x); }   // the ship is knocked round, say, and its shield with it
+    if (reared > .6 && m.mode === '') brokeOff = true; return heard.filter(e => e === 'rear').length < 2; } });
+  assert.deepEqual(heard, ['rear', 'rear'], 'what she did when the shield swung round to her'); assert.equal(brokeOff, true);
+  assert.ok(Math.abs(adiff(Math.atan2(m.y - st.ship.y, m.x - st.ship.x), st.ship.shieldA)) > SHIELD_ARC / 2 + .3, 'she reared again where the shield was');
+});
+
 // she swoops at a ship whose shield is turned to her. `lit`: a light is on her as she comes. Gives how long her wings were open after she struck the shield
 function meets(st, m, lit) {
   let n = 0, met = false, open = 0;
+  st.crew[0].station = STATION.SHIELD;
   run(st, 40, { each: events => { quiet(st); st.ship.shieldA = Math.atan2(m.y - st.ship.y, m.x - st.ship.x); if (names(events).includes('expose')) met = true;
-    if (lit && !met && n++ % 10 === 0 && m.mawOpen < .6) damageEnemy(st, m, 1, m.x, m.y); if (met && wingsOpen(m)) open += DT; return !(met && !wingsOpen(m)); } });
+    if (lit && !met && n++ % 10 === 0 && (m.mawOpen < .6 || m.mode !== '')) damageEnemy(st, m, 1, m.x, m.y); if (met && wingsOpen(m)) open += DT; return !(met && !wingsOpen(m)); } });
   assert.equal(met, true, 'no swoop ended on the shield'); return open;
 }
 
 test('a swoop met on the shield with a light on her leaves her reeling with her wings open, long enough to use', () => {
-  const { st, m } = ground(); burst(st, m, 'spit'); let n = 0, met = false;
-  run(st, 40, { each: events => { quiet(st); st.ship.shieldA = Math.atan2(m.y - st.ship.y, m.x - st.ship.x); if (n++ % 10 === 0 && m.mawOpen < .6 && !wingsOpen(m)) damageEnemy(st, m, 1, m.x, m.y); if (names(events).includes('expose')) { met = true; return false; } } });
+  const { st, m } = ground(); burst(st, m, 'spit'); let n = 0, met = false; st.crew[0].station = STATION.SHIELD;
+  run(st, 40, { each: events => { quiet(st); st.ship.shieldA = Math.atan2(m.y - st.ship.y, m.x - st.ship.x); if (n++ % 10 === 0 && (m.mawOpen < .6 || m.mode !== '') && !wingsOpen(m)) damageEnemy(st, m, 1, m.x, m.y); if (names(events).includes('expose')) { met = true; return false; } } });
   assert.equal(met, true, 'no swoop ended on the shield'); run(st, .8, { each: () => { quiet(st); } });
   assert.equal(m.mode, 'stun'); assert.ok(m.exposed > 0); assert.ok(sacs(st).every(s => s.mode === 'bare'));
   const s = sac(st, 'wisps'); damageEnemy(st, m, 2, s.x, s.y); assert.equal(s.hp, ETYPES.sac.hp - 2);
@@ -229,16 +255,40 @@ test('a swoop that meets nothing leaves her spent for a second, her wings open, 
   assert.ok(spent > .9 && spent < 1.5, `she was spent for ${spent.toFixed(2)} s`); assert.ok(!m.exposed); assert.equal(m.mode, '');
 });
 
-test('down to her last sac, a swoop that meets nothing is not the end of it: she comes round to the side the shield is not on and rears again at once, and only then is she spent', () => {
+// how long she leaves the crew alone after each swoop: from her wings shutting again to her next rear. The shield is turned to her whenever she has reared and a light is on her
+// (but never enough of one to warm her through), so every swoop is met and she reels, and nothing is shot off her
+function restsBetweenSwoops(st, m, seconds) {
+  const rests = []; let n = 0, since = null;
+  run(st, seconds, { each: events => { quiet(st); turnsShield(st, m); m.mawOpen = Math.min(m.mawOpen, .6);
+    if (n++ % 10 === 0 && !wingsOpen(m)) damageEnemy(st, m, 1, m.x, m.y); assert.ok(!names(events).includes('hurt'), 'a swoop landed');
+    if (m.mode === 'stun') since = 0; else if (since !== null) since += DT; if (names(events).includes('rear') && since !== null) { rests.push(since); since = null; } } });
+  return rests;
+}
+const firsts = rests => rests.filter((r, k) => k % 2 === 0), seconds = rests => rests.filter((r, k) => k % 2 === 1);
+
+test('with two sacs on her she swoops once and then leaves the crew alone for a while; down to her last sac she swoops in twos, for a crew that meets her on the shield as for any other', () => {
+  const { st, m } = ground(); burst(st, m, 'spit'); const two = restsBetweenSwoops(st, m, 50);
+  assert.ok(two.length >= 2 && two.every(r => r > 9), `with two sacs, her rests after a swoop: ${two.map(r => r.toFixed(1))}`);
+  burst(st, m, 'wisps'); const one = restsBetweenSwoops(st, m, 60);
+  assert.ok(one.length >= 4 && firsts(one).every(r => r < 5.6) && seconds(one).every(r => r > 7), `with one sac, her rests after a swoop: ${one.map(r => r.toFixed(1))}`);
+});
+
+test('with no sac left she swoops in twos as well, and between one two and the next she leaves the crew alone for a few seconds', () => {
+  const { st, m } = ground(); for (const job of JOBS) burst(st, m, job); const none = restsBetweenSwoops(st, m, 60);
+  assert.ok(none.length >= 6 && firsts(none).every(r => r < 5.6) && seconds(none).every(r => r > 3.8), `with no sac, her rests after a swoop: ${none.map(r => r.toFixed(1))}`);
+  const mean = rs => rs.reduce((a, b) => a + b, 0) / rs.length; assert.ok(mean(seconds(none)) > mean(firsts(none)) + 2, 'the rest after a two is no longer than the gap inside it');
+});
+
+test('down to her last sac, a swoop that meets nothing leaves her spent for a second, and then she comes round to the side the shield is not on and rears again at once', () => {
   const { st, m } = ground(); burst(st, m, 'spit'); burst(st, m, 'wisps'); const told = [];
   run(st, 30, { each: events => { quiet(st); if (names(events).includes('lunge')) return false; } }); assert.equal(m.mode, 'charge');
   const at = { x: st.ship.x, y: st.ship.y, vx: 0, vy: 0 }, aside = () => { at.x += m.dvy * 260; at.y -= m.dvx * 260; };   // the ship steps aside of each swoop, and waits there
   aside(); let was = m.mode, between = 0, off = null;
-  run(st, 12, { drift: true, each: events => { quiet(st); st.ship.light = LIGHT_MAX; if (m.mode !== was) { told.push(m.mode); if (m.mode === 'charge') aside(); was = m.mode; } Object.assign(st.ship, at);
-    if (told.length === 1) between += DT; if (names(events).includes('rear')) off = Math.abs(adiff(Math.atan2(m.y - st.ship.y, m.x - st.ship.x), st.ship.shieldA)); return m.mode !== 'stun'; } });
-  assert.deepEqual(told, ['', 'windup', 'charge', 'stun'], 'what she did after the first swoop'); assert.ok(between < 4.5, `she took ${between.toFixed(2)} s to come round and rear again`);
+  run(st, 14, { drift: true, each: events => { quiet(st); st.ship.light = LIGHT_MAX; if (m.mode !== was) { told.push(m.mode); if (m.mode === 'charge') aside(); was = m.mode; } Object.assign(st.ship, at);
+    if (told.length === 2) between += DT; if (names(events).includes('rear')) off = Math.abs(adiff(Math.atan2(m.y - st.ship.y, m.x - st.ship.x), st.ship.shieldA)); return told.length < 5; } });
+  assert.deepEqual(told, ['stun', '', 'windup', 'charge', 'stun'], 'what she did after the first swoop'); assert.ok(between < 4.5, `she took ${between.toFixed(2)} s to come round and rear again`);
   assert.ok(off > SHIELD_ARC / 2 + .3, 'she reared again where the shield was turned');
-  run(st, 1.5); assert.equal(m.mode, '', 'she did not shut her wings and circle again');
+  let rest = 0; run(st, 12, { each: events => { quiet(st); rest += DT; return !names(events).includes('rear'); } }); assert.ok(rest > 6, `after the two she left the crew alone for ${rest.toFixed(1)} s`);
 });
 
 test('she circles the lantern like a moth: in half a minute she has been in front of the ship and behind it', () => {
@@ -268,6 +318,7 @@ test('the hollow is burnt out in three goes: one opening takes a third of it and
 
 test('a swoop met on the shield at the last does not end it: the light, at its hardest for as long as she reels, takes one third of the hollow', () => {
   const { st, m } = ground(); for (const job of JOBS) burst(st, m, job); let n = 0, met = false;
+  st.crew[0].station = STATION.SHIELD;
   run(st, 40, { each: events => { quiet(st); st.ship.shieldA = Math.atan2(m.y - st.ship.y, m.x - st.ship.x); if (names(events).includes('expose')) met = true;
     if (!met && n % 10 === 0 && !wingsOpen(m)) damageEnemy(st, m, 1, m.x, m.y);   // a light is on her as she comes
     if (met && n % 10 === 0) damageEnemy(st, m, 1, m.x, m.y); n++; return !(met && !wingsOpen(m) && m.stun <= 0); } });
