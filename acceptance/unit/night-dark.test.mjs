@@ -1,6 +1,8 @@
 /* The Big Dark in the Night Sea: cloaked in its lair, with three of the lantern's lights in cages. Nothing hurts it but in a light the crew has freed. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { JOURNEY } from '../../ship/content/journey.js';
+import { SCRIPT } from '../../ship/content/script.js';
 import { BOSS_DEF, ETYPES } from '../../ship/content/shadows.js';
 import { FIREFLY, FREED_R, LIGHT_MAX, STATION } from '../../ship/content/tuning.js';
 import { cloaked, damageEnemy, inFreedLight, riseBoss, spawnEnemy } from '../../ship/rules/combat.js';
@@ -416,4 +418,23 @@ test('a crew with Stone in its lights and a copilot at the helm gets a cage open
     step(st, [{ x: Math.cos(aim), y: Math.sin(aim), h: 1, d: 0 }, { ...helm, h: 1, d: 0 }], DT); st.scene.length = 0; freed = st.events.some(e => e.e === 'freed'); st.events.length = 0;
   }
   assert.ok(freed, 'forty seconds, and no cage is open');
+});
+
+test('a ship that goes dark in its lair is not told the guardian is whole again: the lights it freed still burn, and that is what is said', () => {
+  { const { st } = lair(); free(st, 'west'); st.ship.inv = 0; st.ship.light = 0; const heard = run(st, .1);
+    const dark = heard.find(e => e.e === 'dark'), said = heard.filter(e => e.e === 'say').map(e => e.id);
+    assert.equal(dark.ring, 2, 'the crew is told as if nothing had been kept'); assert.ok(said.includes('gate_kept') && !said.includes('gate_again'), `said: ${said}`);
+    assert.ok(SCRIPT.gate_kept && !/whole/.test(SCRIPT.gate_kept[1]), 'the Keeper has nothing true to say'); assert.equal(st.freed.length, 1); }
+  { const { st } = lair(); st.ship.inv = 0; st.ship.light = 0; const heard = run(st, .1);   // and with no light freed it is whole, and is said to be
+    assert.equal(heard.find(e => e.e === 'dark').ring, 1); assert.ok(heard.some(e => e.e === 'say' && e.id === 'gate_again')); }
+});
+
+test('it runs, and is not said to be gone: what the crew reads when it has run says that it fled', () => {
+  const { fell } = BOSS_DEF.dark; assert.ok(fell, 'it is said to be gone'); assert.ok(!/gone|dead|fell|fallen/i.test(fell), fell);
+});
+
+test('nothing said in the Night Sea, and nothing on its card, tells the crew what to do', () => {
+  const sea = JOURNEY.find(s => s.id === 'night-sea'), orders = /(^|[.!?:,] )(shoot|find|keep moving|block|dodge|turn the shield|aim|hit it|light (it|them|the)|free (it|them|the)|stay in|get (in|out|to)|go (to|for) the)\b/i;   // a sentence or a clause that begins with an order
+  for (const [id, [who, text]] of Object.entries(sea.lines)) if (who !== 'dark') assert.ok(!orders.test(text), `${id}: ${text}`);
+  assert.ok(!orders.test(sea.hint), sea.hint);
 });
