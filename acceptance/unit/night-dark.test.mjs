@@ -8,6 +8,7 @@ import { copilot } from '../../ship/rules/copilot.js';
 import { solidAt } from '../../ship/rules/sea.js';
 import { guestView, hostView, snapshot } from '../../ship/rules/snapshot.js';
 import { newState } from '../../ship/rules/state.js';
+import { lightsReach } from '../../ship/rules/stations.js';
 import { step } from '../../ship/rules/step.js';
 import { DT, still } from './sea.mjs';
 
@@ -394,4 +395,25 @@ test('a thief is let out only from the dark and from a distance, and hangs at it
     if (ev.includes('steal')) { stolen = t; return false; }
   } });
   assert.ok(out >= 0, 'it sent nobody'); assert.ok(stolen >= 0, 'the thief never reached the ship'); assert.ok(hung >= 1, `the thief hung at its hem for ${hung.toFixed(2)}s`); assert.ok(stolen - out >= 1.5, `a firefly was gone ${(stolen - out).toFixed(2)}s after the thief was let out`);
+});
+
+test('a copilot at the helm stands where the ship’s lights can reach the cage: with Stone in them, which does not carry far, it stands close', () => {
+  for (const gem of [null, { k: 'metal', tier: 1 }, { k: 'metal', tier: 3 }, { k: 'ember', tier: 1 }]) {
+    const { st } = lair(); st.gems[STATION.FRONT_LIGHT] = st.gems[STATION.BACK_LIGHT] = gem; copilot.reset();
+    const goal = copilot.objective(st), cage = cages(st).reduce((a, c) => !a || Math.hypot(goal.x - c.x, goal.y - c.y) < Math.hypot(goal.x - a.x, goal.y - a.y) ? c : a, null);
+    const stops = goal.why === 'wait' ? 100 : goal.hold || 60, carries = lightsReach(st), name = gem ? `${gem.k} ${gem.tier}` : 'no gem';
+    assert.ok(Math.hypot(goal.x - cage.x, goal.y - cage.y) + stops <= carries + cage.r, `${name}: it stops up to ${(Math.hypot(goal.x - cage.x, goal.y - cage.y) + stops).toFixed(0)} from a cage, and a shot carries ${carries.toFixed(0)}`);
+    assert.ok(!solidAt(st, goal.x, goal.y), `${name}: it makes for the bark`);
+  }
+});
+
+test('a crew with Stone in its lights and a copilot at the helm gets a cage open: the ship is brought close enough', () => {
+  const { st } = lair(); st.gems[STATION.FRONT_LIGHT] = st.gems[STATION.BACK_LIGHT] = { k: 'metal', tier: 1 }; st.crew[0].station = STATION.FRONT_LIGHT; st.crew[1].station = STATION.HELM; st.crew[1].travel = 0; copilot.reset();
+  let freed = false;
+  for (let i = 0; i < 60 * 40 && !freed; i++) {
+    const c = cages(st).reduce((a, z) => !a || Math.hypot(z.x - st.ship.x, z.y - st.ship.y) < Math.hypot(a.x - st.ship.x, a.y - st.ship.y) ? z : a, null), aim = Math.atan2(c.y - st.ship.y, c.x - st.ship.x);
+    const helm = copilot.drive(st, DT, copilot.objective(st), false, []);
+    step(st, [{ x: Math.cos(aim), y: Math.sin(aim), h: 1, d: 0 }, { ...helm, h: 1, d: 0 }], DT); st.scene.length = 0; freed = st.events.some(e => e.e === 'freed'); st.events.length = 0;
+  }
+  assert.ok(freed, 'forty seconds, and no cage is open');
 });

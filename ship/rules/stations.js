@@ -1,6 +1,6 @@
 /* The four stations: who stands where, and which gems are fitted. */
 import { rnd } from '../../engine/math.js';
-import { GEMS, comboFor, gTier, shieldOf } from '../content/gems.js';
+import { GEMS, comboFor, gTier, lightOf, shieldOf, upTo } from '../content/gems.js';
 import { HOLD_MAX, SHIELD_ARC, STATION, WALK_T } from '../content/tuning.js';
 
 // what a sea starts a visitor with: for each station, the kinds of gem in it
@@ -18,6 +18,8 @@ export function shieldArc(st) {
   const pod = st.ship.pod; return base * (1 - .25 * (pod ? pod.len : 0));
 }
 
+// how far a shot carries from the light that carries least: Stone falls short long before a plain light does
+export const lightsReach = st => Math.min(...[STATION.FRONT_LIGHT, STATION.BACK_LIGHT].map(s => { const g = st.gems[s], L = lightOf(g ? g.k : ''); return L.speed * upTo(L.life, gTier(g)); }));
 export function podReach(st) { const g = st.gems[STATION.SHIELD]; return g ? 80 + 30 * gTier(g) + st.ship.mass * 50 : 0; }
 // a gem that comes back out of a station goes to the hold, or into the water beside the ship if the hold is full
 export function dropGem(st, k) { const i = st.hold.indexOf(k); if (i < 0) return false; st.hold.splice(i, 1); st.events.push({ e: 'drop', k }); return true; }
