@@ -20,7 +20,7 @@ import { shieldArc } from './stations.js';
 import { cueStory, say } from './story.js';
 
 const REAR = 1.05, AGAIN = 1;                             // how long it rears before a charge, and before the second of two
-const CHARGE = { speed: 470, lasts: 1.05, every: 2.6 };   // every: from the end of one thing it does at a light to the start of the next
+const CHARGE = { speed: 470, lasts: 1.25, every: 2.6 };   // every: from the end of one thing it does at a light to the start of the next
 const PALL_TURN = 3;                                      // of every three things it does at a light the second is a pall, once it has learnt to
 const OPENINGS = [1, 2, 2, 3];                            // by lights freed: how many times it has to be opened before the share that light is worth is burnt
 const BARK = 2.2;                                         // how long it reels, wide open, from a charge that ended in the bark
