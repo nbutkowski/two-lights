@@ -2,10 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ETYPES, STATIC_CH } from '../../ship/content/shadows.js';
-import { CELL } from '../../ship/content/tuning.js';
+import { CELL, STATION } from '../../ship/content/tuning.js';
 import { hurtShip, spawnEnemy } from '../../ship/rules/combat.js';
 import { solidAt } from '../../ship/rules/sea.js';
 import { newState } from '../../ship/rules/state.js';
+import { copilot } from '../../ship/rules/copilot.js';
 import { step } from '../../ship/rules/step.js';
 import { DT, dice, still } from './sea.mjs';
 
@@ -85,4 +86,12 @@ test('a ship that has gone dark finds the shellback asleep again, and above the 
   assert.ok(st.stats.dark > 0, 'the ship did not go dark');
   const after = st.enemies.filter(z => z.type === 'shellback'); assert.equal(after.length, 1);
   assert.equal(after[0].mode, 'sleep'); assert.ok(!(after[0].sink > 0), 'it is still under the ground'); assert.ok(!(after[0].crack > 0));
+});
+
+test('a copilot at the helm takes the ship off the ground that shakes over a shellback, and is not thrown', () => {
+  const st = warrens(), at = openWater(st); Object.assign(st.ship, at, { vx: 0, vy: 0 }); const had = st.ship.light;
+  const e = spawnEnemy(st, 'shellback', at.x + 20, at.y); Object.assign(e, { mode: 'rumble', modeT: 1.2, sink: 1, aimed: true });
+  st.crew[0].station = STATION.FRONT_LIGHT; st.crew[1].station = STATION.HELM; st.crew[0].travel = st.crew[1].travel = 0; copilot.reset(); copilot.think = 1e6;   // it stays where it was put
+  for (let i = 0; i < 120 && e.mode === 'rumble'; i++) { step(st, [still, copilot.update(st, DT)], DT); st.scene.length = 0; st.events.length = 0; }
+  assert.equal(st.ship.light, had, 'the ship was thrown'); assert.ok(e.crack > 0, 'it did not come up under nothing');
 });
