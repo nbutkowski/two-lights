@@ -9,8 +9,9 @@
 import { clamp, dist } from '../../engine/math.js';
 import { kindOf } from '../content/shadows.js';
 import { FIREFLY, FREED_R, LIGHT_MAX, PALL } from '../content/tuning.js';
-import { floorOf, inFreedLight, limbsOf, seek, spawnEnemy } from './combat.js';
+import { bossSpot, floorOf, inFreedLight, limbsOf, seek, spawnEnemy } from './combat.js';
 import { lightEveryLighthouse } from './lighthouses.js';
+import { los } from './sea.js';
 import { cueStory, say } from './story.js';
 
 const REAR = 1.05, AGAIN = 1;                             // how long it rears before a charge, and before the second of two
@@ -18,6 +19,7 @@ const CHARGE = { speed: 470, lasts: .9, every: 2.6 };     // every: from the end
 const PALL_TURN = 3;                                      // every third thing it does at a light is a pall, once it has learnt to
 const SPIT = { every: [3.2, 3, 2.6, 2.6], gathers: 1, speed: 150, fan: 2 };     // how often by lights freed, how long its mouth is alight first, and from how many freed it spits three at once and leads the ship
 const LINGERS = 1.6, SHY = 185, BROOD = 3, SULKS = 2.5;                                         // how long it will try to walk out of a light; how near it lets a ship come in the dark; it sends a wisp with its spit while fewer than so many small shadows are about; and how long it does nothing at all once a light is spent
+const GONE = { sinks: .5, rises: 1.2, whole: .1, out: 300, lost: 2.4, far: 640, left: 2.5 };   // into the dark and out of it: how long it takes to go under; how long it is a shape in the water, with no bite and nothing to hit, before it is whole; how far from the ship it comes up; and how long out of sight, or how far off for how long, before it goes
 const EDGE = 24, TURNS_ON = 420;                          // how far outside a light it keeps; and how near a ship has to be for it to charge again from where it is
 
 // the freed light this place is in, if it is burning
@@ -81,14 +83,32 @@ function afterCharge(st, e, left, lit) {
 // where it waits on a ship that is in a freed light: at the edge of that light, on the side of the crossing
 function edgeOf(st, e, lit) { const A = st.arena, d = dist(lit.x, lit.y, A.x, A.y) || 1, R = FREED_R + e.r + EDGE; return [lit.x + (A.x - lit.x) / d * R, lit.y + (A.y - lit.y) / d * R]; }
 
+// it goes into the dark where it stands, to come up somewhere else: at `spot`, or else by the ship
+function goesDark(e, spot) { e.mode = 'gone'; e.modeT = GONE.sinks + GONE.rises; e.came = false; e.spot = spot || null; e.blind = e.farT = 0; e.sink = Math.max(e.sink || 0, .51); }   // under at once: going, it has no bite either
+
+// where it comes up by the ship: astern of one that is under way, so never in its path, or else on the side its shield is not covering
+function comesUp(st, e, { ship, openSide }) {
+  const under = Math.hypot(ship.vx, ship.vy) > 80, astern = Math.atan2(-ship.vy, -ship.vx);
+  return (under ? [-.5, .5, 0].map(off => bossSpot(st, e, astern + off, GONE.out)).find(p => p && (p[0] - ship.x) * ship.vx + (p[1] - ship.y) * ship.vy <= 0) : null) || (under ? null : bossSpot(st, e, openSide, GONE.out));
+}
+
+// gone into the dark. It goes under, comes up where it means to, and is a shape in the water for a second before it is whole: until then it touches nothing and nothing touches it
+function gone(st, e, go, near) {
+  still(go); e.modeT -= near.dt;
+  if (e.modeT > GONE.rises) { e.sink = Math.min(1, (e.sink || 0) + near.dt / GONE.sinks * 1.5); return; }
+  if (!e.came) { e.came = true; e.sink = 1; const p = e.spot || comesUp(st, e, near); e.spot = null; if (p) { e.x = p[0]; e.y = p[1]; } e.vx = e.vy = 0; st.events.push({ e: 'blink', x: e.x, y: e.y }); }
+  e.sink = e.modeT > GONE.whole ? .52 + .48 * (e.modeT - GONE.whole) / (GONE.rises - GONE.whole) : Math.max(0, e.modeT) / GONE.whole * .52;
+  if (e.modeT <= 0) { e.mode = ''; e.sink = 0; e.cool = Math.max(e.cool, .9); }
+}
+
 // the ship is in a freed light: it waits at the edge of that light, and from there it charges, or breathes on the light
 function stalk(st, e, go, lit, freed, dt) {
   const [px, py] = edgeOf(st, e, lit);
   const away = dist(e.x, e.y, px, py), s = seek(st, e, px, py), inIt = inFreedLight(st, e.x, e.y);
   go.tx = s.x * Math.min(1, away / 50); go.ty = s.y * Math.min(1, away / 50); go.speed = inIt ? 300 : 170;
-  e.blind = e.farT = e.jam = 0;   // it knows where the ship is, and how it means to get there
+  e.blind = e.farT = 0;   // it knows where the ship is, and how it means to get there
   e.cool -= dt;
-  if ((!inIt && away > 280) || e.litT > LINGERS) { e.mode = 'blink'; e.modeT = 1; e.blinked = false; e.spot = [px, py]; }   // too far round, or caught in a light: into the dark, and out of it at the door
+  if ((!inIt && away > 280) || e.litT > LINGERS) goesDark(e, [px, py]);   // too far round, or caught in a light: into the dark, and out of it at the door
   else if (e.cool <= 0 && away < 80) {
     e.n = (e.n || 0) + 1;
     if (freed >= 2 && e.n % PALL_TURN === 0) { e.mode = 'breath'; e.modeT = PALL.breath; e.pallOn = lit; lit.torn = true; st.events.push({ e: 'breath', x: e.x, y: e.y }); }
@@ -102,7 +122,9 @@ function prowl(st, e, go, freed, lit, resting, { dt, ship, openSide }) {
   let px = ship.x + Math.cos(want) * hover, py = ship.y + Math.sin(want) * hover;
   const f = st.freed.find(z => !(z.out > 0) && dist(z.x, z.y, px, py) < keep); if (f) { const d = dist(f.x, f.y, px, py) || 1; px = f.x + (px - f.x) / d * keep; py = f.y + (py - f.y) / d * keep; }
   const s = seek(st, e, px, py), inIt = inFreedLight(st, e.x, e.y); go.tx = s.x; go.ty = s.y; go.speed = inIt ? 300 : 70;
-  if (e.litT > LINGERS) { e.mode = 'blink'; e.modeT = 1; e.blinked = false; if (lit) e.spot = edgeOf(st, e, lit); }   // caught in a light it cannot walk out of
+  // caught in a light it cannot walk out of, out of sight of the ship for a while, or left far behind: into the dark, and out of it somewhere better
+  e.blind = los(st, e.x, e.y, ship.x, ship.y) ? Math.max(0, (e.blind || 0) - dt * 2) : (e.blind || 0) + dt; e.farT = go.d > GONE.far ? (e.farT || 0) + dt : 0;
+  if (e.litT > LINGERS || e.blind > GONE.lost || e.farT > GONE.left) { goesDark(e, e.litT > LINGERS && lit ? edgeOf(st, e, lit) : null); return; }
   if (go.d < SHY && !inIt) { go.tx = -go.ux; go.ty = -go.uy; go.speed = 130; }   // it spits from a distance: a ship that comes at it, it backs away from
   e.cool -= dt;
   if (inIt || resting) { e.gatherT = 0; e.cool = Math.max(e.cool, SPIT.gathers); return; }
@@ -134,6 +156,7 @@ export function nightDarkMind(st, e, go, near) {
   else if (e.mode === 'windup') { still(go); e.modeT -= dt; e.tele = clamp(1 - e.modeT / REAR, .05, 1); if (e.modeT <= 0) { e.mode = 'charge'; e.modeT = CHARGE.lasts; e.dvx = go.ux; e.dvy = go.uy; e.tele = 0; st.events.push({ e: 'lunge', x: e.x, y: e.y }); } }
   else if (e.mode === 'charge') { go.tx = e.dvx; go.ty = e.dvy; go.speed = CHARGE.speed; go.lock = true; e.modeT -= dt; if (e.modeT <= 0) afterCharge(st, e, left, lit); }
   else if (e.mode === 'stun') { still(go); e.modeT -= dt; if (e.modeT <= 0) afterCharge(st, e, left, lit); }
+  else if (e.mode === 'gone') gone(st, e, go, near);
   else if (e.mode === 'breath') { still(go); e.modeT -= dt; if (e.modeT <= 0) { e.pallOn.torn = false; e.pallOn.out = PALL.lasts; st.events.push({ e: 'pall', x: e.pallOn.x, y: e.pallOn.y }); e.pallOn = null; e.mode = ''; e.cool = 1.2; } }
   else if (lit && !spent) stalk(st, e, go, lit, freed, dt);
   else prowl(st, e, go, freed, lit, spent && (!!lit || e.cool > SPIT.gathers), near);

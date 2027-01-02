@@ -333,14 +333,13 @@ test('a caged light shot open while it still roars is a light freed all the same
   run(st, .2); assert.equal(dark.spent, true, 'it does not know that light has done all it can');
 });
 
-test('coming back out of the dark is no attack: a ship that is where it comes out is pushed off and not hurt, and a moment later it bites again', () => {
+test('it comes up out of the dark for a full second as a shape in the water, with no bite and nothing to hit: a ship that is where it comes up is not hurt until it is whole', () => {
   const { st, dark } = lair(); st.ship.inv = 0; const light = st.ship.light;
-  Object.assign(dark, { mode: 'blink', modeT: 1, blinked: false, spot: [st.ship.x + 20, st.ship.y], cool: 9 });
-  const heard = names(run(st, 1, { each: () => { st.ship.inv = 0; return dark.mode === 'blink'; } }));
-  assert.ok(heard.includes('blink')); assert.ok(!heard.includes('hurt'), 'it bit as it came out'); assert.equal(st.ship.light, light);
-  // whole again, and in the dark, it bites as it always did
-  Object.assign(dark, { x: st.ship.x + 20, y: st.ship.y, mode: '', cool: 9 }); st.ship.inv = 0;
-  assert.ok(names(run(st, .2)).includes('hurt'), 'it has lost its bite in the dark');
+  Object.assign(dark, { x: st.arena.x, y: st.arena.y - 300, mode: '', cool: 9, blind: 3 });   // it has lost sight of the ship: it goes into the dark, and this time it comes up right on top of the ship
+  let came = -1, whole = -1, t = 0;
+  const heard = names(run(st, 3, { each: events => { t += DT; st.ship.inv = 0; if (dark.mode === 'gone' && !dark.came) dark.spot = [st.ship.x + 20, st.ship.y]; if (names(events).includes('blink')) came = t; if (came >= 0 && whole < 0 && !(dark.sink > .5)) whole = t; if (names(events).includes('hurt')) return false; } }));
+  assert.ok(came >= 0, 'it never came out'); assert.ok(whole - came >= 1, `it could bite ${(whole - came).toFixed(2)}s after it showed`);
+  assert.ok(heard.includes('hurt'), 'whole again, and in the dark, it has lost its bite'); assert.equal(st.ship.light, light - 1);
 });
 
 test('it cannot be struck down, however hard the blow: one that takes all its strength at once still sends it running, and the sea has its ending', () => {
@@ -368,4 +367,16 @@ test('it charges with its cloak about it: while it comes through a freed light a
   let charging = 0, bare = 0;
   run(st, 14, { drift: true, each: events => { if (names(events).includes('lunge')) sail(st, aside(st, dark)); if (dark.mode === 'charge' && lit(st, dark)) { charging++; if (!cloaked(st, dark)) bare++; } if (dark.mode === 'stun') return false; } });
   assert.ok(charging > 5, 'it never charged through the light'); assert.equal(bare, 0); assert.equal(dark.mode, 'stun'); assert.equal(cloaked(st, dark), false);
+});
+
+test('it steps out of the dark behind a ship that is under way, never in its path, and well over a second of flying from it', () => {
+  for (const [vx, vy] of [[0, -260], [260, 0], [-260, 0], [0, 260], [184, -184]]) {
+    const { st, dark } = lair(); sail(st, { x: st.arena.x, y: st.arena.y + 40 }); st.ship.inv = 0;
+    Object.assign(dark, { x: st.arena.x, y: st.arena.y - 300, mode: '', cool: 9, blind: 3 });   // it has lost sight of the ship: it will go into the dark and come out by it
+    let came = null; const from = { x: st.ship.x, y: st.ship.y };
+    const heard = run(st, 3, { drift: true, each: events => { Object.assign(st.ship, { vx, vy, shieldA: Math.atan2(-vy, -vx) });   // the shield is held astern, so the ship's open side is dead ahead
+       if (Math.hypot(st.ship.x - from.x, st.ship.y - from.y) > 150) Object.assign(st.ship, from); const b = events.find(e => e.e === 'blink'); if (b) came = { x: b.x - st.ship.x, y: b.y - st.ship.y }; if (came && dark.mode !== 'blink') return false; } });
+    assert.ok(came, `heading ${vx},${vy}: it never came out`); assert.ok(!names(heard).includes('hurt'), `heading ${vx},${vy}: it bit as it came`);
+    assert.ok(came.x * vx + came.y * vy <= 0, `heading ${vx},${vy}: it came out ahead of the ship`); assert.ok(Math.hypot(came.x, came.y) >= 210, `heading ${vx},${vy}: it came out ${Math.hypot(came.x, came.y).toFixed(0)} from the ship`);
+  }
 });

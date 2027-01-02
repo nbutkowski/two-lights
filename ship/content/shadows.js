@@ -69,7 +69,7 @@ export const BOSS_DEF = {
   mother: { name: 'the Siren Mother',  r: 62, hp: 100,  look: 'siphon',   ep: 'Keeper of the Dark\u2019s gate',    ph: { 2: 'One voice gone.', 3: 'Two voices gone.', 4: 'No voice left. She turns the sea itself.' },
     rooted: true, limbs: { type: 'trumpet', jobs: ['pull', 'seed', 'spit'], out: 230 }, floor: .3, turns: 130, maw: { pull: 390, reach: 760, shut: 0, soft: 2 }, rests: { mawOpen: 0 }, falls: 2.8, ending: { phase: 'theft', lasts: 16 }, lines: { first: 'mother_voice', last: 'motherp2' } },
   dark:   { name: 'the Big Dark',      r: 72, hp: 90,  look: 'boss',     ep: 'Everything the lights left behind', ph: { 2: 'One light freed.', 3: 'Two lights freed.', 4: 'The last light. It has nowhere to hide.' },
-    cloak: true, limbs: { type: 'lightcage', jobs: ['west', 'east', 'north'], out: 560 }, thief: { type: 'magpie', first: 5, every: 14, heals: 3 }, floor: .5, flees: .5, unstuck: 'blink', blinkTo: 230, lines: { first: 'darkp2', last: 'dark_bare' } },
+    cloak: true, limbs: { type: 'lightcage', jobs: ['west', 'east', 'north'], out: 560 }, thief: { type: 'magpie', first: 5, every: 14, heals: 3 }, floor: .5, flees: .5, lines: { first: 'darkp2', last: 'dark_bare' } },
   dark2:  { name: 'the Big Dark',      r: 78, hp: 150, look: 'boss',     ep: 'Where it all began',                ph: { 2: 'Its shell is off.', 3: 'Its maw is gone.', 4: 'Nothing is left but the Dark.' },
     limbs: { type: 'cold', jobs: ['bars', 'maw', 'shell'], out: 0, layered: true }, floor: .4, unstuck: 'blink', blinkTo: 230, slips: true, heart: true, ending: { phase: 'victory', lasts: 14 }, lines: { first: 'dark2p2', reply: 'dark2p2b', last: 'dark2p3' } },
 };
