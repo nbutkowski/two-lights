@@ -9,7 +9,7 @@
 import { clamp, dist } from '../../engine/math.js';
 import { kindOf } from '../content/shadows.js';
 import { FIREFLY, FREED_R, LIGHT_MAX, PALL } from '../content/tuning.js';
-import { bossSpot, floorOf, inFreedLight, limbsOf, seek, spawnEnemy } from './combat.js';
+import { bossSpot, cloaked, floorOf, inFreedLight, limbsOf, seek, spawnEnemy } from './combat.js';
 import { lightEveryLighthouse } from './lighthouses.js';
 import { los } from './sea.js';
 import { cueStory, say } from './story.js';
@@ -70,8 +70,9 @@ function sendsThieves(st, e, freed, spent, { dt, followers }) {
   if (!freed || spent) return;
   e.thiefT = (e.thiefT ?? T.first) - dt;
   if (e.thiefT > 0 || e.mode || thieves.length || !followers.length) return;
+  if (!cloaked(st, e) || dist(e.x, e.y, st.ship.x, st.ship.y) < T.clear) return;   // only out of the dark, and not from beside the ship: the crew is to see it come
   e.thiefT = T.every; const a = Math.atan2(st.ship.y - e.y, st.ship.x - e.x);
-  Object.assign(spawnEnemy(st, T.type, e.x + Math.cos(a) * (e.r + 20), e.y + Math.sin(a) * (e.r + 20)), { stun: 0 }); st.events.push({ e: 'thief', x: e.x, y: e.y });
+  Object.assign(spawnEnemy(st, T.type, e.x + Math.cos(a) * (e.r + 20), e.y + Math.sin(a) * (e.r + 20)), { stun: T.hangs, mode: 'hover' }); st.events.push({ e: 'thief', x: e.x, y: e.y });   // it hangs at the hem a moment, and takes nothing until it flies
 }
 
 // a charge is over, in the water, in the bark or on the shield. With every light free it turns on a ship that is still in a light, from where it is

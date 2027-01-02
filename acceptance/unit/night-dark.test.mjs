@@ -380,3 +380,18 @@ test('it steps out of the dark behind a ship that is under way, never in its pat
     assert.ok(came.x * vx + came.y * vy <= 0, `heading ${vx},${vy}: it came out ahead of the ship`); assert.ok(Math.hypot(came.x, came.y) >= 210, `heading ${vx},${vy}: it came out ${Math.hypot(came.x, came.y).toFixed(0)} from the ship`);
   }
 });
+
+test('a thief is let out only from the dark and from a distance, and hangs at its hem for a second before it flies: no firefly is gone before the crew could have seen the thief', () => {
+  // beside the ship and bare in the light, it lets nobody out
+  const close = thieving(); Object.assign(close.dark, inRoom(close.st, 'west', 260), { mode: '', cool: 9, thiefT: 0 });
+  assert.ok(!names(run(close.st, 1.2, { each: () => { Object.assign(close.dark, inRoom(close.st, 'west', 260), { mode: '', cool: 9, litT: 0 }); } })).includes('thief'), 'it let a thief out beside the ship, bare');
+  // from the dark, it does: and from the chirp to the theft there is well over a second
+  const { st, dark } = thieving(); dark.thiefT = 0; let out = -1, stolen = -1, t = 0, hung = 0;
+  run(st, 20, { each: events => {
+    t += DT; const ev = names(events);
+    if (ev.includes('thief')) { out = t; assert.equal(cloaked(st, dark), true, 'it was bare'); assert.ok(Math.hypot(dark.x - st.ship.x, dark.y - st.ship.y) >= D.thief.clear, 'it was beside the ship'); }
+    const m = magpies(st)[0]; if (m && out >= 0 && Math.hypot(m.vx, m.vy) < 30 && Math.hypot(m.x - dark.x, m.y - dark.y) < dark.r + 60) hung += DT;
+    if (ev.includes('steal')) { stolen = t; return false; }
+  } });
+  assert.ok(out >= 0, 'it sent nobody'); assert.ok(stolen >= 0, 'the thief never reached the ship'); assert.ok(hung >= 1, `the thief hung at its hem for ${hung.toFixed(2)}s`); assert.ok(stolen - out >= 1.5, `a firefly was gone ${(stolen - out).toFixed(2)}s after the thief was let out`);
+});
