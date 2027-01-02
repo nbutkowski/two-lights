@@ -56,6 +56,12 @@ test('it rises wearing three cold things, bars under a maw under a shell, and no
   damageEnemy(st, dark, 5); assert.equal(dark.hp, D.hp);
 });
 
+test('a few seconds after the ring closes the Keeper says whose things it is wearing, beside the map and holding nothing still', () => {
+  const { st } = crown({ closed: false }); sail(st, { x: st.arena.x, y: st.arena.y + 380 });
+  const said = run(st, 9).filter(e => e.e === 'say').map(e => e.id);   // what is said aside is heard as `say`; a conversation would hold the sea and be heard as none
+  assert.deepEqual(said.filter(id => id.startsWith('dark2') || id.startsWith('boss_')), ['boss_dark2', 'dark2worn']);
+});
+
 test('shots strike the outermost cold thing and glance off it while it is shut; what is under it cannot be struck at all', () => {
   const { st, dark } = crown(); dark.cool = 99;
   assert.deepEqual(shoot(st, dark), ['clank']); assert.deepEqual(colds(st).map(e => e.hp), [14, 14, 14]); assert.equal(dark.hp, D.hp);
