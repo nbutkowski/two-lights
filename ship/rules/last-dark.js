@@ -259,7 +259,7 @@ function breathes(st, e, { dt, ship, arc }) {
       const b = a + (k - (HEART.motes - 1) / 2) * HEART.apart, x = from.x + Math.cos(b) * HEART.out, y = from.y + Math.sin(b) * HEART.out, to = Math.atan2(ship.y - y, ship.x - x);
       motes.push({ id: st.nextId++, x, y, vx: Math.cos(to) * HEART.creep, vy: Math.sin(to) * HEART.creep, life: HEART.gather + 4, off: b - ship.a }); st.blobs.push(motes[k]);
     }
-    e.gust = { t: HEART.gather, out: HEART.out, hull, motes }; st.events.push({ e: 'gather', x: e.x, y: e.y });
+    e.gust = { t: HEART.gather, out: HEART.out, hull, motes, bow: ship.a, shield: ship.shieldA, slip: 0 }; st.events.push({ e: 'gather', x: e.x, y: e.y });
     return false;
   }
   const was = g.t; g.t -= dt;
@@ -270,9 +270,11 @@ function breathes(st, e, { dt, ship, arc }) {
     if (g.t <= 0 && dist(b.x, b.y, ship.x, ship.y) < SHIP_R + 40 && Math.abs(adiff(Math.atan2(b.y - ship.y, b.x - ship.x), ship.shieldA)) > arc / 2) through = true;
   }
   if (g.hull) {
-    // off the hull: each keeps its own place round the ship, and comes in along it
+    // off the hull: each keeps its own place round the ship, and comes in along it. They ride round with the bow only as a shield nobody is turning does:
+    // a bow that swings does not bring that shield to them, and does not carry them away from a shield a hand is turning
+    const swung = adiff(ship.a, g.bow), turned = adiff(ship.shieldA, g.shield); if (Math.abs(swung - turned) > 1e-6) g.slip += swung; g.bow = ship.a; g.shield = ship.shieldA;
     const speed = g.t > 0 ? HEART.creep : HEART.speed; g.out -= speed * dt;
-    for (const b of g.motes) { const a = ship.a + b.off; Object.assign(b, { x: ship.x + Math.cos(a) * g.out, y: ship.y + Math.sin(a) * g.out, vx: -Math.cos(a) * speed, vy: -Math.sin(a) * speed }); }
+    for (const b of g.motes) { const a = ship.a + b.off - g.slip; Object.assign(b, { x: ship.x + Math.cos(a) * g.out, y: ship.y + Math.sin(a) * g.out, vx: -Math.cos(a) * speed, vy: -Math.sin(a) * speed }); }
     if (d > HEART.reach) { for (const b of g.motes) st.blobs.splice(st.blobs.indexOf(b), 1); g.motes.length = 0; }   // the ship is gone from the heart: its breath does not follow
   }
   if (!g.motes.length) { e.gust = null; e.cool = e.heartT > 1.5 ? HEART.quick : HEART.rest; }

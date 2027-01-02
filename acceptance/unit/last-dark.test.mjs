@@ -360,10 +360,11 @@ function heldIn(st, dark, seconds, { shield = false, each } = {}) {
   return run(st, seconds, { each: events => { const mote = st.blobs[0]; if (shield && mote) st.ship.shieldA = Math.atan2(mote.y - st.ship.y, mote.x - st.ship.x); if (each) each(events); return st.phase === 'play'; } });
 }
 // two hands at the heart for real: one flies the lantern in and holds it there; the other, if there is one, turns the shield to the breath as it gathers
-function carriedIn(st, dark, seconds, { shield = true } = {}) {
+function carriedIn(st, dark, seconds, { shield = true, stir = 0 } = {}) {
   st.ship.inv = 0; st.crew[0].station = STATION.HELM; st.crew[1].station = shield ? STATION.SHIELD : -1; st.crew[1].travel = 0; const heard = [];
   for (let i = 0; i < seconds * 60 && st.phase === 'play'; i++) {
-    const d = apart(dark, st.ship), push = Math.min(1, d / 40), helm = d > 3 ? { x: (dark.x - st.ship.x) / d * push, y: (dark.y - st.ship.y) / d * push, h: 0, d: 0 } : still;
+    const d = apart(dark, st.ship), push = Math.min(1, d / 40), round = i / 60 * stir, stirs = stir && d < 25;   // `stir`: once inside, the helm goes round and round, so many radians a second, and the bow with it
+    const helm = stirs ? { x: Math.cos(round) * .6, y: Math.sin(round) * .6, h: 0, d: 0 } : d > 3 ? { x: (dark.x - st.ship.x) / d * push, y: (dark.y - st.ship.y) / d * push, h: 0, d: 0 } : still;
     const mote = st.blobs[0], turn = shield && mote ? { x: mote.x - st.ship.x, y: mote.y - st.ship.y, h: 0, d: 0 } : still;
     step(st, [helm, turn], DT); st.scene.length = 0; heard.push(...st.events); st.events.length = 0;
   }
@@ -442,6 +443,17 @@ test('the heart cannot be stolen between breaths: whenever one alone comes in, a
     carriedIn(st, dark, 14, { shield: false }); if (st.phase !== 'play') stolen.push(`${from} off as it opened`);
   }
   assert.deepEqual(stolen, []);
+});
+
+test('a hand on the shield is never outrun by the breath: however the helm swings the bow, the motes stay where they gathered for a shield that is being turned', () => {
+  for (const stir of [0, 3, 6, 9]) {
+    const { st, dark } = heartOpen(); carriedIn(st, dark, 20, { stir });
+    assert.equal(st.phase, 'victory', `with the bow going round at ${stir} the heart was not filled`); assert.equal(st.stats.hurt, 0, `with the bow going round at ${stir} the lantern was hurt ${st.stats.hurt} times`);
+  }
+});
+
+test('one alone gets nothing by swinging the bow: the breath rides round with a shield nobody is turning', () => {
+  for (const stir of [3, 6, 9, 12]) { const { st, dark } = heartOpen(); carriedIn(st, dark, 30, { shield: false, stir }); assert.equal(st.phase, 'play', `going round at ${stir}, one alone filled the heart`); }
 });
 
 test('a ship that goes dark at the heart wakes at the edge of the crown and finds the heart still open: nothing the Dark wore comes back', () => {
