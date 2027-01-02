@@ -68,7 +68,7 @@ export function handleEvents(evs) {
       case 'beacon': audio.beacon(); beaconLit(ev); spawnParticles(ev.x, ev.y, '#ffd27a', 30, 130, 2.2, 1.3); break;
       case 'door': audio.door(); doorOpened(ev); break;
       case 'nest': audio.nest(); toast('The nest is open. Fly home!', 3000); break;
-      case 'dark': audio.dark(); MUSIC.stinger('dark'); toast(ev.ring === 2 ? 'The roots threw you out. The lights you freed still burn.' : ev.ring ? 'The roots threw you out. The guardian is whole again.' : 'The lantern went dark… back to the last crystal', 3200); break;
+      case 'dark': audio.dark(); MUSIC.stinger('dark'); toast(ev.ring === 3 ? 'The lantern went dark. The heart is still open.' : ev.ring === 2 ? 'The roots threw you out. The lights you freed still burn.' : ev.ring ? 'The roots threw you out. The guardian is whole again.' : 'The lantern went dark… back to the last crystal', 3200); break;
       case 'complete': audio.complete(); break;
       case 'wave': audio.wave(); break;
       case 'boss': audio.boss(); MUSIC.stinger('boss'); titles.guardian = { t: performance.now(), variant: ev.variant }; screen.hitStop = Math.max(screen.hitStop, .12); break;

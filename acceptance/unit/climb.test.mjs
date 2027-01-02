@@ -65,7 +65,7 @@ test('each lock is right across the way: with it shut there is no way up, and a 
   assert.equal(count('ojOJ'), 0, 'a door that shuts again could shut the ship in'); assert.equal(count('m'), 0, 'a magpie could carry a firefly over a lock');
 });
 
-test('the three stretches each bring back one sea: carapaces in the Combs, streams and siphons in the Race, caged fireflies in the Dim', () => {
+test('the map of each stretch holds what one sea had and nothing of the other two: carapaces only in the Combs, streams and siphons only in the Race, caged fireflies only in the Dim, and none of them in the still water before the guardian', () => {
   const has = (name, chars) => [...STRETCHES[name].join('')].filter(ch => chars.includes(ch)).length;
   assert.ok(has('combs', 'C') >= 3 && has('race', 'C') === 0 && has('dim', 'C') === 0);
   assert.ok(has('race', '<>') > 60 && has('race', 'Q') === 2 && has('combs', '<>^_Q') === 0 && has('dim', '<>^_Q') === 0);
