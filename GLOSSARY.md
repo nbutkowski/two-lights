@@ -15,7 +15,7 @@ The word on the left is the one to use. Some of the code is older than the words
 
 ## What is kept and what is sent
 
-**Journey**: one crew's way through the five seas, from the dock to the end.
+**Journey**: one crew's way through the seas, from the dock to the end.
 **Save**: a journey as it is kept on a device. A device has three **slots** for them.
 **Log**: how each sea of a journey went. In code: `log`.
 **Link**: the direct connection between two devices, over which they send each other messages. In code: `conn`. _Avoid_: socket.

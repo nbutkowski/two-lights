@@ -4,6 +4,7 @@
   "description": "Acceptance tests for Lantern Ship. The game itself has no build and no dependencies; these are only for testing.",
   "scripts": {
     "test": "npm run test:unit && npm run test:rules && playwright test",
+    "check": "npm run lint && npm run test:unit && npm run test:rules",
     "loop": "node loop.js",
     "bench": "playwright test --config=bench/playwright.config.js",
     "headed": "playwright test --headed --workers=1 --project=android",

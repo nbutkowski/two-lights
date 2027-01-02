@@ -117,7 +117,7 @@ What the rules are about. Each word is in the [glossary](../GLOSSARY.md).
 ```mermaid
 flowchart TD
   J["Journey"] -->|"kept as"| V["Save, in one of 3 slots"]
-  J -->|"goes through"| S["Sea, 5 of them"]
+  J -->|"goes through"| S["Seas, one after another"]
   S --> P["Ship"]
   S --> F["Fireflies"]
   S --> E["Shadows, one a guardian"]
