@@ -119,6 +119,7 @@ function prowl(st, e, go, freed, lit, resting, { dt, ship, openSide }) {
 export function nightDarkMind(st, e, go, near) {
   const D = kindOf(e), { dt, ship } = near, left = limbsOf(st, e).length, freed = D.limbs.jobs.length - left;
   e.tele = 0; e.exposed = Math.max(0, e.exposed - dt);
+  if (e.wrapped && (e.mode === 'windup' || (e.mode !== 'stun' && !inFreedLight(st, e.x, e.y)))) e.wrapped = 0;   // a charge that landed: its cloak is about it until it has stopped and is out of that light, or rears again
   if (e.cages === undefined) e.cages = D.limbs.jobs.length - (e.rose || 0);   // what it rose with, not what it first sees: a cage can fall while it still roars
   if (left < e.cages) seesLightFreed(st, e, left, freed);
   e.hp = Math.max(e.hp, floorOf(st, e));

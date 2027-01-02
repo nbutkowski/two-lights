@@ -41,6 +41,8 @@ function free(st, room, { guards } = {}) { cage(st, room).hp = 0; const heard = 
 function inRoom(st, room, out = 150) { const c = st.freed.find(f => f.room === room) || cage(st, room), A = st.arena, d = Math.hypot(A.x - c.x, A.y - c.y); return { x: c.x + (A.x - c.x) / d * out, y: c.y + (A.y - c.y) / d * out }; }
 const sail = (st, to) => Object.assign(st.ship, to, { vx: 0, vy: 0 });
 const lit = (st, dark) => inFreedLight(st, dark.x, dark.y);
+// where a ship steps to as the Big Dark comes: off the line of its charge, to whichever side has water
+function aside(st, dark, by = 190) { const { x, y } = st.ship, d = Math.hypot(x - dark.x, y - dark.y) || 1, ux = (x - dark.x) / d, uy = (y - dark.y) / d; return [1, -1].map(s => ({ x: x - uy * by * s, y: y + ux * by * s })).find(p => !solidAt(st, p.x, p.y)); }
 
 test('it rises with three of the lantern\'s lights in cages, one in each room, and nothing hurts it or them until the ring closes', () => {
   const { st, dark } = lair({ closed: false });
@@ -108,13 +110,13 @@ test('its spit dies in a freed light', () => {
   const heard = run(st, .4); assert.ok(names(heard).includes('fizz')); assert.equal(st.blobs.filter(b => b.vx === -200).length, 0); assert.ok(st.blobs.length >= 1);
 });
 
-test('with the ship in a freed light it waits at the edge of that light, rears for a second, and charges in: there it is bare', () => {
+test('with the ship in a freed light it waits at the edge of that light, rears for a second, and charges in with its cloak about it', () => {
   const { st, dark } = lair(); free(st, 'west'); sail(st, inRoom(st, 'west'));
   let reared = 0, charged = false, inLight = false, early = false;
   run(st, 14, { each: events => {
     if (dark.mode === 'windup') { reared += DT; if (lit(st, dark)) early = true; assert.ok(dark.tele > 0, 'it rears and nothing shows'); }
     if (names(events).includes('lunge')) charged = true;
-    if (charged && lit(st, dark)) { inLight = true; assert.equal(cloaked(st, dark), false); return false; }
+    if (charged && lit(st, dark)) { inLight = true; assert.equal(cloaked(st, dark), true); return false; }
   } });
   assert.ok(charged, 'it never charged'); assert.ok(reared >= .95, `it reared for ${reared.toFixed(2)}s`); assert.ok(!early, 'it reared inside the light'); assert.ok(inLight, 'its charge never reached the light');
 });
@@ -122,8 +124,8 @@ test('with the ship in a freed light it waits at the edge of that light, rears f
 test('a ship that steps aside leaves it head first in the bark at the back of the room, reeling', () => {
   const { st, dark } = lair(); free(st, 'west'); sail(st, inRoom(st, 'west', 60));
   let reeling = false;
-  run(st, 14, { each: events => { if (names(events).includes('lunge')) sail(st, { x: st.ship.x + 40, y: st.ship.y - 190 }); if (dark.mode === 'stun' && lit(st, dark)) { reeling = true; return false; } } });
-  assert.ok(reeling, 'it never reeled in the light'); assert.equal(cloaked(st, dark), false); assert.ok(!solidAt(st, st.ship.x, st.ship.y));
+  run(st, 14, { drift: true, each: events => { if (names(events).includes('lunge')) sail(st, aside(st, dark)); if (dark.mode === 'stun' && lit(st, dark)) { reeling = true; return false; } } });
+  assert.ok(reeling, 'it never reeled in the light'); assert.ok(!dark.wrapped, 'it reels because it hit the ship'); assert.equal(cloaked(st, dark), false); assert.ok(!solidAt(st, st.ship.x, st.ship.y));
 });
 
 test('a charge met with the shield leaves it reeling, and wide open', () => {
@@ -347,4 +349,23 @@ test('it cannot be struck down, however hard the blow: one that takes all its st
   const heard = names(run(st, .1)); assert.ok(heard.includes('bossflee'), 'it never ran'); assert.ok(!heard.includes('pop'), 'it burst like any shadow'); assert.ok(heard.includes('lighthouses'));
   assert.equal(st.dim, false); assert.equal(st.ship.light, LIGHT_MAX); assert.ok(lighthouses(st).every(h => st.beacon[h.k] >= 1), 'a lighthouse is still dark');
   assert.equal(dark.mode, 'flee'); run(st, 3); assert.ok(!st.enemies.some(e => e.type === 'boss')); assert.equal(st.nestOpen, true); assert.equal(st.stats.kills, 0, 'it was counted as a shadow killed');
+});
+
+test('a charge that lands on the ship does not open it: it has what it came for, and it keeps its cloak about it there in the light until it is out of it', () => {
+  const { st, dark } = lair(); free(st, 'west'); sail(st, inRoom(st, 'west')); st.ship.inv = 0; const light = st.ship.light;
+  let hit = false, bare = 0, sunk = 0;
+  run(st, 14, { each: events => {
+    st.ship.shieldA = Math.atan2(dark.y - st.ship.y, dark.x - st.ship.x) + Math.PI;   // the shield is turned away from it: nothing meets the charge
+    if (names(events).includes('hurt')) hit = true; if (!hit) { st.ship.inv = 0; return; }
+    if (!cloaked(st, dark)) bare++; const hp = dark.hp; damageEnemy(st, dark, 1, dark.x, dark.y); if (dark.hp < hp) sunk++;
+    if (!lit(st, dark) && dark.mode === '') return false;
+  } });
+  assert.ok(hit, 'it never landed'); assert.ok(st.ship.light < light); assert.equal(bare, 0, 'being hit left it bare'); assert.equal(sunk, 0, 'being hit let the crew burn it');
+});
+
+test('it charges with its cloak about it: while it comes through a freed light at the ship nothing hurts it, and it is bare only once the charge has gone wrong', () => {
+  const { st, dark } = lair(); free(st, 'west'); sail(st, inRoom(st, 'west', 60));
+  let charging = 0, bare = 0;
+  run(st, 14, { drift: true, each: events => { if (names(events).includes('lunge')) sail(st, aside(st, dark)); if (dark.mode === 'charge' && lit(st, dark)) { charging++; if (!cloaked(st, dark)) bare++; } if (dark.mode === 'stun') return false; } });
+  assert.ok(charging > 5, 'it never charged through the light'); assert.equal(bare, 0); assert.equal(dark.mode, 'stun'); assert.equal(cloaked(st, dark), false);
 });
