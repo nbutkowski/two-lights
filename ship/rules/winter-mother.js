@@ -12,7 +12,7 @@
    Her numbers: ship/content/winter.js. */
 import { TAU, adiff, clamp, dist } from '../../engine/math.js';
 import { GREAT, LAST, LAST_SIEGE } from '../content/pillars.js';
-import { BOSS_DEF, kindOf } from '../content/shadows.js';
+import { BOSS_DEF, ETYPES, kindOf } from '../content/shadows.js';
 import { LIGHT_MAX, SHIELD_R } from '../content/tuning.js';
 import { FLURRIES, LAMP_AT, RIME, WIND, WINTER, lampBearing as bearing, ringPlaces } from '../content/winter.js';
 import { floorOf, limbsOf, spawnEnemy } from './combat.js';
@@ -59,7 +59,7 @@ export function winterKeeps(st, { dt }) {
   }
   for (const l of left) {
     const a = bearing(jobs, l.job); l.x = m.x + Math.cos(a) * LAMP_AT; l.y = m.y + Math.sin(a) * LAMP_AT; l.vx = m.vx; l.vy = m.vy;
-    if (l.mode !== 'soft') continue;
+    if (l.mode !== 'soft') { l.hp = ETYPES[l.type].hp; l.burn = 0; l.barb = 0; continue; }   // hard, it is ice all through: fire and barbs get no further into it than shots do
     l.softT += dt; l.mouth = clamp(1 - l.softT / WINTER.soft, 0, 1);   // how much of the light is still in it, for the picture
     if (l.softT >= WINTER.soft) lightGoesBack(st, m, l);
   }

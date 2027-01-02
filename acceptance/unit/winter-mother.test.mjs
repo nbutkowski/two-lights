@@ -392,3 +392,10 @@ test('the copilot at the helm holds its ground beside a thawing pillar, and stan
   const clear = holdAgainst(st, mother), side = Math.abs((clear.y - mother.y) * mother.dvx - (clear.x - mother.x) * mother.dvy);
   assert.ok(side >= mother.r + SHIP_R + 20, `clear of her line by ${Math.round(side)}`); assert.ok(Math.hypot(clear.x - p.x, clear.y - p.y) < p.warmth + 60, 'and no farther from the pillar than it must be');
 });
+
+test('fire and barbs get no further through her rime than shots do: burning and barbed, she and a hard lamp lose nothing, and a soft lamp burns as anything does', () => {
+  const { st, mother } = hall(); quiet(mother); run(st, 1.5); const l = lamp(st, 'shard');
+  Object.assign(mother, { burn: 6, barb: 6, barbCt: 3 }); Object.assign(l, { burn: 6, barb: 6, barbCt: 3 }); run(st, 5, { each: () => quiet(mother) });
+  assert.equal(mother.hp, D.hp); assert.equal(l.hp, ETYPES.coldlamp.hp, 'a hard lamp is ice all through'); assert.equal(lamps(st).length, 3);
+  thawGreat(st, 'shard'); assert.equal(l.mode, 'soft'); l.burn = 2; run(st, 1, { each: () => quiet(mother) }); assert.ok(l.hp < ETYPES.coldlamp.hp, 'soft, it burns');
+});
