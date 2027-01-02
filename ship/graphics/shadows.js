@@ -415,7 +415,7 @@ function drawSkater(g, e, t) {
 }
 
 // how each shadow looks, by type
-const PORTRAITS = { plate: drawPlate, wisp: drawWisp, skater: drawSkater, flurry: drawFlurry, hunter: drawHunter, shade: drawShade, magpie: drawMagpie, barnacle: drawBarnacle, husk: drawBarnacle, carapace: drawCarapace, siphon: drawSiphon, lightcage: drawLightCage, trumpet: drawTrumpet, stump: drawStump, brood: drawBrood, whirl: drawWhirl, spore: drawSpore, mine: drawMine, lurker: drawLurker, spitter: drawSpitter, coldlamp: drawColdLamp, winter: drawWinterMother, sac: drawSac, queen: drawHollowMother, cold: drawCold };   // a guardian with a look of its own goes by its name
+const PORTRAITS = { plate: drawPlate, wisp: drawWisp, skater: drawSkater, flurry: drawFlurry, hunter: drawHunter, shade: drawShade, magpie: drawMagpie, barnacle: drawBarnacle, husk: drawBarnacle, carapace: drawCarapace, shellback: drawCarapace, siphon: drawSiphon, lightcage: drawLightCage, trumpet: drawTrumpet, stump: drawStump, brood: drawBrood, whirl: drawWhirl, spore: drawSpore, mine: drawMine, lurker: drawLurker, spitter: drawSpitter, coldlamp: drawColdLamp, winter: drawWinterMother, sac: drawSac, queen: drawHollowMother, cold: drawCold };   // a guardian with a look of its own goes by its name
 
 function drawEnemy(g, e, t, shipx, shipy) {
   const r = e.r;

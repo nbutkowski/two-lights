@@ -24,6 +24,7 @@ export const ETYPES = {
   barnacle:{ r: 17, hp: 3,  speed: 0,   stays: true, rooted: true, letter: 'k' },
   husk:    { r: 17, hp: 2,  speed: 0,   stays: true, rooted: true },
   carapace:{ r: 26, hp: 9,  speed: 150, big: true, heavy: true, stays: true, shell: true, starts: { mode: 'sleep' }, rests: { mode: 'sleep', crack: 0 }, letter: 'C' },
+  shellback:{ r: 26, hp: 9, speed: 150, big: true, heavy: true, stays: true, shell: true, unstuck: 'burrow', starts: { mode: 'sleep' }, rests: { mode: 'sleep', crack: 0, sink: 0, blind: 0 }, letter: 'D' },   // the Shell King's kin, in the Warrens: rules/shellback.js
   siphon:  { r: 46, hp: 18, speed: 30,  big: true, heavy: true, stays: true, maw: { pull: 330, reach: 600 }, starts: { mode: 'closed', cool: 4 }, rests: { mode: 'closed', cool: 5, mawOpen: 0 }, letter: 'Q' },
   brood:   { r: 30, hp: 10, speed: 55,  webbed: true, big: true, stays: true, starts: { mode: 'sleep' }, rests: { mode: 'sleep', crack: 0 }, letter: 'H' },
   whirl:   { r: 22, hp: 3,  speed: 0,   heavy: true, stays: true, rooted: true, letter: 'W' },
