@@ -80,12 +80,12 @@ test('warming her is a light held on her, not a count of hits: a light that leav
   assert.equal(m.mode, '', 'she opened her wings all the same');
 });
 
-test('a swoop that lands knocks the warmth out of her: the light has it all to do again', () => {
-  const { st, m } = ground(); burst(st, m, 'spit'); st.ship.inv = 0; let n = 0, hurt = false;
+test('a swoop that lands knocks half the warmth out of her: the light has that much to do again', () => {
+  const { st, m } = ground(); burst(st, m, 'spit'); st.ship.inv = 0; let n = 0, hurt = false, had = 0;
   run(st, 30, { each: events => { quiet(st); st.ship.shieldA = Math.atan2(st.ship.y - m.y, st.ship.x - m.x);   // the shield is turned away from her
-    if (n++ % 10 === 0 && m.mawOpen < .6 && m.mode === '') damageEnemy(st, m, 1, m.x, m.y); if (names(events).includes('hurt')) hurt = true; return !hurt; } });
-  assert.equal(hurt, true, 'no swoop landed'); run(st, 1.2, { each: () => { quiet(st); } });
-  assert.equal(m.mawOpen, 0, `she kept ${m.mawOpen} of her warmth`); assert.equal(wingsOpen(m), false);
+    if (n++ % 10 === 0 && m.mawOpen < .6 && m.mode === '') damageEnemy(st, m, 1, m.x, m.y); if (names(events).includes('hurt')) hurt = true; else had = m.mawOpen; return !hurt; } });
+  assert.equal(hurt, true, 'no swoop landed'); assert.ok(had > .4, `she was only ${had} warm when she struck`); run(st, 1, { each: () => { quiet(st); } });   // (she is staggered for most of a second first)
+  assert.ok(Math.abs(m.mawOpen - had / 2) < .06, `she had ${had} of her warmth and kept ${m.mawOpen}`); assert.equal(wingsOpen(m), false);
 });
 
 test('a bask that takes no sac is not her last: she shuts her wings, cools if she is left, and basks again when the light has warmed her through again', () => {
@@ -307,6 +307,15 @@ test('with no sac left she swoops in twos as well, and between one two and the n
   const { st, m } = ground(); for (const job of JOBS) burst(st, m, job); const none = restsBetweenSwoops(st, m, 60);
   assert.ok(none.length >= 6 && firsts(none).every(r => r < 5.6) && seconds(none).every(r => r > 3.8), `with no sac, her rests after a swoop: ${none.map(r => r.toFixed(1))}`);
   const mean = rs => rs.reduce((a, b) => a + b, 0) / rs.length; assert.ok(mean(seconds(none)) > mean(firsts(none)) + 2, 'the rest after a two is no longer than the gap inside it');
+});
+
+test('a moth comes to a bright lamp: with the lantern down to its last two lights she is half as quick to swoop again, and her sacs half as quick to swell', () => {
+  const counts = (light, gone, what, seconds) => { const { st, m } = ground(); for (const job of gone) burst(st, m, job);
+    return names(run(st, seconds, { each: () => { quiet(st); m.mawOpen = Math.min(m.mawOpen, .5); st.ship.light = light; } })).filter(e => e === what).length; };
+  const bright = counts(LIGHT_MAX, ['spit'], 'rear', 64), dim = counts(2, ['spit'], 'rear', 64), three = counts(3, ['spit'], 'rear', 64);
+  assert.ok(bright >= 5 && dim >= 2 && dim <= bright * .65, `${bright} swoops in a minute at a full lantern, ${dim} at one with two lights`); assert.equal(three, bright, 'with three lights left she already held off');
+  const swells = counts(LIGHT_MAX, [], 'sacswells', 40), fewer = counts(2, [], 'sacswells', 40);
+  assert.ok(swells >= 7 && fewer >= 3 && fewer <= swells * .65, `${swells} sacs swelled in 40 s at a full lantern, ${fewer} at one with two lights`);
 });
 
 test('a swoop that lands is not followed by another on its heels: down to her last sac, and with none, a crew she has just struck is left alone as long as after a two', () => {
