@@ -123,7 +123,10 @@ function circles(st, e, go, sacs, near) {
   }
   sacsTakeTurns(st, e, go, sacs, near);
   if (left === kindOf(e).limbs.jobs.length) return;
-  e.swoopT -= comes ? dt : dt * drawn(ship); if (!comes) e.waits = 0; if (!comes || go.d > SWOOP.within || sacs.some(s => s.mode === 'swell')) return;
+  e.swoopT -= comes ? dt : dt * drawn(ship); if (!comes) { e.waits = e.far = 0; return; }
+  // she means to swoop and cannot get within reach of the lantern (a ship in a neck of the rock, say): after a while she gives the swoop up for now, and may bask
+  if (go.d > SWOOP.within) { e.far = (e.far || 0) + dt; if (e.far > OPEN_SIDE.waits) { e.riled = false; e.nth = 0; e.far = 0; e.swoopT = SWOOP.every[left]; } return; }
+  if (sacs.some(s => s.mode === 'swell')) return;
   e.waits = (e.waits || 0) + dt; if (!open && e.waits < OPEN_SIDE.waits) return;   // a shield that follows her round makes her wait, and then she rears all the same
   e.mode = 'windup'; e.modeT = REAR; e.tele = .05; e.dvx = go.ux; e.dvy = go.uy; st.events.push({ e: 'rear', x: e.x, y: e.y });
 }

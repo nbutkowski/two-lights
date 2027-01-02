@@ -318,6 +318,12 @@ test('a moth comes to a bright lamp: with the lantern down to its last two light
   assert.ok(swells >= 7 && fewer >= 3 && fewer <= swells * .65, `${swells} sacs swelled in 40 s at a full lantern, ${fewer} at one with two lights`);
 });
 
+test('a lantern she cannot get near does not stop the fight: warm through, with a sac gone, and kept out of reach of her swoop, she gives the swoop up for now and basks', () => {
+  const { st, m } = ground(); burst(st, m, 'spit'); let n = 0; const far = { x: st.ship.x - 540, y: st.ship.y, vx: 0, vy: 0 };
+  const heard = run(st, 40, { each: () => { quiet(st); Object.assign(m, far); if (n++ % 10 === 0 && m.mode === '') damageEnemy(st, m, 1, m.x, m.y); return m.mode !== 'bask'; } });
+  assert.equal(m.mode, 'bask', `kept 540 from the lantern she never basked, and reared ${names(heard).filter(e => e === 'rear').length} times`);
+});
+
 test('a swoop that lands is not followed by another on its heels: down to her last sac, and with none, a crew she has just struck is left alone as long as after a two', () => {
   for (const jobs of [['spit', 'wisps'], JOBS]) {
     const { st, m } = ground(); for (const job of jobs) burst(st, m, job); st.ship.inv = 0; const rests = []; let since = null, hurts = 0;
