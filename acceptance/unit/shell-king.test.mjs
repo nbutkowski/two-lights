@@ -320,6 +320,13 @@ test('every dangerous move warns for a second or more, and each has a warning of
   assert.deepEqual(short, []);
 });
 
+test('scooping up clods does not show the ring that closes on a shadow about to strike: the clods gather over him, and that is its warning alone', () => {
+  const { st, king } = hall(); sail(st, { x: st.arena.x - 500, y: st.arena.y }); Object.assign(king, { x: st.arena.x + 300, y: st.arena.y + 150, mode: 'scoop', modeT: 1.1, stun: 0 });
+  const seen = []; run(st, 1, { each: () => { if (king.mode === 'scoop') seen.push([king.tele || 0, hostView(st).enemies.find(e => e.type === 'boss').mouth]); } });
+  assert.ok(seen.length > 50); assert.ok(seen.every(([ring]) => ring === 0), 'the closing ring shows while he scoops');
+  assert.ok(seen[seen.length - 1][1] > seen[5][1] + .5 && seen[seen.length - 1][1] <= 1, 'the other devices are not told how far the scoop has got');
+});
+
 // he is about to come up, so far to the right of the ship, which got clear in time
 const aboutToComeUp = (st, king, off = 210) => Object.assign(king, { x: st.ship.x + off, y: st.ship.y, mode: 'rumble', modeT: .1, sink: 1, aimed: true, stun: 0, cool: 9 });
 const bare = () => { const { st, king } = hall(); king.denned = true; for (const job of ['left', 'right', 'brow']) shed(st, king, job); sail(st, middle(st)); return { st, king }; };

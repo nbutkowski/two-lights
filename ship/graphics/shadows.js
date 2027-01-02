@@ -135,11 +135,17 @@ function drawBareSides(g, e, t, plates) {
   g.restore();
 }
 
-// the Shell King scooping up clods to throw: they gather over him as the ring closes
+// the Shell King scooping up clods to throw: earth lifts off the ground round him and gathers before his brow, and the dust of it spreads. Earth-brown, and nothing like the pink of a charge
 function drawScoop(g, e, t) {
-  const u = e.tele || 0;
-  g.fillStyle = 'rgba(122,92,58,0.95)'; g.strokeStyle = 'rgba(214,186,124,0.8)'; g.lineWidth = 1.2;
-  for (let k = 0; k < 3; k++) { const a = t * 3 + k * TAU / 3, rr = e.r * (1.15 - .45 * u); g.beginPath(); g.arc(e.x + Math.cos(a) * rr, e.y + Math.sin(a) * rr * .7 - e.r * .5 * u, 5 + 6 * u, 0, TAU); g.fill(); g.stroke(); }
+  const u = clamp(e.mouth || 0, 0, 1), face = e.face || 0, fx = e.x + Math.cos(face) * e.r * .9, fy = e.y + Math.sin(face) * e.r * .9;
+  g.save();
+  g.strokeStyle = `rgba(150,112,66,${(.7 * (1 - u * .6)).toFixed(3)})`; g.lineWidth = 3; g.setLineDash([5, 9]); g.beginPath(); g.arc(e.x, e.y, e.r + 10 + 26 * u, 0, TAU); g.stroke(); g.setLineDash([]);
+  g.fillStyle = 'rgba(122,92,58,0.95)'; g.strokeStyle = 'rgba(214,186,124,0.85)'; g.lineWidth = 1.2;
+  for (let k = 0; k < 5; k++) {
+    const a = t * 3 + k * TAU / 5, rr = e.r * 1.25 * (1 - u), x = fx * u + (e.x + Math.cos(a) * rr) * (1 - u), y = fy * u + (e.y + Math.sin(a) * rr) * (1 - u) + Math.sin(a * 2) * 6 * u;
+    g.beginPath(); g.arc(x + Math.cos(a) * 9 * u, y + Math.sin(a) * 9 * u, 4 + 6 * u, 0, TAU); g.fill(); g.stroke();
+  }
+  g.restore();
 }
 
 function drawSiphon(g, e, t, { r }) {

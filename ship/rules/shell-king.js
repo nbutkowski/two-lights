@@ -164,10 +164,10 @@ function throwClods(st, e, base, { n, fan, speed, life }) {
 }
 
 function scoop(st, e, go, { dt, ship }, stage) {
-  go.tx = go.ty = 0; turnTo(e, go, dt, 7); e.modeT -= dt; e.tele = clamp(1 - e.modeT / SCOOP, .05, 1); if (e.modeT > 0) return;
+  go.tx = go.ty = 0; turnTo(e, go, dt, 7); e.modeT -= dt; e.mouth = clamp(1 - e.modeT / SCOOP, .05, 1); if (e.modeT > 0) return;   // how far the scoop has got: the clods gather over him. Not the ring that closes on a shadow about to strike: that is another warning
   const lt = Math.min(.8, go.d / CLOD.speed * .6);
   throwClods(st, e, Math.atan2(ship.y + ship.vy * lt - e.y, ship.x + ship.vx * lt - e.x), { ...CLOD, n: stage > 2 ? 2 : 1 });
-  e.mouth = .5; e.tele = 0; st.events.push({ e: 'spit', x: e.x, y: e.y }); e.mode = ''; e.cool = REST[stage];
+  e.mouth = 0; st.events.push({ e: 'spit', x: e.x, y: e.y }); e.mode = ''; e.cool = REST[stage];
 }
 
 function goUnder(st, e, go, { dt }) {
