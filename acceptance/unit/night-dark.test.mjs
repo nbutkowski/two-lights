@@ -49,7 +49,7 @@ const lit = (st, dark) => inFreedLight(st, dark.x, dark.y);
 // where a ship steps to as the Big Dark comes: off the line of its charge, to whichever side has water
 function aside(st, dark, by = 190) { const { x, y } = st.ship, d = Math.hypot(x - dark.x, y - dark.y) || 1, ux = (x - dark.x) / d, uy = (y - dark.y) / d; return [1, -1].map(s => ({ x: x - uy * by * s, y: y + ux * by * s })).find(p => !solidAt(st, p.x, p.y)); }
 
-test('it rises with three of the lantern\'s lights in cages, one in each room, and nothing hurts it or them until the ring closes', () => {
+test('it rises with three of the lantern\'s lights in cages, one at each end of its hall, and nothing hurts it or them until the ring closes', () => {
   const { st, dark } = lair({ closed: false });
   assert.deepEqual(cages(st).map(e => e.job), ROOMS); assert.deepEqual(cages(st).map(e => [e.x, e.y]), st.lv.limbs.map(p => [p.x, p.y]));
   for (const c of cages(st)) { damageEnemy(st, c, 5); assert.equal(c.hp, ETYPES.lightcage.hp); }
@@ -126,7 +126,7 @@ test('with the ship in a freed light it waits at the edge of that light, rears f
   assert.ok(charged, 'it never charged'); assert.ok(reared >= .95, `it reared for ${reared.toFixed(2)}s`); assert.ok(!early, 'it reared inside the light'); assert.ok(inLight, 'its charge never reached the light');
 });
 
-test('a ship that steps aside leaves it head first in the bark at the back of the room, reeling', () => {
+test('a ship that steps aside leaves it head first in the bark behind where it stood, reeling', () => {
   const { st, dark } = lair(); free(st, 'west'); sail(st, inRoom(st, 'west', 60));
   let reeling = false;
   run(st, 14, { drift: true, each: events => { if (names(events).includes('lunge')) sail(st, aside(st, dark)); if (dark.mode === 'stun' && lit(st, dark)) { reeling = true; return false; } } });
@@ -316,7 +316,7 @@ test('a copilot at the helm does not go after a firefly the Big Dark keeps', () 
   copilot.reset(); const goal = copilot.objective(st); assert.ok(inFreedLight(st, goal.x, goal.y), 'it leaves the light for the firefly');
 });
 
-test('a copilot at the helm steps out of the way of most of its charges, in whichever room it waits', () => {
+test('a copilot at the helm steps out of the way of most of its charges, at whichever light it waits', () => {
   for (const room of ROOMS) {
     const { st } = lair(); free(st, room); run(st, 1.3); sail(st, inRoom(st, room, 140)); st.ship.inv = 0;
     st.crew[0].station = STATION.FRONT_LIGHT; st.crew[1].station = STATION.HELM; st.crew[1].travel = 0; copilot.reset(); copilot.think = 1e6;
