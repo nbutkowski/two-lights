@@ -2,38 +2,32 @@
    takes its move with it and leaves her reeling. With none left she makes the last pillar of herself, and is thawed like any other. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { dice } from '../../engine/math.js';
 import { GREAT, LAST, PILLAR } from '../../ship/content/pillars.js';
 import { BOSS_DEF, ETYPES } from '../../ship/content/shadows.js';
 import { SCRIPT } from '../../ship/content/script.js';
 import { seaDef } from '../../ship/content/journey.js';
-import { FIREFLY, LIGHT_MAX, SHIP_MAX, SHIP_R, STATION } from '../../ship/content/tuning.js';
+import { LIGHT_MAX, SHIP_MAX, SHIP_R, STATION } from '../../ship/content/tuning.js';
 import { FLURRIES, LAMP_AT, RIME, WIND, WINTER, ringPlaces } from '../../ship/content/winter.js';
 import { damageEnemy, floorOf, riseBoss } from '../../ship/rules/combat.js';
 import { copilot } from '../../ship/rules/copilot.js';
 import { solidAt } from '../../ship/rules/sea.js';
 import { guestView, hostView, snapshot } from '../../ship/rules/snapshot.js';
 import { holdAgainst } from '../../ship/rules/winter-mother.js';
-import { newState } from '../../ship/rules/state.js';
 import { step } from '../../ship/rules/step.js';
-import { DT, dice, still } from './sea.mjs';
+import { DT, fightSea, ofKind, run as runOn, still } from './sea.mjs';
+
+const run = (st, seconds, { each, hold } = {}) => runOn(st, seconds, { before: each, drift: !hold, talk: true });   // `each` is called before every step
 
 const D = BOSS_DEF.winter, JOBS = ['call', 'shard', 'snow'], SHARE = D.hp * (1 - D.floor) / 3;
 const lamps = st => st.enemies.filter(e => e.type === 'coldlamp'), lamp = (st, job) => lamps(st).find(e => e.job === job);
 const greats = st => st.pillars.filter(p => p.great === 1), great = (st, job) => greats(st).find(p => p.job === job), herPillar = st => st.pillars.find(p => p.great === 2);
-const of = (st, kind) => st.enemies.filter(e => e.type === kind);
 // the Mere with every firefly aboard and nothing in the water but her: the ship below her, inside the ring or still outside it
 function hall({ closed = true, below = 430 } = {}) {
-  const st = newState('frozen-mere'); for (const k of ['enemies', 'queue', 'cues', 'scene', 'events']) st[k].length = 0;
-  st.waves.fill(true); st.ambientT = 1e6; st.introT = 0; st.ship.inv = 1e6; st.crew[0].station = STATION.HELM; st.ff.forEach(f => { f.status = FIREFLY.ABOARD; }); Object.assign(st.said, { first: 1, half: 1, all: 1 }); st.bossSpawned = true;
+  const st = fightSea('frozen-mere'); Object.assign(st.said, { first: 1, half: 1, all: 1 });
   const mother = riseBoss(st); Object.assign(st.ship, { x: mother.x, y: mother.y + (closed ? below : 1000), vx: 0, vy: 0 });
   run(st, .1); assert.equal(st.arenaClosed, closed);
   return { st, mother };
-}
-// the sea runs on with nobody at a station. `each` is called before every step; `hold` keeps the ship where it is. Gives every event heard
-function run(st, seconds, { each, hold } = {}) {
-  const heard = [], at = hold && { x: st.ship.x, y: st.ship.y };
-  for (let i = 0; i < seconds * 60; i++) { if (each) each(st); step(st, [still, still], DT); if (at) Object.assign(st.ship, at, { vx: 0, vy: 0 }); heard.push(...st.events); st.events.length = 0; }
-  return heard;
 }
 const until = (st, when, most = 40, each) => { for (let i = 0; i < most * 60 && !when(); i++) { if (each) each(st); step(st, [still, still], DT); st.events.length = 0; } return when(); };
 const shootAt = (st, p, n = 1) => { for (let i = 0; i < n; i++) st.bullets.push({ id: st.nextId++, x: p.x, y: p.y, vx: 0, vy: 0, life: 1, a: 0, k: '', dmg: 1 }); };
@@ -141,10 +135,10 @@ test('no two of her lamps\' moves warn alike, each warns for a second or more, a
 
 test('each lamp does one thing: skaters come up where its rings lay, shards fly at the ship in a fan, and flurries come up all round it', () => {
   const after = (turn, job, below) => { const { st, mother } = hall({ below }); mother.beat = 0; mother.turn = turn; until(st, () => mother.mode === 'call', 3); assert.equal(mother.doing, job); const marks = st.marks.map(m => ({ ...m })); until(st, () => mother.mode !== 'call', 4); return { st, mother, marks }; };
-  const called = after(0, 'call'); assert.equal(of(called.st, 'skater').length, WINTER.skaters);
-  for (const s of of(called.st, 'skater')) assert.ok(called.marks.some(m => Math.hypot(m.x - s.sx, m.y - s.sy) < 2), 'a skater came up where no ring lay');
+  const called = after(0, 'call'); assert.equal(ofKind(called.st, 'skater').length, WINTER.skaters);
+  for (const s of ofKind(called.st, 'skater')) assert.ok(called.marks.some(m => Math.hypot(m.x - s.sx, m.y - s.sy) < 2), 'a skater came up where no ring lay');
   const thrown = after(2, 'shard'); assert.equal(thrown.st.blobs.length, WINTER.shards); assert.ok(thrown.st.blobs.some(b => b.vy > 200), 'the fan is thrown at the ship');
-  const snowed = after(4, 'snow', 200), fl = of(snowed.st, 'flurry'), [ring] = snowed.marks; assert.equal(fl.length, FLURRIES);
+  const snowed = after(4, 'snow', 200), fl = ofKind(snowed.st, 'flurry'), [ring] = snowed.marks; assert.equal(fl.length, FLURRIES);
   const round = fl.map(e => Math.atan2(e.sy - ring.y, e.sx - ring.x)).sort((a, b) => a - b); for (let i = 1; i < round.length; i++) assert.ok(round[i] - round[i - 1] < 1.2, 'they come from every side');
   assert.ok(Math.hypot(ring.x - snowed.st.ship.x, ring.y - snowed.st.ship.y) < 5);
 });
@@ -260,8 +254,8 @@ test('flurries come up on the rings drawn for them and nowhere nearer, wherever 
     const { st, mother } = hall(); quiet(mother); run(st, 1.5); const [x, y] = places(st)[k]; Object.assign(st.ship, { x, y, vx: 0, vy: 0 });
     Object.assign(mother, { beat: 0, turn: 4, mode: '' }); assert.ok(until(st, () => st.marks.some(m => m.k === 'snow'), 3, () => Object.assign(st.ship, { x, y, vx: 0, vy: 0 })), 'the snow lamp flares');
     const drawn = [hostView(st), guestView({ lv: st.lv, snaps: [{ at: 0, t: 0, s: JSON.parse(JSON.stringify(snapshot(st))) }] }, 0)].map(v => ringPlaces(v.marks.find(m => m.k === 'snow')));
-    assert.ok(until(st, () => of(st, 'flurry').length > 0, 3, () => Object.assign(st.ship, { x, y, vx: 0, vy: 0 })));
-    const fl = of(st, 'flurry'); assert.equal(fl.length, FLURRIES);
+    assert.ok(until(st, () => ofKind(st, 'flurry').length > 0, 3, () => Object.assign(st.ship, { x, y, vx: 0, vy: 0 })));
+    const fl = ofKind(st, 'flurry'); assert.equal(fl.length, FLURRIES);
     for (const rings of drawn) for (const f of fl) assert.ok(rings.some(([rx, ry]) => Math.hypot(f.sx - rx, f.sy - ry) < 6), `place ${k}: a flurry came up ${Math.round(Math.min(...rings.map(([rx, ry]) => Math.hypot(f.sx - rx, f.sy - ry))))} from the nearest ring drawn`);
     for (const f of fl) { assert.ok(Math.abs(Math.hypot(f.sx - x, f.sy - y) - WINTER.snowR) < 2, `place ${k}: a flurry came up ${Math.round(Math.hypot(f.sx - x, f.sy - y))} from the ship`); assert.ok(Math.hypot(f.sx - st.arena.x, f.sy - st.arena.y) < st.arena.r - 30, 'inside the ring'); }
   }
@@ -376,7 +370,7 @@ test('with a lamp gone soft she comes back to her post and stands over it: she l
   const post = { x: st.arena.x, y: st.arena.y + 90 }; let begun = '', far = 0, t = 0;
   run(st, WINTER.soft - 1, { hold: true, each: () => { st.ship.inv = 1e6; t += DT; const m = mother.doing || mother.mode; if (t > 2.5 && (mother.mode === 'mark' || mother.mode === 'glide' || mother.doing === 'snow')) begun = m; if (t > 4) far = Math.max(far, Math.hypot(mother.x - post.x, mother.y - post.y)); } });
   assert.equal(begun, '', 'once what she had begun is done she begins no glide, and the soft lamp throws nothing'); assert.ok(far < 80, `she stands at her post: ${Math.round(far)}`);
-  assert.equal(lamp(st, 'snow').mode, 'soft'); assert.ok(of(st, 'skater').length > 0, 'her other lamp goes on with its work');
+  assert.equal(lamp(st, 'snow').mode, 'soft'); assert.ok(ofKind(st, 'skater').length > 0, 'her other lamp goes on with its work');
 });
 
 test('a lamp shot off gives back the light it was keeping: the lantern has one more, and never more than it can hold', () => {

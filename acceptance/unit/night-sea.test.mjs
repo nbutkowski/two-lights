@@ -13,30 +13,25 @@ import { readSave, saveData } from '../../ship/app/save-data.js';
 import { guestView, hostView, snapshot } from '../../ship/rules/snapshot.js';
 import { newState } from '../../ship/rules/state.js';
 import { step } from '../../ship/rules/step.js';
-import { DT, still } from './sea.mjs';
+import { apart, calmSea, DT, names, run as runOn, still } from './sea.mjs';
 
-const MAP = layOut(nightSea.map), LV = parseLevel('night-sea'), from = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
-const houses = LV.beacons.map((b, k) => ({ ...b, k })).filter(b => b.lighthouse), harbour = houses.reduce((a, b) => from(b, LV.start) < from(a, LV.start) ? b : a);
+const run = (st, seconds, each) => runOn(st, seconds, { each });
+
+const MAP = layOut(nightSea.map), LV = parseLevel('night-sea');
+const houses = LV.beacons.map((b, k) => ({ ...b, k })).filter(b => b.lighthouse), harbour = houses.reduce((a, b) => apart(b, LV.start) < apart(a, LV.start) ? b : a);
 const door = { x: LV.boss.x, y: LV.boss.y + 8 * CELL };   // where the nave opens on the sea
 // the Night Sea with nothing in the water and nothing about to happen: the ship is set down where it is wanted
 function dark(at = LV.start) {
-  const st = newState('night-sea'); for (const k of ['enemies', 'queue', 'cues', 'scene', 'events']) st[k].length = 0;
-  st.waves.fill(true); st.spores.fill(true); st.ambientT = 1e6; st.introT = 0; st.ship.inv = 0; st.crew[0].station = STATION.HELM;
+  const st = calmSea('night-sea');
+  st.spores.fill(true); st.ship.inv = 0; st.crew[0].station = STATION.HELM;
   Object.assign(st.ship, { x: at.x, y: at.y, vx: 0, vy: 0 }); return st;
 }
-// the sea goes on with nobody at a station and the ship held where it is. Gives every event heard; `each` may stop it
-function run(st, seconds, each) {
-  const heard = [], at = { x: st.ship.x, y: st.ship.y };
-  for (let i = 0; i < seconds * 60; i++) { step(st, [still, still], DT); Object.assign(st.ship, at, { vx: 0, vy: 0 }); st.scene.length = 0; heard.push(...st.events); const stop = each && each(st.events) === false; st.events.length = 0; if (stop) break; }
-  return heard;
-}
-const names = events => events.map(e => e.e);
 const light = (st, house) => { st.beacon[house.k] = 1; };
 const beside = (house, dx = 120, dy = 0) => ({ x: house.x + dx, y: house.y + dy });
 // one at the front light keeps it on a place for so many seconds, as a thumb would
 function shootAt(st, place, seconds) {
   st.crew[1].station = STATION.FRONT_LIGHT; st.ship.a = Math.atan2(place.y - st.ship.y, place.x - st.ship.x); const heard = [];
-  for (let i = 0; i < seconds * 60; i++) { const d = from(place, st.ship); step(st, [still, { x: (place.x - st.ship.x) / d, y: (place.y - st.ship.y) / d, h: 1, d: 0 }], DT); heard.push(...names(st.events)); st.events.length = 0; }
+  for (let i = 0; i < seconds * 60; i++) { const d = apart(place, st.ship); step(st, [still, { x: (place.x - st.ship.x) / d, y: (place.y - st.ship.y) / d, h: 1, d: 0 }], DT); heard.push(...names(st.events)); st.events.length = 0; }
   return heard;
 }
 
@@ -45,7 +40,7 @@ test('the Night Sea is laid out whole: every firefly, the nest and the guardian 
 });
 
 test('it is open dark water with islands in it, not a field with caves: hardly a wall but the shore and the lair', () => {
-  const all = MAP.join(''), count = chars => [...all].filter(ch => chars.includes(ch)).length, lairAt = p => from(p, LV.boss) < 9.5 * CELL;
+  const all = MAP.join(''), count = chars => [...all].filter(ch => chars.includes(ch)).length, lairAt = p => apart(p, LV.boss) < 9.5 * CELL;
   let water = 0, rock = 0;   // inside the shore: every cell with water on both sides of it in its row and above and below it in its column
   MAP.forEach((line, r) => [...line].forEach((ch, c) => {
     if (lairAt({ x: (c + .5) * CELL, y: (r + .5) * CELL })) return;
@@ -58,9 +53,9 @@ test('it is open dark water with islands in it, not a field with caves: hardly a
 });
 
 test('the ship starts in a harbour, with a lighthouse in reach of its lights and nothing that bites within a screen of it', () => {
-  assert.ok(from(harbour, LV.start) < 450, `the nearest lighthouse is ${from(harbour, LV.start).toFixed(0)} away`); assert.ok(los({ lv: LV, doorOpen: {} }, LV.start.x, LV.start.y, harbour.x, harbour.y));
-  for (const p of [...LV.waves, ...LV.lurkers, ...LV.statics, ...LV.spores, ...LV.cages]) assert.ok(from(p, LV.start) > 700, `something waits ${from(p, LV.start).toFixed(0)} from the start`);
-  assert.ok(LV.fireflies.some(f => from(f, harbour) < FREED_R), 'no firefly in the harbour'); assert.equal(harbour.gutters, false);
+  assert.ok(apart(harbour, LV.start) < 450, `the nearest lighthouse is ${apart(harbour, LV.start).toFixed(0)} away`); assert.ok(los({ lv: LV, doorOpen: {} }, LV.start.x, LV.start.y, harbour.x, harbour.y));
+  for (const p of [...LV.waves, ...LV.lurkers, ...LV.statics, ...LV.spores, ...LV.cages]) assert.ok(apart(p, LV.start) > 700, `something waits ${apart(p, LV.start).toFixed(0)} from the start`);
+  assert.ok(LV.fireflies.some(f => apart(f, harbour) < FREED_R), 'no firefly in the harbour'); assert.equal(harbour.gutters, false);
 });
 
 test('a lighthouse is lit by shooting it. Lit, it gives the lantern a light back and says so, and opens no door', () => {
@@ -97,13 +92,13 @@ test('a shade bites in the dark, and in the light it has no bite: nor does the s
   st.ship.inv = 0; st.ship.shieldA = 0; Object.assign(shade, at, { stun: 0 }); st.slime.push({ id: st.nextId++, x: at.x, y: at.y, r: 60, life: 5, life0: 5, dps: 9 }); run(st, .05);
   assert.equal(shade.hp, ETYPES.shade.hp, 'the shield or the dew hurt it through its cloak'); assert.equal(st.ship.light, had - 1, 'it bit through the shield');
   st.slime.length = 0; light(st, harbour); st.ship.inv = 0; st.ship.shieldA = Math.PI; Object.assign(shade, at, { stun: 0 }); run(st, .05);
-  assert.equal(st.ship.light, had - 1, 'in the light it still bit'); assert.ok(from(shade, st.ship) >= shade.r + 30, 'they are inside each other');
+  assert.equal(st.ship.light, had - 1, 'in the light it still bit'); assert.ok(apart(shade, st.ship) >= shade.r + 30, 'they are inside each other');
 });
 
 test('a shade comes up out of the dark as the Big Dark does: for more than a second it is a shape in the water that bites nothing and that nothing touches, even in a light, and then it is whole', () => {
   const st = dark(beside(harbour)); light(st, harbour); const at = { x: st.ship.x + 30, y: st.ship.y }, had = st.ship.light; st.ship.inv = 0; st.ship.shieldA = Math.PI;
   const shade = spawnEnemy(st, 'shade', at.x, at.y); let rising = 0;
-  run(st, 3, () => { if (!(shade.sink > .5)) return false; rising += DT; if (rising < .1) assert.ok(guestView({ lv: st.lv, snaps: [{ s: JSON.parse(JSON.stringify(snapshot(st))), at: 0, t: 0 }] }, 0).enemies.find(e => e.id === shade.id).sink > .5, 'the other phone sees it whole'); Object.assign(shade, { stun: 0 }); damageEnemy(st, shade, 1, shade.x, shade.y); assert.equal(shade.hp, ETYPES.shade.hp, 'it was hurt while it was a shape'); assert.ok(from(shade, at) < 2, 'it moved'); });
+  run(st, 3, () => { if (!(shade.sink > .5)) return false; rising += DT; if (rising < .1) assert.ok(guestView({ lv: st.lv, snaps: [{ s: JSON.parse(JSON.stringify(snapshot(st))), at: 0, t: 0 }] }, 0).enemies.find(e => e.id === shade.id).sink > .5, 'the other phone sees it whole'); Object.assign(shade, { stun: 0 }); damageEnemy(st, shade, 1, shade.x, shade.y); assert.equal(shade.hp, ETYPES.shade.hp, 'it was hurt while it was a shape'); assert.ok(apart(shade, at) < 2, 'it moved'); });
   assert.ok(rising >= 1.1 && rising <= 1.3, `it took ${rising.toFixed(2)}s to come up`); assert.equal(st.ship.light, had, 'it bit before it was whole');
   run(st, .1); assert.equal(shade.sink, 0); damageEnemy(st, shade, 1, shade.x, shade.y); assert.equal(shade.hp, ETYPES.shade.hp - 1);
 });
@@ -124,18 +119,18 @@ test('every lighthouse shows the way to two others over open water, and is shown
   const sea = { lv: LV, doorOpen: {} }, seen = new Set([harbour.k]), todo = [harbour.k]; let steps = 0;
   for (const h of houses) {
     assert.equal(h.shows.length, 2, 'a lighthouse shows two ways');
-    for (const k of h.shows) { const o = LV.beacons[k]; assert.ok(o.lighthouse && k !== h.k); assert.ok(o.shows.includes(h.k), 'the way shown leads nowhere back'); assert.ok(los(sea, h.x, h.y, o.x, o.y), `rock between the lighthouses at ${h.x},${h.y} and ${o.x},${o.y}`); assert.ok(from(h, o) < 24 * CELL, 'the next light is out of all reach'); }
+    for (const k of h.shows) { const o = LV.beacons[k]; assert.ok(o.lighthouse && k !== h.k); assert.ok(o.shows.includes(h.k), 'the way shown leads nowhere back'); assert.ok(los(sea, h.x, h.y, o.x, o.y), `rock between the lighthouses at ${h.x},${h.y} and ${o.x},${o.y}`); assert.ok(apart(h, o) < 24 * CELL, 'the next light is out of all reach'); }
   }
   while (todo.length) { const k = todo.pop(); steps++; for (const n of LV.beacons[k].shows) if (!seen.has(n)) { seen.add(n); todo.push(n); } }
   assert.equal(seen.size, houses.length, 'a lighthouse no light leads to'); assert.equal(steps, houses.length);
   // round the lair: the ways shown never cross it
-  for (const h of houses) for (const k of h.shows) for (let u = 0; u <= 1; u += .05) { const o = LV.beacons[k], p = { x: h.x + (o.x - h.x) * u, y: h.y + (o.y - h.y) * u }; assert.ok(from(p, LV.boss) > 9 * CELL, 'a way shown runs through the lair'); }
+  for (const h of houses) for (const k of h.shows) for (let u = 0; u <= 1; u += .05) { const o = LV.beacons[k], p = { x: h.x + (o.x - h.x) * u, y: h.y + (o.y - h.y) * u }; assert.ok(apart(p, LV.boss) > 9 * CELL, 'a way shown runs through the lair'); }
 });
 
 test('every firefly and every cage is on an island or on a way a lighthouse shows: none is lost in the open dark', () => {
   const toWay = p => Math.min(...houses.flatMap(h => h.shows.map(k => { const o = LV.beacons[k], vx = o.x - h.x, vy = o.y - h.y, u = Math.max(0, Math.min(1, ((p.x - h.x) * vx + (p.y - h.y) * vy) / (vx * vx + vy * vy))); return Math.hypot(p.x - h.x - vx * u, p.y - h.y - vy * u); })));
   const islets = LV.gems;   // a gem is the prize of a small island off the ways, and the only thing that is
-  for (const p of [...LV.fireflies, ...LV.cages]) assert.ok(toWay(p) < 5.5 * CELL || islets.some(g => from(g, p) < 4 * CELL), `the one at ${Math.floor(p.x / CELL)},${Math.floor(p.y / CELL)} is ${(toWay(p) / CELL).toFixed(1)} cells from any way`);
+  for (const p of [...LV.fireflies, ...LV.cages]) assert.ok(toWay(p) < 5.5 * CELL || islets.some(g => apart(g, p) < 4 * CELL), `the one at ${Math.floor(p.x / CELL)},${Math.floor(p.y / CELL)} is ${(toWay(p) / CELL).toFixed(1)} cells from any way`);
   for (const g of LV.gems) assert.ok(toWay(g) > 3 * CELL, 'a gem lies on the way');
 });
 
@@ -155,7 +150,7 @@ test('a lighthouse out of its breath never gutters, and one within it only for a
 
 test('the lighthouses in its breath stand two together, near enough to cross from one to the other while the first is out', () => {
   const inBreath = houses.filter(h => h.gutters); assert.equal(inBreath.length, 2);
-  const apart = from(inBreath[0], inBreath[1]); assert.ok(apart > FREED_R && apart < 2.6 * FREED_R, `they are ${apart.toFixed(0)} apart`);
+  const between = apart(inBreath[0], inBreath[1]); assert.ok(between > FREED_R && between < 2.6 * FREED_R, `they are ${between.toFixed(0)} apart`);
   assert.ok(inBreath.every(h => h.y < LV.boss.y - 10 * CELL), 'they are not behind the lair, where its breath would reach');
 });
 
@@ -179,12 +174,12 @@ test('the crew has met everything the Big Dark will ask of it before it reaches 
   assert.ok(waves.includes('spitter'), 'no spit'); assert.ok(waves.includes('magpie'), 'no thief'); assert.equal(ETYPES[LV.guards].cloak, true, 'no cloak');
   assert.ok(LV.cages.length >= 6); assert.ok(LV.statics.some(z => ETYPES[z.type].shell), 'nothing that rears and charges'); assert.ok(houses.some(h => h.gutters), 'no pall');
   // and each of those where a lighthouse stands, so that it is met in the light or at the edge of it
-  for (const cage of LV.cages) assert.ok(houses.some(h => from(h, cage) < 2 * FREED_R), 'a cage with no lighthouse near it');
+  for (const cage of LV.cages) assert.ok(houses.some(h => apart(h, cage) < 2 * FREED_R), 'a cage with no lighthouse near it');
 });
 
 test('a copilot at the helm makes for a lighthouse that is dark, and one at a light shoots it', () => {
   const st = dark(beside(harbour, 0, 300)); st.ff.forEach(f => { f.status = FIREFLY.ABOARD; }); st.said.all = 1; st.bossSpawned = true; st.gemTaken.fill(true); st.cages.forEach(c => { c.open = true; }); houses.forEach(h => { if (h !== harbour) light(st, h); });
-  st.ship.light = LIGHT_MAX - 1; copilot.reset(); const goal = copilot.objective(st); assert.ok(from(goal, harbour) < 200, 'it makes for something else');
+  st.ship.light = LIGHT_MAX - 1; copilot.reset(); const goal = copilot.objective(st); assert.ok(apart(goal, harbour) < 200, 'it makes for something else');
   st.ship.a = -Math.PI / 2; st.crew[0].station = STATION.HELM; st.crew[1].station = STATION.FRONT_LIGHT; st.crew[1].travel = 0; copilot.think = 1e6;
   for (let i = 0; i < 60 * 8 && st.beacon[harbour.k] < 1; i++) { step(st, [still, { ...copilot.update(st, DT), h: 1, d: 0 }], DT); st.events.length = 0; }
   assert.ok(st.beacon[harbour.k] >= 1, 'it did not light it'); assert.ok(st.ship.light <= LIGHT_MAX);
@@ -194,7 +189,7 @@ test('a ship that goes dark out on the water wakes by the lighthouse it lit last
   const far = houses.reduce((a, b) => b.y < a.y ? b : a), st = dark(beside(far, 0, 260));
   shootAt(st, far, 6); assert.ok(st.beacon[far.k] >= 1);
   Object.assign(st.ship, { x: far.x + 500, y: far.y + 300, light: 0, inv: 0 }); step(st, [still, still], DT);
-  assert.equal(st.stats.dark, 1); assert.ok(from(st.ship, far) < 120, 'it woke somewhere else'); assert.ok(!solidAt(st, st.ship.x, st.ship.y), 'it woke in the bark');
+  assert.equal(st.stats.dark, 1); assert.ok(apart(st.ship, far) < 120, 'it woke somewhere else'); assert.ok(!solidAt(st, st.ship.x, st.ship.y), 'it woke in the bark');
   assert.ok(inLight(st, st.ship.x, st.ship.y), 'it woke in the dark');
 });
 
@@ -209,7 +204,7 @@ test('a copilot in the light of a lit lighthouse does not take the shield agains
   st.blobs.push({ id: st.nextId++, x: harbour.x + 280, y: harbour.y, vx: -150, vy: 0, life: 5 });
   copilot.reset(); copilot.update(st, DT); assert.equal(st.crew[1].station, STATION.FRONT_LIGHT, 'it left the light for the shield');
   // out in the dark, with no lighthouse to light, the same spit is worth the shield
-  const out = dark(door); out.crew[1].station = STATION.FRONT_LIGHT; out.crew[1].travel = 0; out.ship.a = 0; assert.ok(houses.every(h => from(h, door) > 400));
+  const out = dark(door); out.crew[1].station = STATION.FRONT_LIGHT; out.crew[1].travel = 0; out.ship.a = 0; assert.ok(houses.every(h => apart(h, door) > 400));
   out.blobs.push({ id: out.nextId++, x: door.x + 220, y: door.y, vx: -150, vy: 0, life: 5 });
   copilot.reset(); copilot.update(out, DT); assert.equal(out.crew[1].station, STATION.SHIELD);
 });

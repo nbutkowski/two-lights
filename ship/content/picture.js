@@ -6,11 +6,10 @@
    across, down   how big the sea is, in blocks of two cells, so that no passage is narrower than two
    fireflies, crystals, moss   how many of each          gems   one letter each, from the legend in caves.js
    waves     one letter each, from the easiest to the worst: the first is put near the start and the last near the nest */
+import { dice } from '../../engine/math.js';
 
 const N = 3, WAYS = [[1, 0], [0, 1], [-1, 0], [0, -1]], EDGE = 2, TRIES = 20;   // a pattern is N by N blocks
 const MIN_POOL = 20;   // cells: water smaller than this is filled in, and larger is joined to the rest
-
-function dice(a) { return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
 // every N by N patch of the picture, as the bits of a number, with how often it is seen. The picture wraps, and is also seen in a mirror
 function patternsOf(picture) {

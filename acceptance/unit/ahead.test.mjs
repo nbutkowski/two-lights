@@ -1,12 +1,12 @@
 /* The guest's own hand, answered at once: a host and a guest with a slow link between them, both in Node. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { adiff } from '../../engine/math.js';
+import { adiff, dice } from '../../engine/math.js';
 import { handAhead } from '../../ship/app/ahead.js';
 import { guestView, snapshot } from '../../ship/rules/snapshot.js';
 import { parseLevel } from '../../ship/rules/sea.js';
 import { step } from '../../ship/rules/step.js';
-import { dice, quietSea, still } from './sea.mjs';
+import { quietSea, still } from './sea.mjs';
 
 const MS = 1000 / 60, WAY = 60;   // the link: 60 ms each way
 // sail for a while. thumb(t) is the guest's. Gives, for every picture, what the guest saw, what it would have been shown, and the host's ship once it had heard the push of that moment

@@ -8,9 +8,8 @@ import { CELL, FIREFLY, SHIP_MAX, STATION } from '../../ship/content/tuning.js';
 import { riseBoss, spawnEnemy } from '../../ship/rules/combat.js';
 import { copilot } from '../../ship/rules/copilot.js';
 import { curAt, los, solidAt } from '../../ship/rules/sea.js';
-import { newState } from '../../ship/rules/state.js';
 import { step } from '../../ship/rules/step.js';
-import { DT, still } from './sea.mjs';
+import { calmSea, DT, still } from './sea.mjs';
 
 const MAP = layOut(undertow.map), ROWS = MAP.length, COLS = MAP[0].length, MID = { c: (COLS - 1) / 2, r: (ROWS - 1) / 2 };
 // how far out a cell is, counted in cells from the middle: the tracks of a gyre are the cells that are equally far
@@ -18,8 +17,7 @@ const out = (c, r) => Math.max(Math.abs(c - MID.c), Math.abs(r - MID.r)), at = (
 const cellOf = p => ({ c: Math.floor(p.x / CELL), r: Math.floor(p.y / CELL) }), outOf = p => out(cellOf(p).c, cellOf(p).r);
 // Undertow with nothing in the water but the water, and the ship set down in a cell
 function stream(c, r) {
-  const st = newState('undertow'); for (const k of ['enemies', 'queue', 'cues', 'scene', 'events']) st[k].length = 0;
-  st.waves.fill(true); st.ambientT = 1e6; st.introT = 0; st.ship.inv = 1e6; st.crew[0].station = STATION.HELM;
+  const st = calmSea('undertow'); st.ship.inv = 1e6; st.crew[0].station = STATION.HELM;
   Object.assign(st.ship, { x: (c + .5) * CELL, y: (r + .5) * CELL, vx: 0, vy: 0 }); return st;
 }
 // the sea goes on for so many seconds with the helm pushed one way, or left alone; `each` sees the ship after every step and may stop it

@@ -1,8 +1,8 @@
 /* The time each picture stands for. Safari tells the time in whole milliseconds, and a sixtieth of a second is not one. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { dice } from '../../engine/math.js';
 import { evenClock } from '../../engine/clock.js';
-import { dice } from './sea.mjs';
 
 // pictures on a screen of so many a second, as the frame loop sees them: how many sixtieths of a second the sea moves on in each
 function sail(hz, seconds, { rounded = true, wobble = .3 } = {}) {

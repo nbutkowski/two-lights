@@ -10,27 +10,21 @@ import { flyBullets } from '../../ship/rules/shots.js';
 import { los, solidAt } from '../../ship/rules/sea.js';
 import { CRY, byHerSide, eyeTurn, eyeTurns, meetsRing, screamLasts, screamRing } from '../../ship/rules/siren-mother.js';
 import { guestView, hostView, snapshot } from '../../ship/rules/snapshot.js';
-import { newState } from '../../ship/rules/state.js';
 import { kitGems } from '../../ship/rules/stations.js';
 import { step } from '../../ship/rules/step.js';
-import { DT, still } from './sea.mjs';
+import { aimsAt, copilotAims, DT, fightSea, run as runOn, still } from './sea.mjs';
+
+const run = (st, seconds, { hold } = {}) => runOn(st, seconds, { drift: !hold, talk: true });   // the ship goes where her water takes it, unless it is held
 
 const D = BOSS_DEF.mother, JOBS = ['pull', 'seed', 'spit'];
 const trumpets = st => st.enemies.filter(e => e.type === 'trumpet'), trumpet = (st, job) => trumpets(st).find(e => e.job === job);
 const mines = st => st.enemies.filter(e => e.type === 'mine'), stumps = st => st.enemies.filter(e => e.type === 'stump'), stump = (st, job) => stumps(st).find(e => e.job === job);
 // Undertow with every firefly aboard and nothing in the water but her: the ship below her, inside the ring or still outside it
 function nest({ closed = true, below = 420 } = {}) {
-  const st = newState('undertow'); for (const k of ['enemies', 'queue', 'cues', 'scene', 'events']) st[k].length = 0;
-  st.waves.fill(true); st.ambientT = 1e6; st.introT = 0; st.ship.inv = 1e6; st.crew[0].station = STATION.HELM; st.bossSpawned = true;
+  const st = fightSea('undertow', { gathered: false });
   const mother = riseBoss(st); Object.assign(st.ship, { x: mother.x, y: mother.y + (closed ? below : 900), vx: 0, vy: 0 });
   if (closed) { run(st, .1); assert.equal(st.arenaClosed, true); }
   return { st, mother };
-}
-// the sea runs on with nobody at a station, or with the ship held where it is. Gives every event heard
-function run(st, seconds, { hold } = {}) {
-  const heard = [], at = hold && { x: st.ship.x, y: st.ship.y };
-  for (let i = 0; i < seconds * 60; i++) { step(st, [still], DT); if (at) Object.assign(st.ship, at, { vx: 0, vy: 0 }); heard.push(...st.events); st.events.length = 0; }
-  return heard;
 }
 const fell = (st, t) => { t.hp = 0; run(st, .05); };
 const round = (st, m) => Math.atan2(st.ship.y - m.y, st.ship.x - m.x);
@@ -195,8 +189,6 @@ test('a trumpet shot off leaves its stump where it stood, and nothing lights a s
   const s = stump(st, 'seed'), heard = []; for (let i = 0; i < 30; i++) { damageEnemy(st, s, 1, s.x, s.y); heard.push(...run(st, .05, { hold: true })); }
   assert.notEqual(s.mode, 'lit'); assert.equal(s.hp, ETYPES.stump.hp); assert.ok(heard.some(e => e.e === 'clank'));
 });
-
-
 
 test('the stumps hum once her last voice is gone, and shots light one as they light a beacon', () => {
   const { st } = voiceless(); run(st, .2, { hold: true }); assert.deepEqual(stumps(st).map(e => e.mode), ['sing', 'sing', 'sing']);
@@ -416,14 +408,6 @@ test('the other phone sees her draw breath, and where the ring of her scream is 
   assert.ok(told > 40, `the ring was shown ${told} times`);
 });
 
-// the copilot, alone at the front light of a ship that points at her, a second from now: where it is aiming
-function copilotAims(st, mother) {
-  st.ship.a = Math.atan2(mother.y - st.ship.y, mother.x - st.ship.x); st.crew[1].station = STATION.FRONT_LIGHT; st.crew[1].travel = 0; copilot.reset(); copilot.think = 1e6;
-  let aim = null; for (let i = 0; i < 60; i++) aim = copilot.update(st, DT);
-  return aim;
-}
-const towards = (st, aim, e) => { const d = Math.hypot(e.x - st.ship.x, e.y - st.ship.y); return (aim.x * (e.x - st.ship.x) + aim.y * (e.y - st.ship.y)) / d > .98; };
-
 test('a copilot at a light goes to the shield for the ring of her scream, and meets every pass of it', () => {
   const { st, mother } = screaming(), got = []; st.crew[0].station = STATION.HELM; st.crew[1].station = STATION.FRONT_LIGHT; st.crew[0].travel = st.crew[1].travel = 0; copilot.reset();
   for (let i = 0; i < screamLasts(mother.r) * 60 && !mother.fell; i++) {
@@ -436,9 +420,9 @@ test('a copilot at a light goes to the shield for the ring of her scream, and me
 
 test('a copilot at a light shoots the trumpet that sings, then her when she reels, and never her shut maw', () => {
   const { st, mother } = nest(); run(st, 1.5); Object.assign(st.ship, { x: mother.x + 150, y: mother.y + 250 });
-  Object.assign(trumpet(st, 'spit'), { mode: 'sing', modeT: 9 }); assert.ok(towards(st, copilotAims(st, mother), trumpet(st, 'spit')), 'not at the one that sings');
-  trumpet(st, 'spit').mode = ''; assert.ok(!towards(st, copilotAims(st, mother), mother), 'at her shut maw');
-  mother.mode = 'open'; mother.reel = 5; assert.ok(towards(st, copilotAims(st, mother), mother), 'not at her open maw');
+  Object.assign(trumpet(st, 'spit'), { mode: 'sing', modeT: 9 }); assert.ok(aimsAt(st, copilotAims(st, mother), trumpet(st, 'spit')), 'not at the one that sings');
+  trumpet(st, 'spit').mode = ''; assert.ok(!aimsAt(st, copilotAims(st, mother), mother), 'at her shut maw');
+  mother.mode = 'open'; mother.reel = 5; assert.ok(aimsAt(st, copilotAims(st, mother), mother), 'not at her open maw');
 });
 
 test('a copilot at the helm waits for her well clear of her trumpets', () => {

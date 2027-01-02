@@ -1,8 +1,8 @@
 /* When in the host's time the guest's picture is. Snapshots leave evenly and come unevenly; what moves evenly there should move evenly here. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { dice } from '../../engine/math.js';
 import { playoutClock } from '../../ship/app/playout.js';
-import { dice } from './sea.mjs';
 
 // a host whose clock is `ahead` ms from the guest's sends a snapshot every `every` ms; way(t, roll) is how long that one takes, or null when it is lost. Gives each picture: the guest's time, and the host's time it shows
 function watch({ every = 50, seconds = 20, ahead = 5000, way }) {

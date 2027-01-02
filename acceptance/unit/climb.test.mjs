@@ -11,22 +11,14 @@ import { CELL, FIREFLY, STATION } from '../../ship/content/tuning.js';
 import { riseBoss, spawnEnemy } from '../../ship/rules/combat.js';
 import { copilot } from '../../ship/rules/copilot.js';
 import { isSolid, los, solidAt } from '../../ship/rules/sea.js';
-import { newState } from '../../ship/rules/state.js';
 import { step } from '../../ship/rules/step.js';
-import { DT, still } from './sea.mjs';
+import { apart, calmSea, DT, run, still } from './sea.mjs';
 
 const MAP = layOut(heartwood.map), ROWS = MAP.length, COLS = MAP[0].length, LOCKS = locksOf(heartwood.map), RING = 720;
 const at = (c, r) => (MAP[r] || '')[c] || '#', rowOf = ch => MAP.findIndex(r => r.includes(ch)), count = chars => [...MAP.join('')].filter(ch => chars.includes(ch)).length;
 // the Heart with nothing in the water and nobody about to speak
 function climb() {
-  const st = newState('heartwood'); for (const k of ['enemies', 'queue', 'cues', 'scene', 'events']) st[k].length = 0;
-  st.waves.fill(true); st.spores.fill(true); st.ambientT = 1e6; st.introT = 0; st.ship.inv = 1e6; st.crew[0].station = STATION.HELM; return st;
-}
-// the sea goes on for so long with nobody at a station, the ship held where it is. Gives the names of the events heard
-function run(st, seconds = .1) {
-  const heard = [], held = { x: st.ship.x, y: st.ship.y };
-  for (let i = 0; i < seconds * 60; i++) { step(st, [still, still], DT); Object.assign(st.ship, held, { vx: 0, vy: 0 }); st.scene.length = 0; heard.push(...st.events); st.events.length = 0; }
-  return heard;
+  const st = calmSea('heartwood'); st.spores.fill(true); st.ship.inv = 1e6; st.crew[0].station = STATION.HELM; return st;
 }
 const lockY = (st, g) => Math.min(...st.lv.doors.filter(d => d.g === g).map(d => d.r)) * CELL, below = (st, g) => st.ff.filter(f => f.y > lockY(st, g));
 const gather = (st, g, but = []) => below(st, g).forEach(f => { if (!but.includes(f)) f.status = FIREFLY.ABOARD; });
@@ -102,7 +94,7 @@ test('the water between the second lock and the third is dim, and no other water
 });
 
 test('a copilot at the helm does not make for the gem in the vault of the Combs while its door is shut, though it is the nearest thing', () => {
-  const st = climb(), vault = st.lv.gems.reduce((a, g) => Math.abs(g.x - 12 * CELL) < Math.abs(a.x - 12 * CELL) ? g : a), room = st.ff.reduce((a, f) => from(f, vault) < from(a, vault) ? f : a);
+  const st = climb(), vault = st.lv.gems.reduce((a, g) => Math.abs(g.x - 12 * CELL) < Math.abs(a.x - 12 * CELL) ? g : a), room = st.ff.reduce((a, f) => apart(f, vault) < apart(a, vault) ? f : a);
   st.ff.forEach(f => { if (f.y >= room.y) f.status = FIREFLY.ABOARD; }); Object.assign(st.ship, { x: room.x + 2 * CELL, y: room.y, vx: 0, vy: 0 }); run(st); copilot.reset();
   assert.equal(st.doorOpen.u, false); assert.equal(copilot.findPath(st, vault.x, vault.y), null, 'the vault is not shut in');
   const goal = copilot.objective(st); assert.ok(copilot.findPath(st, goal.x, goal.y), `it makes for the ${goal.why} at ${Math.floor(goal.x / CELL)},${Math.floor(goal.y / CELL)}, which it cannot get to`);
@@ -114,7 +106,7 @@ test('a copilot at the helm in the Race does not sit under the shut door for the
   const st = climb(), door = rowOf('V'); gather(st, 'x', []); st.ff.forEach(f => { if (f.y > door * CELL) f.status = FIREFLY.ABOARD; });   // everything below the door is aboard
   sail(st, 14, door + 1); run(st); copilot.reset();
   const goal = copilot.objective(st), beacon = st.lv.beacons.find(b => b.g === 'v');
-  assert.equal(goal.why, 'beacon', `it makes for the ${goal.why} at ${Math.floor(goal.x / CELL)},${Math.floor(goal.y / CELL)}`); assert.ok(from(goal, beacon) < 2 * CELL);
+  assert.equal(goal.why, 'beacon', `it makes for the ${goal.why} at ${Math.floor(goal.x / CELL)},${Math.floor(goal.y / CELL)}`); assert.ok(apart(goal, beacon) < 2 * CELL);
 });
 
 test('a copilot at a light with a cage behind the ship crosses to the other light, and opens it', () => {
@@ -155,15 +147,14 @@ test('a copilot at a light lights the beacon of the Race, and does not shoot at 
 
 // the crown, and the ring of roots round it
 const crown = () => { const st = climb(); st.bossSpawned = true; riseBoss(st); return { st, lv: st.lv, ring: st.arena }; };
-const from = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
 
 test('all of the crown is inside the ring of roots: its hall, its four stumps, its moss and the nest; only the way in crosses the ring', () => {
   const { st, lv, ring } = crown();
   for (let r = 0; r < LAIRS.crown.map.length; r++) for (let c = 0; c < COLS; c++) {
     const p = { x: (c + .5) * CELL, y: (r + .5) * CELL }, way = Math.abs(p.x - lv.boss.x) < 2 * CELL && p.y > lv.boss.y + 5 * CELL;
-    if (!isSolid(st, c, r) && !way) assert.ok(from(p, ring) < RING - 30, `the water at ${c},${r} is ${from(p, ring).toFixed(0)} from the middle of the ring`);
+    if (!isSolid(st, c, r) && !way) assert.ok(apart(p, ring) < RING - 30, `the water at ${c},${r} is ${apart(p, ring).toFixed(0)} from the middle of the ring`);
   }
-  assert.ok(from(lv.nestC, ring) < 130); assert.equal(lv.moss.filter(m => from(m, ring) < RING).length, 2);
+  assert.ok(apart(lv.nestC, ring) < 130); assert.equal(lv.moss.filter(m => apart(m, ring) < RING).length, 2);
   const stumps = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sy]) => ({ x: ring.x + sx * 3 * CELL, y: lv.boss.y - CELL + sy * 2.5 * CELL }));
   for (const p of stumps) assert.ok(solidAt(st, p.x, p.y), 'a stump is missing');
   assert.deepEqual([lv.boss.x % CELL, lv.nestC.x], [0, lv.boss.x], 'the guardian does not rise on the middle line of the crown');
