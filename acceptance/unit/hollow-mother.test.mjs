@@ -5,10 +5,11 @@ import assert from 'node:assert/strict';
 import { adiff } from '../../engine/math.js';
 import { BOSS_DEF, ETYPES } from '../../ship/content/shadows.js';
 import shallows from '../../ship/content/seas/shallows/sea.js';
-import { FIREFLY, LIGHT_MAX, SHIELD_ARC, STATION } from '../../ship/content/tuning.js';
+import { CELL, FIREFLY, LIGHT_MAX, SHIELD_ARC, STATION } from '../../ship/content/tuning.js';
 import { damageEnemy, riseBoss, spawnEnemy, wingsOpen } from '../../ship/rules/combat.js';
 import { copilot } from '../../ship/rules/copilot.js';
 import { guestView, hostView, snapshot } from '../../ship/rules/snapshot.js';
+import { solidAt } from '../../ship/rules/sea.js';
 import { newState } from '../../ship/rules/state.js';
 import { step } from '../../ship/rules/step.js';
 import { DT, dice, still } from './sea.mjs';
@@ -177,19 +178,54 @@ test('a light that warms her through while she is coming round to swoop does not
   assert.deepEqual(heard, ['rear', 'expose', 'bask'], 'what the crew saw after the sac burst');
 });
 
-test('a swoop met on the shield leaves her reeling with her wings open', () => {
-  const { st, m } = ground(); burst(st, m, 'spit');
-  const heard = run(st, 30, { each: events => { quiet(st); st.ship.shieldA = Math.atan2(m.y - st.ship.y, m.x - st.ship.x); if (names(events).includes('expose')) return false; } });
-  assert.ok(names(heard).includes('expose'), 'no swoop ended on the shield'); run(st, .1);
+// she swoops at a ship whose shield is turned to her. `lit`: a light is on her as she comes. Gives how long her wings were open after she struck the shield
+function meets(st, m, lit) {
+  let n = 0, met = false, open = 0;
+  run(st, 40, { each: events => { quiet(st); st.ship.shieldA = Math.atan2(m.y - st.ship.y, m.x - st.ship.x); if (names(events).includes('expose')) met = true;
+    if (lit && !met && n++ % 10 === 0 && m.mawOpen < .6) damageEnemy(st, m, 1, m.x, m.y); if (met && wingsOpen(m)) open += DT; return !(met && !wingsOpen(m)); } });
+  assert.equal(met, true, 'no swoop ended on the shield'); return open;
+}
+
+test('a swoop met on the shield with a light on her leaves her reeling with her wings open, long enough to use', () => {
+  const { st, m } = ground(); burst(st, m, 'spit'); let n = 0, met = false;
+  run(st, 40, { each: events => { quiet(st); st.ship.shieldA = Math.atan2(m.y - st.ship.y, m.x - st.ship.x); if (n++ % 10 === 0 && m.mawOpen < .6 && !wingsOpen(m)) damageEnemy(st, m, 1, m.x, m.y); if (names(events).includes('expose')) { met = true; return false; } } });
+  assert.equal(met, true, 'no swoop ended on the shield'); run(st, .8, { each: () => { quiet(st); } });
   assert.equal(m.mode, 'stun'); assert.ok(m.exposed > 0); assert.ok(sacs(st).every(s => s.mode === 'bare'));
   const s = sac(st, 'wisps'); damageEnemy(st, m, 2, s.x, s.y); assert.equal(s.hp, ETYPES.sac.hp - 2);
+  const again = ground(); burst(again.st, again.m, 'spit'); const open = meets(again.st, again.m, true);
+  assert.ok(open > 2.4 && open < 3.2, `she reeled for ${open.toFixed(2)} s`);
+});
+
+test('it takes two: met on the shield with no light on her she is only thrown back, and her wings are shut again before a hand could get from the shield to a light', () => {
+  const { st, m } = ground(); burst(st, m, 'spit'); const open = meets(st, m, false);
+  assert.ok(open < .8, `her wings were open for ${open.toFixed(2)} s with nobody at a light`); assert.equal(m.mode, ''); assert.equal(sacs(st).length, 2);
+});
+
+// she is put a little way from a standing stone of the lagoon and swoops into it, the ship well clear. `lit`: a light is on her as she goes. Gives how long her wings were open
+function intoRock(st, m, lit) {
+  const { lv } = st, A = st.arena; let stone = null;
+  for (let r = 0; r < lv.rows && !stone; r++) for (let c = 0; c < lv.cols && !stone; c++) { const x = (c + .5) * CELL, y = (r + .5) * CELL; if (solidAt(st, x, y) && Math.hypot(x - A.x, y - A.y) < A.r - 200 && !lv.nest.some(n => n.c === c && n.r === r)) stone = { x, y }; }
+  assert.ok(stone, 'no standing stone in her ring');
+  run(st, 40, { each: events => { quiet(st); st.ship.shieldA = Math.atan2(st.ship.y - m.y, st.ship.x - m.x); if (names(events).includes('lunge')) return false; } }); assert.equal(m.mode, 'charge');
+  const up = stone.y > A.y ? -1 : 1; Object.assign(m, { x: stone.x, y: stone.y + up * 190, dvx: 0, dvy: -up, vx: 0, vy: 0 }); Object.assign(st.ship, { x: stone.x + 330, y: stone.y + up * 190 });
+  let n = 0, open = 0, struck = false;
+  run(st, 6, { each: () => { quiet(st); if (m.mode === 'stun') struck = true; if (lit && !struck && n++ % 5 === 0) damageEnemy(st, m, 1, m.x, m.y); if (wingsOpen(m)) open += DT; return !(struck && !wingsOpen(m)); } });
+  assert.equal(struck, true, 'her swoop did not end in the rock'); return open;
+}
+
+test('a swoop that ends in the rock with a light on her leaves her reeling as long as the shield does; with no light on her, for a moment', () => {
+  const lit = ground(); burst(lit.st, lit.m, 'spit'); const reeled = intoRock(lit.st, lit.m, true);
+  assert.ok(reeled > 2.4 && reeled < 3.2, `she reeled for ${reeled.toFixed(2)} s`); assert.ok(!lit.m.exposed);
+  const dark = ground(); burst(dark.st, dark.m, 'spit'); const dazed = intoRock(dark.st, dark.m, false);
+  assert.ok(dazed > .9 && dazed < 1.5, `with no light on her she hung there for ${dazed.toFixed(2)} s`);
 });
 
 test('a swoop that meets nothing leaves her spent for a second, her wings open, and then she shuts them and circles again', () => {
   const { st, m } = ground(); burst(st, m, 'spit'); let spent = 0;
   run(st, 30, { each: events => { quiet(st); if (names(events).includes('lunge')) return false; } }); assert.equal(m.mode, 'charge');
   Object.assign(st.ship, { x: st.ship.x + m.dvy * 260, y: st.ship.y - m.dvx * 260 });   // the ship has stepped aside
-  run(st, 4, { each: () => { quiet(st); if (m.mode === 'stun') { spent += DT; assert.ok(sacs(st).every(s => s.mode === 'bare' || spent < .05)); } else if (spent) return false; } });
+  run(st, 4, { each: () => { quiet(st); if (m.mode === 'charge') damageEnemy(st, m, 1, m.x, m.y);   // and a light on her as she goes by makes no odds
+    if (m.mode === 'stun') { spent += DT; assert.ok(sacs(st).every(s => s.mode === 'bare' || spent < .05)); } else if (spent) return false; } });
   assert.ok(spent > .9 && spent < 1.5, `she was spent for ${spent.toFixed(2)} s`); assert.ok(!m.exposed); assert.equal(m.mode, '');
 });
 

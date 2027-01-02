@@ -19,6 +19,7 @@ const CIRCLE = { out: 210, sway: 70, drawn: 60, ahead: .45, speed: [165, 135, 11
 const SWELL = 1.1, EVERY = [0, 3, 3.8, 4.6];       // how long a sac swells before it does its thing; and from one sac's thing to the next one's, by sacs left
 const BROOD = { spit: 170, fan: .45, wisps: [0, 3, 2, 2], swarm: [0, 4, 3, 3], hunters: [0, 2, 1, 1], pack: [0, 2, 1, 1] };   // how fast she spits; how many hatch at once, and how many may be about, by sacs left
 const REAR = 1.2, SET = .35;                         // how long she rears before a swoop; and for how long at the end of that her mind is made up
+const DAZZLE = .7, REEL = { shield: 2, rock: 2.7, thrown: 0 };   // dazzled: a light was on her this short a time before she struck. Dazzled, she reels so long after the shield has thrown her back, or the rock has stopped her; not dazzled, the shield only throws her back
 const OPEN_SIDE = { past: .45, waits: 5, hurries: 1.7 };   // she rears on the side the shield is not turned to: so far past its edge, in radians. She will wait so long to get there, going round so much faster, and then rears where she is
 const SWOOP = { speed: 430, lasts: .85, spent: 1.1, every: [2, 7.5, 10.5], first: 4, within: 480, back: 1 };   // spent: how long a swoop that met nothing leaves her hanging, wings open. every: how often she swoops, by sacs left. first: how soon after a sac has gone. back: with so few sacs left, a swoop that met nothing comes back once before she is spent. within: only at a ship so near
 
@@ -113,7 +114,11 @@ export function hollowMotherMind(st, e, go, near) {
   // the light warms her, and out of it she cools
   if (e.lit > 0) { e.mawOpen = Math.min(1, e.mawOpen + e.lit / HITS); e.lit = 0; e.unlit = 0; }
   else if ((e.unlit += dt) > COOLS.after && !wingsOpen(e)) e.mawOpen = Math.max(0, e.mawOpen - COOLS.by * dt);
-  if (e.mode === 'stun') { still(go); e.swooped = e.back = false; e.modeT -= dt; if (e.modeT <= 0) { shuts(e, left, e.mawOpen); e.swoopT = SWOOP.every[left]; } }
+  if (e.mode === 'stun') {
+    // the first her mind knows of a swoop that ended on the shield or in the rock: with the light in her eyes as she struck she reels, and without it she is soon herself again
+    if (e.swooped && e.unlit < DAZZLE) e.modeT = e.exposed > 0 ? REEL.shield : REEL.rock; else if (e.swooped && e.exposed > 0) e.modeT = REEL.thrown;
+    still(go); e.swooped = e.back = false; e.modeT -= dt; if (e.modeT <= 0) { shuts(e, left, e.mawOpen); e.swoopT = SWOOP.every[left]; }
+  }
   else if (e.mode === 'bask') {
     // she comes to the lantern, slowly, with her wings wide
     const s = seek(st, e, near.ship.x, near.ship.y), close = go.d < BASKS_AT; go.tx = close ? 0 : s.x; go.ty = close ? 0 : s.y; go.speed = 45; e.mawOpen = 1;
@@ -127,7 +132,7 @@ export function hollowMotherMind(st, e, go, near) {
     go.tx = e.dvx; go.ty = e.dvy; go.speed = SWOOP.speed; go.lock = true; e.modeT -= dt;
     // it met nothing. With two sacs she hangs there, spent; with one or none she rears again where she is and swoops back first
     if (e.modeT <= 0 && left <= SWOOP.back && !e.back) { e.back = true; e.swooped = false; e.mode = ''; e.swoopT = 0; }
-    else if (e.modeT <= 0) { e.back = false; e.mode = 'stun'; e.modeT = SWOOP.spent; }
+    else if (e.modeT <= 0) { e.swooped = e.back = false; e.mode = 'stun'; e.modeT = SWOOP.spent; }
   }
   else if (e.swooped) { e.swooped = e.back = false; shuts(e, left, 0); e.swoopT = SWOOP.every[left]; circles(st, e, go, sacs, near); }   // her swoop landed: it knocks the warmth out of her, and she goes round again
   else if (e.mawOpen >= 1 && !(e.swoopT <= 0 && left < kindOf(e).limbs.jobs.length)) { still(go); e.mode = 'bask'; e.modeT = BASKS; sacs.forEach(z => { z.mode = 'bare'; z.tele = 0; }); st.events.push({ e: 'bask', x: e.x, y: e.y }); }
