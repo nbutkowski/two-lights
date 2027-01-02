@@ -537,3 +537,11 @@ test('a shield that keeps throwing it back does not keep it standing in a light:
   let t = 0, under = false; run(st, 4, { each: () => { t += DT; if (Math.round(t / DT) % 27 === 0) dark.stun = .7; if (dark.mode === 'gone') { under = true; return false; } } });   // thrown back every half second, as a shield does it
   assert.ok(under, 'it stands in the light for as long as the shield is there'); assert.ok(t < 3.2, `it took ${t.toFixed(1)}s`);
 });
+
+test('cowering, it does not stand in the way of a ship that leaves the light: flown at, it goes under, and the ship goes through where it was unhurt', () => {
+  const { st, dark } = lair(); free(st, 'west'); run(st, 1.3); sail(st, inRoom(st, 'west'));
+  Object.assign(dark, inRoom(st, 'west', 250), { mode: 'stun', modeT: .5, keeps: 0 }); damageEnemy(st, dark, 200, dark.x, dark.y); run(st, 8); assert.equal(dark.spent, true); assert.equal(dark.mode, '');
+  const was = st.stats.hurt, d = Math.hypot(dark.x - st.ship.x, dark.y - st.ship.y), to = { x: (dark.x - st.ship.x) / d, y: (dark.y - st.ship.y) / d }; let under = false; st.ship.inv = 0;
+  for (let i = 0; i < 3 * 60; i++) { step(st, [{ ...to, h: 0, d: 0 }], DT); st.events.length = 0; st.scene.length = 0; if (dark.mode === 'gone') under = true; }
+  assert.ok(under, 'it stood where it was'); assert.equal(st.stats.hurt, was, 'the ship was hurt on it');
+});

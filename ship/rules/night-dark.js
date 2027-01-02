@@ -196,6 +196,7 @@ function prowl(st, e, go, freed, lit, resting, { dt, ship, openSide }) {
   e.blind = los(st, e.x, e.y, ship.x, ship.y) ? Math.max(0, (e.blind || 0) - dt * 2) : (e.blind || 0) + dt; e.farT = go.d > GONE.far ? (e.farT || 0) + dt : 0;
   if (e.litT > LINGERS || e.blind > GONE.lost || e.farT > GONE.left) { goesDark(e, e.litT > LINGERS && lit ? edgeOf(st, e, lit) : null); return; }
   if (go.d < SHY && !inIt) { go.tx = -go.ux; go.ty = -go.uy; go.speed = 130; }   // it spits from a distance: a ship that comes at it, it backs away from
+  if (e.spent && go.d < SHY && Math.hypot(ship.vx, ship.vy) > 80) { goesDark(e, null); return; }   // cowering, it will not be flown into either: it goes under, and comes up behind the ship
   e.cool -= dt;
   if (inIt || resting) { e.gatherT = 0; e.cool = Math.max(e.cool, SPIT.gathers); return; }
   const gouts = limbsOf(st, e).length;
