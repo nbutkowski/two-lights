@@ -1,6 +1,8 @@
 /* What the Hollow Mother looks like, and her sacs, and the moth she is when she wakes.
    Her wings say how she is: shut, they hang over her and her sacs like a cloak; as she warms they lift, and a ring round her fills; open, they are
-   spread up and out and the sacs are bare. They are the Dark's violet to begin with, and warmer with every sac that is shot off her. */
+   spread up and out and the sacs are bare. They are the Dark's violet to begin with, and warmer with every sac that is shot off her.
+   A sac that swells shows what is coming by its outline, not only its colour: a long drop, three motes flung wide, or two slit eyes.
+   With the sacs gone, the hollow in her is drawn as big as what is left of it. */
 import { TAU, clamp, lerp } from '../../engine/math.js';
 import { glow } from '../../engine/screen.js';
 import { BOSS_DEF } from '../content/shadows.js';
@@ -50,9 +52,11 @@ export function drawHollowMother(g, e, t, { r }) {
   drawMoth(g, e.x, e.y, r, open, { wing: WINGS[lost], rim, spot: lost ? '#ffe9b8' : 'rgba(239,230,255,.75)', body: '#231038' }, t, e.id || 0);
   if (!isOpen && warm > 0 && warm < 1) { g.strokeStyle = 'rgba(255,214,150,.9)'; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.arc(e.x, e.y, r + 14, -Math.PI / 2, -Math.PI / 2 + TAU * warm); g.stroke(); g.lineCap = 'butt'; }
   // the hollow in her, where the Dark sits: it shows when her wings are open, and it is all there is to hit once her sacs are gone
+  // (with the sacs gone it is burnt out a share at a time, and is drawn as big as what is left of it)
   if (isOpen) {
-    g.fillStyle = '#050208'; g.beginPath(); g.ellipse(e.x, e.y - r * .15, r * .13, r * .2, 0, 0, TAU); g.fill();
-    if (lost === n) { g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y - r * .15, r * .9, '255,120,170', .5 + .3 * Math.sin(t * 9)); g.globalCompositeOperation = 'source-over'; g.strokeStyle = '#ff9ac0'; g.lineWidth = 2.5; g.beginPath(); g.ellipse(e.x, e.y - r * .15, r * .13, r * .2, 0, 0, TAU); g.stroke(); }
+    const size = lost === n ? .45 + .55 * clamp((e.hpf ?? 1) / D.floor, 0, 1) : 1;
+    g.fillStyle = '#050208'; g.beginPath(); g.ellipse(e.x, e.y - r * .15, r * .13 * size, r * .2 * size, 0, 0, TAU); g.fill();
+    if (lost === n) { g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y - r * .15, r * .9 * size, '255,120,170', .5 + .3 * Math.sin(t * 9)); g.globalCompositeOperation = 'source-over'; g.strokeStyle = '#ff9ac0'; g.lineWidth = 2.5; g.beginPath(); g.ellipse(e.x, e.y - r * .15, r * .13 * size, r * .2 * size, 0, 0, TAU); g.stroke(); }
   }
 }
 
@@ -68,6 +72,15 @@ export function drawSac(g, e, t, { r }) {
   if (e.job === 'wisps') for (let k = 0; k < 3; k++) { const a = k / 3 * TAU + t * 1.2; g.beginPath(); g.arc(e.x + Math.cos(a) * R * .42, e.y + Math.sin(a) * R * .42, R * .2, 0, TAU); g.fill(); }
   else if (e.job === 'hunters') for (const side of [-1, 1]) { g.beginPath(); g.ellipse(e.x + side * R * .36, e.y - R * .05, R * .26, R * .11, side * .5, 0, TAU); g.fill(); }
   else { g.beginPath(); g.arc(e.x, e.y + R * .1, R * .42, 0, TAU); g.fill(); }
+  // swelling, what is in it pushes out of it, and each has its own outline: spit a long drop pointing away from her, wisps three motes flung wide, hunters two slit eyes opening
+  if (swell > 0 && !bare) {
+    const out = Math.PI / 2 + Math.max(0, BOSS_DEF.queen.limbs.jobs.indexOf(e.job)) * TAU / BOSS_DEF.queen.limbs.jobs.length, ox = Math.cos(out), oy = Math.sin(out);
+    g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(${hue},${(.35 + .55 * swell).toFixed(3)})`;
+    if (e.job === 'wisps') for (let k = 0; k < 3; k++) { const a = k / 3 * TAU + t * 1.2, far = R * (.42 + 1.2 * swell); g.beginPath(); g.arc(e.x + Math.cos(a) * far, e.y + Math.sin(a) * far, R * (.2 + .12 * swell), 0, TAU); g.fill(); }
+    else if (e.job === 'hunters') for (const side of [-1, 1]) { g.beginPath(); g.ellipse(e.x + side * R * (.36 + .6 * swell), e.y - R * (.05 + .5 * swell), R * (.26 + .5 * swell), R * (.11 + .1 * swell), side * .5, 0, TAU); g.fill(); }
+    else { const far = R * (1 + 1.7 * swell), wide = R * .42; g.beginPath(); g.moveTo(e.x + ox * far, e.y + oy * far); g.quadraticCurveTo(e.x - oy * wide * 1.3, e.y + ox * wide * 1.3, e.x - ox * wide, e.y - oy * wide); g.quadraticCurveTo(e.x + oy * wide * 1.3, e.y - ox * wide * 1.3, e.x + ox * far, e.y + oy * far); g.fill(); }
+    g.globalCompositeOperation = 'source-over';
+  }
   // and how much of it is left
   if (e.hpf < 1) { g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 1.5; for (let k = 0; k < Math.round((1 - e.hpf) * 4); k++) { const a = e.id + k * 1.9; g.beginPath(); g.moveTo(e.x + Math.cos(a) * R * .2, e.y + Math.sin(a) * R * .2); g.lineTo(e.x + Math.cos(a + .5) * R * .95, e.y + Math.sin(a + .5) * R * .95); g.stroke(); } }
   g.globalAlpha = was;

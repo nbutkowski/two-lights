@@ -7,6 +7,7 @@ import { BULLET_SPEED, CELL, CUR_SPEED, FIREFLY, HOLD_MAX, LANTERN_ARC, SHIP_MAX
 import { beyondLock } from './climb.js';
 import { cloaked, floorOf, inLight, limbsOf, seek } from './combat.js';
 import { curAt, isSolid, los, solidAt } from './sea.js';
+import { swoopsAt } from './hollow-mother.js';
 import { byHerSide, eyeFlow, meetsRing } from './siren-mother.js';
 import { looseSide, shellTurns, wearsPlates } from './shell-king.js';
 import { setStation, shieldArc } from './stations.js';
@@ -222,7 +223,7 @@ export const copilot = {
     const brace = (actionAt(lv, st.gems, STATION.SHIELD) || {}).id === 'brace' && actionRest(ship, STATION.SHIELD) <= 0;
     const nearest = foes.reduce((a, e) => (!a || worth(e, ship) < worth(a, ship)) ? e : a, null);
     const gliding = st.enemies.find(e => e.type === 'boss' && (e.mode === 'mark' || e.mode === 'glide') && e.len > 0 && dist(e.x, e.y, ship.x, ship.y) < e.len + 120);   // she is coming down a line at the ship: a shield turned to her stops her
-    const ram = st.enemies.find(e => kindOf(e).shell && (e.mode === 'windup' || e.mode === 'charge') && dist(e.x, e.y, ship.x, ship.y) < 420);   // something armoured is about to charge: that is for the shield
+    const ram = st.enemies.find(e => kindOf(e).shell && (e.mode === 'windup' || e.mode === 'charge') && dist(e.x, e.y, ship.x, ship.y) < 420) || swoopsAt(st);   // something armoured is about to charge, or the Hollow Mother has reared: that is for the shield
     const shutIn = st.enemies.find(e => e.mode === 'den' && !!kindOf(e).den), denLamp = shutIn ? lv.beacons.filter((b, i) => b.g === kindOf(shutIn).den && st.beacon[i] < 1 && dist(b.x, b.y, ship.x, ship.y) < 430).sort((p, q) => dist(p.x, p.y, ship.x, ship.y) - dist(q.x, q.y, ship.x, ship.y))[0] : null;   // a guardian shut in its den: its lamps come before its hunters, unless one is on top of the ship
     const opening = foes.some(e => wearsPlates(e) && e.crack > 0) || !!denLamp; if ((ram && me.station !== STATION.SHIELD) || (opening && !this.opened)) this.think = Math.min(this.think, .12);   // something to block, or a plate that is loose only while he is dazed: no dawdling. Not for every opening: thinking again at once when a cold lamp went soft took the copilot off the shield early, and lost it the Winter Mother three times in ten
     this.opened = opening;
