@@ -231,8 +231,13 @@ function bite(st, e, go, { dt, ship }) {
 // her brood: hunters come up beside her, on the side the ship is on, while fewer than so many are about
 function callBrood(st, e, go) {
   const about = st.enemies.filter(z => z.type === 'hunter').length, to = Math.atan2(go.uy, go.ux);
-  for (let k = 0; k < 2 && about + k < BROOD; k++) { const a = to + (k ? .6 : -.6); Object.assign(spawnEnemy(st, 'hunter', e.x + Math.cos(a) * (e.r + 40), e.y + Math.sin(a) * (e.r + 40)), { mode: 'circle', cool: rnd(1.5, 3) }); }
+  for (let k = 0; k < 2 && about + k < BROOD; k++) { const a = to + (k ? .6 : -.6); Object.assign(spawnEnemy(st, 'hunter', e.x + Math.cos(a) * (e.r + 40), e.y + Math.sin(a) * (e.r + 40)), { mode: 'circle', cool: rnd(1.5, 3), calledBy: e.id }); }
   st.events.push({ e: 'brood', x: e.x, y: e.y });
+}
+
+// her brood comes to her voice, and goes with the last of it: the last stand is hers alone
+function broodGoes(st) {
+  for (const z of st.enemies) if (z.calledBy !== undefined && z.hp > 0) { z.hp = 0; z.faded = true; st.events.push({ e: 'pop', x: z.x, y: z.y }); }   // faded: nobody shot it, so nobody is counted as having shot it
 }
 
 // a ship that hides from her is sent for
@@ -286,5 +291,5 @@ export function motherMind(st, e, go, near) {
   if (e.reel > 0) e.mawOpen = Math.min(1, (e.mawOpen || 0) + dt * 2.5);
   else if (left.length) conduct(st, e, go, left, dt);
   else lastStand(st, e, near);
-  sendFor(st, e, go, near);
+  if (left.length) sendFor(st, e, go, near); else broodGoes(st);   // no voice, no call
 }

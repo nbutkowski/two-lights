@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { BOSS_DEF, ETYPES } from '../../ship/content/shadows.js';
 import { lightOf, upTo } from '../../ship/content/gems.js';
 import { FIREFLY, HOLD_MAX, SHIP_MAX, STATION } from '../../ship/content/tuning.js';
-import { damageEnemy, riseBoss } from '../../ship/rules/combat.js';
+import { damageEnemy, riseBoss, spawnEnemy } from '../../ship/rules/combat.js';
 import { copilot } from '../../ship/rules/copilot.js';
 import { flyBullets } from '../../ship/rules/shots.js';
 import { los, solidAt } from '../../ship/rules/sea.js';
@@ -349,6 +349,20 @@ test('a trumpet that can be shot can see the ship: from water she herself cannot
     t.mode = '';
   }
   assert.ok(hidden > 10, `only ${hidden} such places were tried`);
+});
+
+test('her brood goes with her last voice: the hunters she called burst when her last trumpet is shot off, a hunter of the sea does not, and with no voice she calls no more', () => {
+  const { st, mother } = nest(); run(st, 1.5); const hunters = () => st.enemies.filter(e => e.type === 'hunter');
+  for (const job of ['pull', 'seed']) { fell(st, trumpet(st, job)); run(st, 7, { hold: true }); }
+  assert.equal(hunters().length, 2, 'she did not call her brood'); const kills = st.stats.kills;
+  const wild = spawnEnemy(st, 'hunter', st.ship.x + 900, st.ship.y); Object.assign(wild, { mode: 'circle', cool: 99 });
+  hunters().forEach(h => { if (h !== wild) Object.assign(h, { x: mother.x - 300, y: mother.y, cool: 99 }); });
+  trumpet(st, 'spit').hp = 0; const heard = run(st, .2, { hold: true });
+  assert.deepEqual(hunters(), [wild], 'her brood outlived her last voice, or a hunter of the sea went with it');
+  assert.equal(heard.filter(e => e.e === 'pop' && !e.big).length, 2, 'they went without a sound, or something else burst with them'); assert.equal(st.stats.kills, kills + 1, 'a hunter nobody shot was counted as shot');
+  // no voice, no call: a ship that hides from her last stand is left alone
+  st.enemies = st.enemies.filter(e => e !== wild); mother.reel = 0; Object.assign(st.ship, { x: mother.x, y: mother.y + 2400, vx: 0, vy: 0 });
+  const after = run(st, 12, { hold: true }); assert.equal(hunters().length, 0, 'she called with no voice'); assert.ok(!after.some(e => e.e === 'brood'));
 });
 
 test('a ship that hides from her behind a pillar is sent for: hunters come out from her side', () => {
