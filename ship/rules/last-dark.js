@@ -4,7 +4,8 @@
      the maw     it swells, then drags the ship in and sows mines in the way. Its lips part only while the ship is held near it against the drag, and then it can be shot
      the bars    it rattles them and two guards fly out, and spits from behind them. Both guards down, the bars hang open until half of them is shot away
    Each one shot off takes its trick with it, gives the lantern a light back, and leaves the Big Dark reeling and bare for as long as it takes to burn a share of its strength, or a few seconds.
-   With nothing left to wear it has only what was always its own: fans of five, wisps, and the dark to step through. */
+   With nothing left to wear it has only what was always its own: fans of five, wisps, and the dark to step through.
+   Spent, it leaves a heart, and the heart takes two: the lantern is carried in and held there while a second hand keeps its breath off with the shield. */
 import { adiff, clamp, dist, rnd } from '../../engine/math.js';
 import { kindOf } from '../content/shadows.js';
 import { helmProfile } from '../content/gems.js';

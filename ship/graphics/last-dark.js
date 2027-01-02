@@ -1,5 +1,5 @@
 /* The three cold things the last Big Dark wears, and what shows of it as they come off. shadows.js draws the Big Dark itself, and these over it.
-   Each is the mark of a guardian met on the way here: the Rust King's shell, the Siren Mother's maw, the bars the first Big Dark kept a light behind.
+   Each is the mark of a guardian met on the way here: the Shell King's shell, the Siren Mother's maw, the bars the first Big Dark kept a light behind.
    Every tell is its own picture: the shell lifts and lays a lane the way it will charge, the maw fattens and then the water streams into it, the bars shake. */
 import { TAU, clamp } from '../../engine/math.js';
 import { glow } from '../../engine/screen.js';
