@@ -43,7 +43,7 @@ const guardsOf = (st, dark) => st.enemies.filter(z => z.guards === dark.id && z.
 // a cold thing has been shot off: the trick it was for is gone, and the Big Dark reels
 function shed(st, dark, left) {
   const D = kindOf(dark), lost = D.limbs.jobs.slice(left.length, dark.worn);
-  Object.assign(dark, { worn: left.length, reel: REEL, mode: 'stun', modeT: REEL, exposed: REEL, crack: 0, tele: 0, cool: 1.4, charged: false });
+  Object.assign(dark, { worn: left.length, reel: REEL, mode: 'stun', modeT: REEL, exposed: REEL, crack: 0, tele: 0, cool: 1.4, charged: false }); lamed(dark);
   if (lost.includes('maw')) for (const z of st.enemies) if (z.type === 'mine') { z.faded = true; z.hp = 0; }
   if (st.ship.light < LIGHT_MAX) { st.ship.light++; st.ship.regen = 0; st.events.push({ e: 'regen' }); }   // some of the warmth it kept in is out: the lantern has a light back
   st.shake = Math.max(st.shake, .9); st.events.push({ e: 'phase', variant: dark.variant, p: 1 + D.limbs.jobs.length - left.length, x: dark.x, y: dark.y });
@@ -166,7 +166,7 @@ export function coldMind(st, e, go, near) {
   if (e.mode === OPEN) e.kept = e.hp; else { e.hp = Math.max(e.hp, e.kept ?? e.hp); e.burn = 0; e.barb = 0; }   // shut, nothing gets at it: not fire, not barbs, not slime
   if (e.lurk || dark.lurk || dark.heart) return;
   WORN[e.job](st, e, dark, near);
-  dark.crack = e.mode === OPEN ? 1 : 0;   // what tells every device that it can be hurt now
+  dark.crack = e.mode === OPEN ? 1 : 0; lamed(dark);   // what tells every device that it can be hurt now
 }
 
 // it keeps to the side of the ship the shield is not on, and goes round the ship to get there, not through it
@@ -300,6 +300,9 @@ export function heartMind(st, e, go, near) {
   if (e.heartT >= HEART.hold) { e.hp = 0; e.faded = true; st.blobs.length = 0; st.events.push({ e: 'heart', x: e.x, y: e.y }); }   // it does not burst: it is lit
 }
 
+// it has no bite while it lies stunned and open, cracked or reeling: it and the ship only push apart. Said wherever that changes, since its own mind is not asked while it is dazed
+function lamed(dark) { dark.mild = dark.mode === 'stun' && (dark.reel > 0 || dark.crack > 0); }
+
 // stunned or reeling it lies where it fell: it goes nowhere, and what throws it back (the shield it struck, the shots that strike it) does not carry it far
 function lies(e, go, dt) { const slow = Math.pow(1e-6, dt); go.tx = go.ty = 0; e.vx *= slow; e.vy *= slow; }
 
@@ -307,7 +310,7 @@ export function lastDarkMind(st, e, go, near) {
   const { dt, ship } = near, left = stillWorn(st, e), worn = outermost(left), floor = floorOf(st, e);
   e.exposed = Math.max(0, e.exposed - dt); e.tele = 0; e.hp = Math.max(e.hp, floor);   // a share it is not yet free to lose is not lost, whatever burns it
   e.bare = !worn || e.reel > 0;   // nothing is on it just now: for whoever has to choose what to shoot at
-  e.mild = e.mode === 'stun' && (e.reel > 0 || e.crack > 0);   // nor has it a bite while it lies stunned and open, cracked or reeling: it and the ship only push apart
+  lamed(e);
   if (e.reel > 0) {
     // reeling from the loss of a cold thing: bare until the share that thing kept is burnt, or it has its breath back
     lies(e, go, dt); e.reel = e.hp <= floor ? 0 : Math.max(0, e.reel - dt);
