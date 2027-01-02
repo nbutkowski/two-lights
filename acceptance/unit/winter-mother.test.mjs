@@ -7,7 +7,7 @@ import { BOSS_DEF, ETYPES } from '../../ship/content/shadows.js';
 import { SCRIPT } from '../../ship/content/script.js';
 import { seaDef } from '../../ship/content/journey.js';
 import { FIREFLY, LIGHT_MAX, STATION } from '../../ship/content/tuning.js';
-import { FLURRIES, WINTER, LAMP_AT } from '../../ship/content/winter.js';
+import { FLURRIES, WINTER, LAMP_AT, ringPlaces } from '../../ship/content/winter.js';
 import { damageEnemy, floorOf, riseBoss } from '../../ship/rules/combat.js';
 import { copilot } from '../../ship/rules/copilot.js';
 import { guestView, hostView, snapshot } from '../../ship/rules/snapshot.js';
@@ -123,11 +123,11 @@ test('no two of her moves warn alike, and each warns for a second or more', () =
 });
 
 test('each lamp does one thing: skaters come up where its rings lay, shards fly at the ship in a fan, and flurries come up all round it', () => {
-  const after = (turn, job) => { const { st, mother } = hall(); mother.beat = 0; mother.turn = turn; until(st, () => mother.mode === 'call', 3); assert.equal(mother.job, job); const marks = st.marks.map(m => ({ ...m })); until(st, () => mother.mode !== 'call', 4); return { st, mother, marks }; };
+  const after = (turn, job, below) => { const { st, mother } = hall({ below }); mother.beat = 0; mother.turn = turn; until(st, () => mother.mode === 'call', 3); assert.equal(mother.job, job); const marks = st.marks.map(m => ({ ...m })); until(st, () => mother.mode !== 'call', 4); return { st, mother, marks }; };
   const called = after(0, 'call'); assert.equal(of(called.st, 'skater').length, WINTER.skaters);
   for (const s of of(called.st, 'skater')) assert.ok(called.marks.some(m => Math.hypot(m.x - s.sx, m.y - s.sy) < 2), 'a skater came up where no ring lay');
   const thrown = after(2, 'shard'); assert.equal(thrown.st.blobs.length, WINTER.shards); assert.ok(thrown.st.blobs.some(b => b.vy > 200), 'the fan is thrown at the ship');
-  const snowed = after(4, 'snow'), fl = of(snowed.st, 'flurry'), [ring] = snowed.marks; assert.equal(fl.length, FLURRIES);
+  const snowed = after(4, 'snow', 200), fl = of(snowed.st, 'flurry'), [ring] = snowed.marks; assert.equal(fl.length, FLURRIES);
   const round = fl.map(e => Math.atan2(e.sy - ring.y, e.sx - ring.x)).sort((a, b) => a - b); for (let i = 1; i < round.length; i++) assert.ok(round[i] - round[i - 1] < 1.2, 'they come from every side');
   assert.ok(Math.hypot(ring.x - snowed.st.ship.x, ring.y - snowed.st.ship.y) < 5);
 });
@@ -232,4 +232,19 @@ test('nobody on the radio says how to fight her, and her card only says what hap
   const spoken = [...sea.story.guardian, ...sea.story.won].flatMap(([, ids]) => [ids].flat()).concat(Object.values(D.lines));
   assert.ok(spoken.length >= 4); for (const id of spoken) { assert.ok(SCRIPT[id], `no line '${id}'`); assert.doesNotMatch(SCRIPT[id][1], how, `'${id}' tells the crew what to do`); }
   for (const text of [D.ep, ...Object.values(D.ph)]) assert.doesNotMatch(text, how);
+});
+
+// round two: what the independent grader found
+
+test('flurries come up on the rings drawn for them and nowhere nearer, wherever in her hall the ship stands, on this phone and on the other', () => {
+  const places = st => [...greats(st).flatMap(p => { const d = Math.hypot(p.x - st.arena.x, p.y - st.arena.y), ux = (p.x - st.arena.x) / d, uy = (p.y - st.arena.y) / d; return [[p.x + ux * 110, p.y + uy * 110], [p.x - ux * 110, p.y - uy * 110]]; }), [st.arena.x, st.arena.y + st.arena.r - 40], [st.arena.x + st.arena.r - 40, st.arena.y]];
+  for (let k = 0; k < 8; k++) {
+    const { st, mother } = hall(); quiet(mother); run(st, 1.5); const [x, y] = places(st)[k]; Object.assign(st.ship, { x, y, vx: 0, vy: 0 });
+    Object.assign(mother, { beat: 0, turn: 4, mode: '' }); assert.ok(until(st, () => st.marks.some(m => m.k === 'snow'), 3, () => Object.assign(st.ship, { x, y, vx: 0, vy: 0 })), 'the snow lamp flares');
+    const drawn = [hostView(st), guestView({ lv: st.lv, snaps: [{ at: 0, t: 0, s: JSON.parse(JSON.stringify(snapshot(st))) }] }, 0)].map(v => ringPlaces(v.marks.find(m => m.k === 'snow')));
+    assert.ok(until(st, () => of(st, 'flurry').length > 0, 3, () => Object.assign(st.ship, { x, y, vx: 0, vy: 0 })));
+    const fl = of(st, 'flurry'); assert.equal(fl.length, FLURRIES);
+    for (const rings of drawn) for (const f of fl) assert.ok(rings.some(([rx, ry]) => Math.hypot(f.sx - rx, f.sy - ry) < 6), `place ${k}: a flurry came up ${Math.round(Math.min(...rings.map(([rx, ry]) => Math.hypot(f.sx - rx, f.sy - ry))))} from the nearest ring drawn`);
+    for (const f of fl) { assert.ok(Math.abs(Math.hypot(f.sx - x, f.sy - y) - WINTER.snowR) < 2, `place ${k}: a flurry came up ${Math.round(Math.hypot(f.sx - x, f.sy - y))} from the ship`); assert.ok(Math.hypot(f.sx - st.arena.x, f.sy - st.arena.y) < st.arena.r - 30, 'inside the ring'); }
+  }
 });

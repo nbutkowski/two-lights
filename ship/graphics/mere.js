@@ -2,7 +2,7 @@
 import { TAU, clamp, hash } from '../../engine/math.js';
 import { ctx, glow } from '../../engine/screen.js';
 import { BOSS_DEF } from '../content/shadows.js';
-import { FLURRIES } from '../content/winter.js';
+import { FLURRIES, ringPlaces } from '../content/winter.js';
 
 const ICE = '214,238,255', WARM = '255,214,140';
 
@@ -62,8 +62,10 @@ export function drawMarks({ v, t, seen }) {
       ctx.strokeStyle = `rgba(${ICE},${(.35 + .55 * u).toFixed(3)})`; ctx.lineWidth = 1.5 + 2 * u; ctx.beginPath(); ctx.arc(m.x, m.y, 32 - 14 * u, 0, TAU); ctx.stroke();
       for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + .5; ctx.beginPath(); ctx.moveTo(m.x + Math.cos(a) * 4, m.y + Math.sin(a) * 4); ctx.lineTo(m.x + Math.cos(a) * (8 + 12 * u), m.y + Math.sin(a) * (8 + 12 * u)); ctx.stroke(); }
     } else if (m.k === 'snow') {
-      ctx.strokeStyle = `rgba(255,255,255,${(.18 + .3 * u).toFixed(3)})`; ctx.lineWidth = 1.5; ctx.setLineDash([4, 14]); ctx.lineDashOffset = t * 40; ctx.beginPath(); ctx.arc(m.x, m.y, m.len, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-      for (let k = 0; k < FLURRIES; k++) { const a = m.a + k * TAU / FLURRIES, x = m.x + Math.cos(a) * m.len, y = m.y + Math.sin(a) * m.len; ctx.strokeStyle = `rgba(255,255,255,${(.3 + .6 * u).toFixed(3)})`; ctx.lineWidth = 1.5 + 1.5 * u; ctx.beginPath(); ctx.arc(x, y, 20 - 9 * u, 0, TAU); ctx.stroke(); }
+      // the circle, or as much of it as lies in the hall, and a ring on it at each place a flurry will come up: ringPlaces() is where the rules put them
+      const whole = !m.sw || m.sw > TAU * (FLURRIES - 1) / FLURRIES - .01;
+      ctx.strokeStyle = `rgba(255,255,255,${(.25 + .35 * u).toFixed(3)})`; ctx.lineWidth = 2; ctx.setLineDash([5, 12]); ctx.lineDashOffset = t * 40; ctx.beginPath(); ctx.arc(m.x, m.y, m.len, whole ? 0 : m.a, whole ? TAU : m.a + m.sw); ctx.stroke(); ctx.setLineDash([]);
+      for (const [x, y] of ringPlaces(m)) { ctx.strokeStyle = `rgba(255,255,255,${(.4 + .6 * u).toFixed(3)})`; ctx.lineWidth = 2 + 2 * u; ctx.beginPath(); ctx.arc(x, y, 26 - 12 * u, 0, TAU); ctx.stroke(); }
     }
   });
 }

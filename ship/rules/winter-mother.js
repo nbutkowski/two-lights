@@ -9,7 +9,7 @@
 import { TAU, adiff, clamp, dist } from '../../engine/math.js';
 import { GREAT, LAST, LAST_SIEGE } from '../content/pillars.js';
 import { BOSS_DEF, kindOf } from '../content/shadows.js';
-import { FLURRIES, LAMP_AT, WINTER } from '../content/winter.js';
+import { FLURRIES, LAMP_AT, WINTER, ringPlaces } from '../content/winter.js';
 import { floorOf, limbsOf, spawnEnemy } from './combat.js';
 import { newPillar } from './pillars.js';
 import { solidAt } from './sea.js';
@@ -78,18 +78,20 @@ function layLine(st, e, go, lasts) {
   st.events.push({ e: 'score', x: e.x, y: e.y });
 }
 
-// somewhere near there that is water, and inside her hall
-function inHall(st, e, x, y, cx, cy) {
-  const A = hallOf(st, e);
-  for (const pull of [1, .8, .6, .4, .2]) { const px = cx + (x - cx) * pull, py = cy + (y - cy) * pull; if (!solidAt(st, px, py) && dist(px, py, A.x, A.y) < A.r - 40) return [px, py]; }
-  return [cx, cy];
+/* n places round a middle, each `len` from it: all the way round where the whole circle lies inside her hall, and where it does not, spread along
+   the part of it that does, which is the side toward the middle of the hall. Never nearer than `len`: what is drawn is where they come up */
+function roundAbout(st, e, x, y, len, n) {
+  const A = hallOf(st, e), R = A.r - 40, d = dist(x, y, A.x, A.y), whole = TAU * (n - 1) / n;
+  if (d + len < R) return { x, y, len, a: Math.random() * TAU, sw: whole };
+  const half = Math.min(whole / 2, Math.PI - Math.acos(clamp((R * R - d * d - len * len) / (2 * d * len), -1, 1)) - .03);
+  return { x, y, len, a: Math.atan2(A.y - y, A.x - x) - half, sw: 2 * half };
 }
 
 // a lamp flares, and what it will do is marked on the ice: rings where skaters will come up, or a circle of them round the ship for flurries. Shards are not marked: she draws breath
 function lampStarts(st, e, job, ship) {
   e.mode = 'call'; e.job = job; e.modeT = WINTER[job];
-  if (job === 'call') { const a0 = Math.random() * TAU; for (let k = 0; k < WINTER.skaters; k++) { const a = a0 + k * TAU / WINTER.skaters, [x, y] = inHall(st, e, ship.x + Math.cos(a) * WINTER.rise, ship.y + Math.sin(a) * WINTER.rise, ship.x, ship.y); st.marks.push({ k: 'rise', x, y, t: 0, T: WINTER.call }); } }
-  if (job === 'snow') st.marks.push({ k: 'snow', x: ship.x, y: ship.y, a: Math.random() * TAU, len: WINTER.snowR, t: 0, T: WINTER.snow });
+  if (job === 'call') for (const [x, y] of ringPlaces(roundAbout(st, e, ship.x, ship.y, WINTER.rise, WINTER.skaters), WINTER.skaters)) st.marks.push({ k: 'rise', x, y, t: 0, T: WINTER.call });
+  if (job === 'snow') st.marks.push({ k: 'snow', ...roundAbout(st, e, ship.x, ship.y, WINTER.snowR, FLURRIES), t: 0, T: WINTER.snow });
   st.events.push({ e: 'lampcall', x: e.x, y: e.y, job });
 }
 
@@ -97,7 +99,7 @@ function lampStarts(st, e, job, ship) {
 function lampLands(st, e, job, go) {
   const mine = st.marks.filter(m => m.k === (job === 'call' ? 'rise' : 'snow'));
   if (job === 'call' && st.enemies.filter(z => z.type === 'skater').length < 6) mine.forEach(m => spawnEnemy(st, 'skater', m.x, m.y));
-  if (job === 'snow' && st.enemies.filter(z => z.type === 'flurry').length < 12) mine.forEach(m => { for (let k = 0; k < FLURRIES; k++) { const a = m.a + k * TAU / FLURRIES, [x, y] = inHall(st, e, m.x + Math.cos(a) * m.len, m.y + Math.sin(a) * m.len, m.x, m.y); spawnEnemy(st, 'flurry', x, y); } });
+  if (job === 'snow' && st.enemies.filter(z => z.type === 'flurry').length < 12) mine.forEach(m => { for (const [x, y] of ringPlaces(m)) spawnEnemy(st, 'flurry', x, y); });
   if (job === 'shard') {
     const base = Math.atan2(go.uy, go.ux);
     for (let k = 0; k < WINTER.shards; k++) { const a = base + (k - (WINTER.shards - 1) / 2) * WINTER.fan; st.blobs.push({ id: st.nextId++, x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * WINTER.speed, vy: Math.sin(a) * WINTER.speed, life: 4.5 }); }

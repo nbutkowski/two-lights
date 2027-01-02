@@ -29,7 +29,7 @@ export function snapshot(st, line, waiting) {
     fl: st.freed.length ? st.freed.map(f => [f.x, f.y, f.out > 0 ? 1 : 0, f.torn ? 1 : 0]) : undefined,
     lh: st.lv.beacons.some(b => b.lighthouse) ? st.lighthouses.map(h => h.out > 0 ? 1 : h.breath > 0 ? 2 : 0).join('') : undefined,   // each lighthouse: under a pall, or guttering
     pl: st.pillars.length ? st.pillars.map(p => [p.x, p.y, r2(p.heat), p.lit ? 1 : 0, p.free ? 1 : 0, p.great, p.warmth, p.asleep ? 1 : 0]) : undefined,
-    mk: st.marks.length ? st.marks.map(m => [m.k, r1(m.x), r1(m.y), r2(m.a || 0), r1(m.len || 0), r2(m.t / m.T)]) : undefined, sp: st.spring ? r1(st.time - st.spring) : undefined,
+    mk: st.marks.length ? st.marks.map(m => [m.k, r1(m.x), r1(m.y), Math.round((m.a || 0) * 1e3) / 1e3, r1(m.len || 0), r2(m.t / m.T), Math.round((m.sw || 0) * 1e3) / 1e3]) : undefined, sp: st.spring ? r1(st.time - st.spring) : undefined,
     wk: st.woken ? [r1(st.woken.x), r1(st.woken.y), r1(st.woken.at)] : undefined,
     cg: st.cages.map(c => c.open ? -1 : r2(c.hp / 6)), ms: st.moss.map(t => t <= 0 ? 1 : 0),
     ff: st.ff.map(f => [r1(f.x), r1(f.y), f.status]),
@@ -67,7 +67,7 @@ export function guestView(remote, when) {
     crew: L.cr.map(c => ({ station: c[0], travel: c[1], from: c[2] >= 0 ? c[2] : undefined })),
     bullets: B.bl.map(x => { const p = Ab.get(x[0]); return { x: p ? lerp(p[1], x[1], u) : x[1], y: p ? lerp(p[2], x[2], u) : x[2], a: x[3], k: x[4] }; }),
     blobs: B.bb.map(x => { const p = Abb.get(x[0]); return { x: p ? lerp(p[1], x[1], u) : x[1], y: p ? lerp(p[2], x[2], u) : x[2], ref: x[3], goo: x[4] }; }),
-    pillars: (L.pl || []).map(p => ({ x: p[0], y: p[1], heat: p[2], lit: !!p[3], free: !!p[4], great: p[5], warmth: p[6], asleep: !!p[7] })), marks: (L.mk || []).map(m => ({ k: m[0], x: m[1], y: m[2], a: m[3], len: m[4], u: m[5] })), spring: L.sp || 0,
+    pillars: (L.pl || []).map(p => ({ x: p[0], y: p[1], heat: p[2], lit: !!p[3], free: !!p[4], great: p[5], warmth: p[6], asleep: !!p[7] })), marks: (L.mk || []).map(m => ({ k: m[0], x: m[1], y: m[2], a: m[3], len: m[4], u: m[5], sw: m[6] || 0 })), spring: L.sp || 0,
     cages: (L.cg || []).map(c => ({ open: c < 0, hpf: c < 0 ? 0 : c })), moss: (L.ms || []).map(m => !!m), freed: (L.fl || []).map(f => ({ x: f[0], y: f[1], out: f[2], torn: f[3] })), lighthouses: [...(L.lh || '')].map(c => ({ out: c === '1' ? 1 : 0, breath: c === '2' ? 1 : 0 })),
     enemies: B.en.map(x => { const p = Ae.get(x[0]); return { id: x[0], type: x[1], x: p ? lerp(p[2], x[2], u) : x[2], y: p ? lerp(p[3], x[3], u) : x[3], hpf: x[4], flash: x[5], mouth: x[6], t: x[7], mode: x[8], swallowed: x[9], slow: x[10], burn: x[11], face: x[12], mawOpen: x[13], bloomR: x[13], crack: x[14], exposed: x[15], barb: x[16], stuck: x[17], flare: x[18], variant: x[19] || undefined, tele: x[20] || 0, roar: x[21] || 0, heartT: x[22] || 0, lurk: !!x[23], sink: x[24] || 0, job: x[25] || undefined, cloak: !!x[26], r: kindOf({ type: x[1], variant: x[19] }).r, vx: p ? x[2] - p[2] : 0, vy: p ? x[3] - p[3] : 0 }; }),
     ff: B.ff.map((x, i) => ({ x: A.ff[i] ? lerp(A.ff[i][0], x[0], u) : x[0], y: A.ff[i] ? lerp(A.ff[i][1], x[1], u) : x[1], status: x[2] })),
@@ -84,7 +84,7 @@ export function hostView(st) {
     crew: st.crew, bullets: st.bullets, blobs: st.blobs, gems: st.gems, hold: st.hold, gemTaken: st.gemTaken, drops: st.drops, chunks: st.chunks, slime: st.slime.map(z => ({ id: z.id, x: z.x, y: z.y, r: z.r, life: z.life / z.life0, nap: z.nap, hot: z.hot, lit: z.lit })),
     webs: st.webs.map(w => ({ id: w.id, x: w.x, y: w.y, life: w.life / w.life0 })), torches: st.torches.map(z => ({ id: z.id, x: z.x, y: z.y, life: z.life / z.life0 })),
     enemies: st.enemies.map(e => ({ id: e.id, type: e.type, x: e.x, y: e.y, hpf: e.hp / kindOf(e).hp, flash: e.flash, mouth: e.mouth || 0, t: e.t, mode: e.mode, swallowed: e.swallowed, slow: slowed(e), burn: e.burn > 0, face: e.face, mawOpen: e.mawOpen || 0, bloomR: e.bloomR || 0, crack: e.crack > 0, exposed: e.exposed > 0, barb: e.barb > 0, stuck: e.stuck > 0, flare: e.flare || 0, variant: e.variant, tele: e.tele || 0, roar: e.roar || 0, heartT: e.heartT || 0, lurk: !!e.lurk, sink: e.sink || 0, job: e.job, cloak: cloaked(st, e), r: e.r, vx: e.vx, vy: e.vy })),
-    pillars: st.pillars, marks: st.marks.map(m => ({ k: m.k, x: m.x, y: m.y, a: m.a || 0, len: m.len || 0, u: m.t / m.T })), spring: st.spring ? st.time - st.spring : 0,
+    pillars: st.pillars, marks: st.marks.map(m => ({ k: m.k, x: m.x, y: m.y, a: m.a || 0, len: m.len || 0, u: m.t / m.T, sw: m.sw || 0 })), spring: st.spring ? st.time - st.spring : 0,
     cages: st.cages.map(c => ({ open: c.open, hpf: c.hp / 6 })), moss: st.moss.map(t => t <= 0), freed: st.freed, lighthouses: st.lighthouses, woken: st.woken || null,
     ff: st.ff, cps: st.cps, beacon: st.beacon, doorOpen: st.doorOpen, dim: st.dim, stats: st.stats, boss: null };
 }

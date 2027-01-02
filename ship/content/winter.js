@@ -9,6 +9,8 @@
    snow          how long the circle lies round the ship; snowR: how wide it is
    reel          how long she stands open when a lamp is shot off, unless the crew takes all that lamp was worth sooner
    home          how fast she goes to the middle of her hall at the last; post: how fast she goes back to her post before the Door between moves */
+import { TAU } from '../../engine/math.js';
+
 export const WINTER = {
   mark: 1.1, again: 1, glide: 520, past: 300, legs: { 3: 1, 2: 2, 1: 3 }, beat: { 3: 2.6, 2: 2, 1: 1.5 },
   call: 1.2, skaters: 3, rise: 380,
@@ -18,3 +20,5 @@ export const WINTER = {
 };
 export const FLURRIES = 7;   // how many come up in a snow circle
 export const LAMP_AT = 78;   // how far from her middle a cold lamp hangs
+// where the things a mark promises will come up: n places `len` out from its middle, from bearing `a` through a sweep of `sw`. The rules put them there and the picture draws them there
+export const ringPlaces = (m, n = FLURRIES) => Array.from({ length: n }, (_, k) => { const a = m.a + k * (m.sw || TAU * (n - 1) / n) / (n - 1); return [m.x + Math.cos(a) * m.len, m.y + Math.sin(a) * m.len]; });
