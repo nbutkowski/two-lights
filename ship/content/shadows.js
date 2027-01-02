@@ -59,7 +59,7 @@ export const ETYPES = {
    den        the door it shuts itself behind, by the letter of its beacons; they light again when it falls
    lines      what is said of it, by id */
 export const BOSS_DEF = {
-  queen:  { name: 'the Hollow Mother', r: 54, hp: 100, look: 'boss',     ep: 'First brood of the Dark',           ph: { 2: 'One sac gone.', 3: 'Two sacs gone.', 4: 'The last sac. Only the hollow is left in her.' },
+  queen:  { name: 'the Hollow Mother', r: 54, hp: 100, look: 'boss',     ep: 'First brood of the Dark',           ph: { 2: 'One sac gone.', 3: 'Two sacs gone.', 4: 'The last sac. Only the hollow is left in her.', 5: 'The hollow in her is smaller.', 6: 'The hollow in her is nearly gone.' },
     basks: true, wakes: true, gentle: true, limbs: { type: 'sac', jobs: ['spit', 'wisps', 'hunters'], out: 34 }, floor: .4, lines: { first: 'queen_sac', last: 'queen_hollow' } },
   winter: { name: 'the Winter Mother', r: 56, hp: 100, look: 'boss',     ep: 'Still keeping the Dark\u2019s door',    ph: { 2: 'One lamp out.', 3: 'Two lamps out.', 4: 'No lamp left. She draws the cold in round her.' },
     rime: true, limbs: { type: 'coldlamp', jobs: ['call', 'shard', 'snow'], out: 62 }, floor: .25, fell: 'The Winter Mother has thawed \u2726', lines: { first: 'winter_lamp', last: 'winter_last' } },

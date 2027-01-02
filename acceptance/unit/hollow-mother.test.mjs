@@ -176,6 +176,26 @@ test('with no sac left only the hollow in her can be hurt, and only while her wi
   bask(st, m); damageEnemy(st, m, 3, m.x, m.y); assert.equal(m.hp, strength(0) - 3);
 });
 
+test('the hollow is burnt out in three goes: one opening takes a third of it and no more, however hard the light, and then she cries out and shuts her wings', () => {
+  const { st, m } = ground(); for (const job of JOBS) burst(st, m, job); const third = strength(0) / 3;
+  bask(st, m); damageEnemy(st, m, 500, m.x, m.y); assert.ok(Math.abs(m.hp - 2 * third) < .01, `one opening left her ${m.hp} of ${strength(0)}`);
+  const heard = run(st, .1, { each: () => { quiet(st); } }); assert.equal(wingsOpen(m), false, 'her wings stayed open with a third of the hollow gone'); assert.ok(m.roar > 0, 'she did not cry out');
+  assert.deepEqual(heard.filter(e => e.e === 'phase').map(e => e.p), [5]); assert.equal(st.bossDead, false);
+  damageEnemy(st, m, 500, m.x, m.y); assert.ok(Math.abs(m.hp - 2 * third) < .01, 'she was hurt with her wings shut');
+  run(st, 1.3, { each: () => { quiet(st); } }); bask(st, m); damageEnemy(st, m, 500, m.x, m.y); assert.ok(Math.abs(m.hp - third) < .01, `two openings left her ${m.hp}`);
+  assert.deepEqual(run(st, .1, { each: () => { quiet(st); } }).filter(e => e.e === 'phase').map(e => e.p), [6]);
+  run(st, 1.3, { each: () => { quiet(st); } }); bask(st, m); damageEnemy(st, m, 500, m.x, m.y); run(st, .1); assert.equal(st.bossDead, true, 'the third opening did not wake her');
+});
+
+test('a swoop met on the shield at the last does not end it: the light, at its hardest for as long as she reels, takes one third of the hollow', () => {
+  const { st, m } = ground(); for (const job of JOBS) burst(st, m, job); let n = 0, met = false;
+  run(st, 40, { each: events => { quiet(st); st.ship.shieldA = Math.atan2(m.y - st.ship.y, m.x - st.ship.x); if (names(events).includes('expose')) met = true;
+    if (!met && n % 10 === 0 && !wingsOpen(m)) damageEnemy(st, m, 1, m.x, m.y);   // a light is on her as she comes
+    if (met && n % 10 === 0) damageEnemy(st, m, 1, m.x, m.y); n++; return !(met && !wingsOpen(m) && m.stun <= 0); } });
+  assert.equal(met, true, 'no swoop ended on the shield'); assert.equal(st.bossDead, false, 'one block ended the fight');
+  assert.ok(Math.abs(m.hp - strength(0) * 2 / 3) < .01, `she was left ${m.hp} of ${strength(0)}`);
+});
+
 test('the fight gets harder as it goes: with fewer sacs she circles faster, and with none she swoops again and again', () => {
   const rears = (st, seconds) => names(run(st, seconds, { each: () => { quiet(st); } })).filter(e => e === 'rear').length;
   const { st, m } = ground(); burst(st, m, 'spit'); const two = rears(st, 30);
@@ -185,6 +205,7 @@ test('the fight gets harder as it goes: with fewer sacs she circles faster, and 
 
 test('when the last of the Dark is burnt out of her she wakes: every shadow about bursts, the lantern is full, and the nest opens', () => {
   const { st, m } = ground(); for (const job of JOBS) burst(st, m, job);
+  for (let k = 0; k < 2; k++) { bask(st, m); damageEnemy(st, m, 500, m.x, m.y); run(st, 1.4, { each: () => { quiet(st); } }); }   // two shares of the hollow are burnt out already
   spawnEnemy(st, 'wisp', m.x + 200, m.y); spawnEnemy(st, 'hunter', m.x - 200, m.y); st.blobs.push({ id: st.nextId++, x: m.x, y: m.y - 300, vx: 0, vy: 0, life: 9 });
   bask(st, m); damageEnemy(st, m, D.hp, m.x, m.y); st.ship.inv = 0; st.ship.light = 2; const heard = run(st, .2, { drift: true });
   assert.ok(names(heard).includes('bossdead')); assert.equal(st.bossDead, true); assert.equal(st.arenaClosed, false);

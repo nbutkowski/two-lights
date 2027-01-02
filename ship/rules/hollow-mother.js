@@ -21,8 +21,10 @@ const BROOD = { spit: 170, fan: .45, wisps: [0, 3, 2, 2], swarm: [0, 4, 3, 3], h
 const REAR = 1.2, SET = .35;                         // how long she rears before a swoop; and for how long at the end of that her mind is made up
 const SWOOP = { speed: 430, lasts: .85, spent: 1.1, every: [2, 7.5, 10.5], first: 4, within: 480, back: 1 };   // spent: how long a swoop that met nothing leaves her hanging, wings open. every: how often she swoops, by sacs left. first: how soon after a sac has gone. back: with so few sacs left, a swoop that met nothing comes back once before she is spent. within: only at a ship so near
 
+const HOLLOW = 3;                                    // in how many goes the hollow is burnt out: one opening takes one share of it and no more
 const still = go => { go.tx = go.ty = 0; go.lock = true; };
 const strength = (D, left) => D.hp * (D.floor + (1 - D.floor) * left / D.limbs.jobs.length);   // what she has while so many sacs are left
+const hollowLeft = (D, burnt) => strength(D, 0) * (HOLLOW - burnt) / HOLLOW;   // what is left of the hollow when so many shares of it are burnt out
 
 // a sac goes where she goes: it has its place on her, and it is bare while her wings are open. Under her wings nothing reaches it
 export function sacMind(st, s, go) {
@@ -67,8 +69,16 @@ function sacBursts(st, e, sacs) {
   const D = kindOf(e), left = sacs.length;
   e.sacs = left; e.hp = e.kept = Math.min(e.hp, strength(D, left)); e.mawOpen = 0; e.lit = 0; e.unlit = 0;
   e.mode = ''; e.exposed = 0; e.tele = 0; e.swooped = e.back = false; e.roar = 1.1; e.cool = 2.6; e.swoopT = SWOOP.first; sacs.forEach(s => { s.mode = ''; s.tele = 0; });
+  if (!left) { e.burnt = 0; e.least = hollowLeft(D, 1); }   // and now the hollow, a share at a time
   st.shake = Math.max(st.shake, .9); st.events.push({ e: 'phase', variant: e.variant, p: 1 + D.limbs.jobs.length - left, x: e.x, y: e.y });
   say(st, left ? D.lines.first : D.lines.last);
+}
+
+// a share of the hollow is burnt out: she cries out, shuts her wings and keeps off for a while. The light can start on the next share when they open again
+function hollowBurns(st, e) {
+  const D = kindOf(e); e.burnt++; e.hp = e.kept = hollowLeft(D, e.burnt); e.least = hollowLeft(D, e.burnt + 1);
+  e.mode = ''; e.exposed = 0; e.tele = 0; e.swooped = e.back = false; e.mawOpen = 0; e.lit = 0; e.unlit = 0; e.roar = 1.1; e.cool = 2.6; e.swoopT = SWOOP.first;
+  st.shake = Math.max(st.shake, .9); st.events.push({ e: 'phase', variant: e.variant, p: 1 + D.limbs.jobs.length + e.burnt, x: e.x, y: e.y });
 }
 
 // her wings shut again
@@ -95,6 +105,7 @@ export function hollowMotherMind(st, e, go, near) {
   const { dt } = near, sacs = limbsOf(st, e), left = sacs.length;
   if (e.sacs === undefined) { e.sacs = left; e.cool = 2; e.next = 0; e.swoopT = SWOOP.first; e.dir = e.id % 2 ? 1 : -1; e.mawOpen = 0; e.unlit = 0; }
   if (left < e.sacs) { sacBursts(st, e, sacs); return still(go); }
+  if (!left && e.least > 0 && e.hp <= e.least + .001) { hollowBurns(st, e); return still(go); }
   e.hp = Math.max(e.hp, floorOf(st, e)); e.exposed = Math.max(0, e.exposed - dt); e.tele = 0;
   // the light warms her, and out of it she cools
   if (e.lit > 0) { e.mawOpen = Math.min(1, e.mawOpen + e.lit / HITS); e.lit = 0; e.unlit = 0; }
