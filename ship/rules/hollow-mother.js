@@ -15,7 +15,7 @@
    Her warmth is sent to other devices as her gauge, `mawOpen` (snapshot.js): how far she is from opening. */
 import { TAU, adiff, clamp, rnd } from '../../engine/math.js';
 import { kindOf } from '../content/shadows.js';
-import { LIGHT_MAX, STATION } from '../content/tuning.js';
+import { LIGHT_MAX } from '../content/tuning.js';
 import { floorOf, limbsOf, seek, spawnEnemy, wingsOpen } from './combat.js';
 import { solidAt } from './sea.js';
 import { say } from './story.js';

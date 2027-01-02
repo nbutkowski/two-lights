@@ -127,7 +127,7 @@ test('a sac swells for a second before it does its thing, and the swelling is on
 });
 
 test('a hunter hatched from her sac dives once, and shows it first: whether the dive lands, misses or is met on the shield, the hunter bursts when it is over', () => {
-  const { st, m } = ground(); st.ship.inv = 0; let dived = 0, lived = 0, hurts = 0, born = 0, told = 0;
+  const { st } = ground(); st.ship.inv = 0; let dived = 0, lived = 0, hurts = 0, born = 0, told = 0;
   run(st, 60, { each: events => { st.enemies = st.enemies.filter(e => e.type !== 'wisp'); st.blobs.length = 0; const h = st.enemies.find(e => e.type === 'hunter'); hurts += events.filter(e => e.e === 'hurt').length;
     if (h && !h.seen) { h.seen = true; born++; dived = lived = told = 0; } if (h && h.mode !== 'dive' && !dived) told = Math.max(told, h.tele || 0);
     if (h && h.mode === 'dive') { if (!dived) assert.ok(told > .8, `a hunter of hers dived having shown ${told.toFixed(2)} of its tell`); dived += DT; } else if (h && dived) lived += DT;
