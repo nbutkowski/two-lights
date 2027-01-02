@@ -286,6 +286,7 @@ function breathes(st, e, { dt, ship, arc }) {
 export function heartMind(st, e, go, near) {
   const { dt, ship } = near, A = st.arena;
   go.tx = go.ty = 0; go.lock = true; e.vx = e.vy = 0; e.roar = Math.max(0, e.roar - dt); e.mouth = .35 + .25 * Math.sin(st.time * 4); e.tele = 0; e.bare = false;
+  st.queue.length = 0; st.ambientT = Math.max(st.ambientT, 30);   // nothing comes out of the dark while the heart is open, not even the wisps that wander every sea
   if (A && st.arenaClosed) { const k = Math.min(1, dt * 4); e.x += (A.x - e.x) * k; e.y += (A.y - e.y) * k; }   // where there is water all round it
   const through = breathes(st, e, near), inside = dist(e.x, e.y, ship.x, ship.y) < e.r * HEART.ring;
   e.heartT = through ? 0 : inside ? e.heartT + dt : Math.max(0, e.heartT - dt * HEART.drain);

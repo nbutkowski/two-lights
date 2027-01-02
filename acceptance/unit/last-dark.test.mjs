@@ -378,6 +378,12 @@ test('spent, it leaves a heart in the middle of the crown, and everything else o
   run(st, 12, { each: () => assert.deepEqual(st.enemies.map(e => e.type), ['boss']) });
 });
 
+test('nothing comes out of the dark while the heart is open: not the wisps that wander every sea, and not one that was already on its way', () => {
+  const { st } = heartOpen(); st.ambientT = .5; st.queue.push({ type: 'wisp', t: .2 });
+  let others = 0; run(st, 25, { each: () => { others = Math.max(others, st.enemies.filter(e => !e.heart).length); } });
+  assert.equal(others, 0, 'something came');
+});
+
 test('its breath gathers for a second on one side before it blows: five motes hang there, then come at the lantern together', () => {
   const { st, dark } = heartOpen(); let gathered = null, blown = null, struck = null, clock = 0, hung = [];
   heldIn(st, dark, 6, { each: events => {
