@@ -14,7 +14,7 @@ const SAVES = JSON.parse(readFileSync(new URL('fixtures/saves-v6.json', import.m
 const NAMES = ['The Shallows', 'The Warrens', 'Undertow', 'The Night Sea', 'The Heart of the Dark'];
 const ABOARD = 1, resumed = text => { const sv = readSave(text); return newState(sv.sea, null, { gems: sv.gems, hold: sv.hold, resume: sv, log: sv.log }); };
 
-// Undertow was laid out anew (layout 3), the Night Sea was given a lair (layout 3) and then made open water with islands in it (layout 4), the Shallows became a river mouth (layout 3), the Warrens were made a honeycomb (layout 3), and the Heart of the Dark became a climb (layout 3), so a save made in the old ones cannot say where its ship was
+// Undertow was laid out anew (layout 3), the Night Sea was given a lair (layout 3) and then made open water with islands in it (layout 4), the Shallows became a river mouth (layout 3), the Warrens were made a honeycomb (layout 3) and then given a shellback where a carapace was (layout 4), and the Heart of the Dark became a climb (layout 3), so a save made in the old ones cannot say where its ship was
 const RELAID = ['The Shallows', 'The Warrens', 'Undertow', 'The Night Sea', 'The Heart of the Dark'];
 
 SAVES.forEach((old, i) => RELAID.includes(NAMES[i]) || test(`a journey saved in ${NAMES[i]} goes on from where it was`, () => {
@@ -37,8 +37,8 @@ RELAID.forEach(name => test(`a journey saved in ${name}, which has since been la
 // a save says "the second crystal", so a map that moves one cell puts an old ship somewhere else. Meant to change a sea? Then give its map.js a new `layout`, and put its new shape here
 test('the seas have the shape that saves were made in', () => {
   const shape = sea => createHash('sha256').update(sea.map.join('\n')).digest('hex').slice(0, 12);
-  assert.equal(LAYOUT, 2); assert.deepEqual(JOURNEY.slice(0, 5).map(sea => layoutOf(sea.id)), [3, 3, 4, 4, 3]);
-  assert.deepEqual(JOURNEY.slice(0, 5).map(shape), ['ff07ce0ba542', '63f57b1f2144', '093426a6a4da', '265adb51ed6f', '2dbd1907dc48']);
+  assert.equal(LAYOUT, 2); assert.deepEqual(JOURNEY.slice(0, 5).map(sea => layoutOf(sea.id)), [3, 4, 4, 4, 3]);
+  assert.deepEqual(JOURNEY.slice(0, 5).map(shape), ['ff07ce0ba542', '4baf26bc4de3', '093426a6a4da', '265adb51ed6f', '2dbd1907dc48']);
 });
 
 // the Frozen Mere came out as a field with caves (layout 2) and is one round lake now (layout 3). No save of it is in the fixtures, which are older than it is

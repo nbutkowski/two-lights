@@ -104,6 +104,11 @@ export const copilot = {
   inHisHall(st, b) {
     const { ship, lv } = st, side = [200, 150].map(out => looseSide(st, b, out)).find(p => p && !solidAt(st, p.x, p.y));
     if (side) return { ...side, why: 'wait' };
+    if (b.mode === 'rumble') {   // the ground is shaking where he will come up: somewhere else, the nearest way that is open water
+      const d = dist(b.x, b.y, ship.x, ship.y), a = d < 12 ? ship.a : Math.atan2(ship.y - b.y, ship.x - b.x);
+      const off = [0, .7, -.7, 1.4, -1.4].map(turn => ({ x: b.x + Math.cos(a + turn) * 270, y: b.y + Math.sin(a + turn) * 270 })).find(p => this.clear(st, ship.x, ship.y, p.x, p.y));
+      if (off && d < 270) return { ...off, why: 'wait' };
+    }
     const lamps = b.mode === 'den' ? lv.beacons.filter((l, i) => l.g === kindOf(b).den && st.beacon[i] < 1).sort((p, q) => dist(p.x, p.y, ship.x, ship.y) - dist(q.x, q.y, ship.x, ship.y)) : [];
     if (lamps.length) return { x: lamps[0].x, y: lamps[0].y + (solidAt(st, lamps[0].x, lamps[0].y + 120) ? -120 : 120), why: 'beacon' };
     return { x: ship.x, y: ship.y, why: 'wait' };
