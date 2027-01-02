@@ -17,6 +17,7 @@ import { say } from './story.js';
 
 const ROUND = ['call', 'glide', 'shard', 'glide', 'snow', 'glide'];   // what she does, in turn. A move whose lamp is gone is passed over, and she does not glide twice running
 const FOREVER = 1e9;   // how long she reels, as floorOf() asks it: her last share is never to be had by shooting
+const HOME_BY = 7;      // at the last she is at the middle of her hall by so long, or stops where she is
 
 const mother = st => st.enemies.find(e => e.type === 'boss' && kindOf(e).rime);
 const hallOf = (st, e) => st.arena || { x: e.sx, y: e.sy, r: 720 };
@@ -61,7 +62,7 @@ function spring(st) {
 // a lamp is gone: she reels, open, and what that lamp did she will not do again
 function reel(st, e, left) {
   const D = kindOf(e), lost = D.limbs.jobs.filter(j => !left.some(l => l.job === j) && !e.gone.includes(j));
-  e.gone.push(...lost); e.lamps = left.length; e.open = WINTER.reel; e.crack = WINTER.reel; e.mode = 'reel'; e.tele = 0; e.legs = 0; e.vx = e.vy = 0; st.marks.length = 0;
+  e.gone.push(...lost); e.lamps = left.length; e.open = WINTER.reel; e.crack = WINTER.reel; e.rimed = 0; e.mode = 'reel'; e.tele = 0; e.legs = 0; e.vx = e.vy = 0; st.marks.length = 0;
   st.shake = Math.max(st.shake, .9); st.events.push({ e: 'phase', variant: e.variant, p: 1 + D.limbs.jobs.length - left.length, x: e.x, y: e.y });
   lost.forEach(job => st.events.push({ e: 'lampoff', x: e.x, y: e.y, job }));
   say(st, left.length ? D.lines.first : D.lines.last);
@@ -117,23 +118,24 @@ export function winterMind(st, e, go, { dt, ship }) {
   const left = limbsOf(st, e), A = hallOf(st, e);
   go.tx = go.ty = 0;
   if (e.lamps === undefined) { e.lamps = left.length; e.gone = []; e.beat = e.beat ?? 2; e.turn = e.turn ?? 1; }
-  if (e.kept) {   // her strength is what is left of her ice
+  if (e.kept) {   // her strength is what is left of her ice. When it has all gone she is not struck down: she goes as her brood does, quietly
     const p = herLast(st, e); e.mode = 'hide'; e.vx = e.vy = 0;
-    if (p) e.hp = p.free ? 0 : Math.max(.01, e.base * (1 - p.heat));
+    if (p && p.free) { e.hp = 0; e.faded = true; } else if (p) e.hp = Math.max(.01, e.base * (1 - p.heat));
     return;
   }
   if (left.length < e.lamps) reel(st, e, left);
+  e.mild = e.mode === 'reel' || e.mode === 'home';   // reeling, or going home with nothing left to fight with, she has no bite: she and the ship only push apart
   e.hp = Math.max(e.hp, floorOf(st, e));   // fire and barbs get no further under her rime than shots do
   if (e.mode === 'reel') {
     e.open -= dt; e.crack = Math.max(0, e.open); e.vx = e.vy = 0;
     if (e.open > 0 && e.hp > floorOf(st, e) + .01) return;
-    // up again. With a lamp left she roars and goes on; with none she goes home
-    e.crack = 0; e.roar = 1.1; e.beat = 1; e.mode = left.length ? '' : 'home';
+    // up again, and the rime closes over whatever was not taken. With a lamp left she roars and goes on; with none she goes home
+    e.crack = 0; e.rimed = e.hp; e.roar = 1.1; e.beat = 1; e.mode = left.length ? '' : 'home'; e.homeT = 0;
     return;
   }
   if (e.mode === 'home') {
-    const d = dist(e.x, e.y, A.x, A.y);
-    if (d < 24) { keepsHerself(st, e); return; }
+    const d = dist(e.x, e.y, A.x, A.y); e.homeT += dt;
+    if (d < 24 || e.homeT > HOME_BY) { keepsHerself(st, e); return; }   // there, or as near as a ship in her way lets her come
     go.tx = (A.x - e.x) / d; go.ty = (A.y - e.y) / d; go.speed = Math.min(WINTER.home, d * 4 + 40); go.lock = true; return;
   }
   if (e.mode === 'mark') {

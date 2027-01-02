@@ -67,7 +67,7 @@ export const limbsOf = (st, e) => st.enemies.filter(z => z.of === e.id && z.hp >
 // how low it can be brought for now: each limb lost frees a share of its strength, and the last share is free once it has stopped reeling from the last limb
 export function floorOf(st, e) {
   const K = kindOf(e); if (!K.floor) return 0;
-  const left = limbsOf(st, e).length; return left || e.reel > 0 ? K.hp * (K.floor + (1 - K.floor) * left / K.limbs.jobs.length) : 0;
+  const left = limbsOf(st, e).length; return left || e.reel > 0 ? Math.max(e.rimed || 0, K.hp * (K.floor + (1 - K.floor) * left / K.limbs.jobs.length)) : 0;   // `rimed`: the rime has closed over it higher than that
 }
 
 export function spawnRing(st, type, n, delay) { for (let i = 0; i < n; i++) st.queue.push({ type, t: delay * i }); }

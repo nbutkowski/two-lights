@@ -40,8 +40,10 @@ const shootAt = (st, p, n = 1) => { for (let i = 0; i < n; i++) st.bullets.push(
 const quiet = mother => { mother.beat = 1e6; };
 // the crew thaws the great pillar of that job: woken, and the ship held beside it to the end. Gives what was heard as it went
 function thawGreat(st, job) { const p = great(st, job); if (p.free) return []; shootAt(st, p, PILLAR.wake); run(st, .05); assert.equal(p.lit, true); p.heat = .999; return run(st, .1, { each: () => Object.assign(st.ship, { x: p.x, y: p.y + 100, vx: 0, vy: 0 }) }); }
-// and shoots off the lamp that went soft, and takes all that lamp was worth
-function shootOff(st, mother, job) { thawGreat(st, job); const heard = []; lamp(st, job).hp = 0; heard.push(...run(st, .05)); damageEnemy(st, mother, 999); heard.push(...run(st, .05)); return heard; }
+// the soft lamp shot off, and none of its share taken: she is left reeling
+function shootOffOnly(st, job) { thawGreat(st, job); lamp(st, job).hp = 0; return run(st, .05); }
+// and shoots off the lamp that went soft, takes all that lamp was worth, and waits until she is up again and has roared
+function shootOff(st, mother, job) { thawGreat(st, job); const heard = []; lamp(st, job).hp = 0; heard.push(...run(st, .05)); damageEnemy(st, mother, 999); heard.push(...run(st, .05)); until(st, () => !(mother.roar > 0), 3); return heard; }
 
 test('she rises wearing three cold lamps, with three great pillars round her hall, and nothing wakes or hurts any of it until the ring closes', () => {
   const { st, mother } = hall({ closed: false });
@@ -73,7 +75,8 @@ test('a great pillar thawed by holding ground beside it sends its light to one o
 test('a soft lamp shot off leaves her reeling: she stands open, and a quarter of her strength can be taken and no more', () => {
   const { st, mother } = hall(); quiet(mother); run(st, 1.5); thawGreat(st, 'call');
   lamp(st, 'call').hp = 0; const heard = run(st, .1);
-  assert.equal(lamps(st).length, 2); assert.equal(mother.mode, 'reel'); assert.ok(mother.crack > 0, 'the crew is shown that she is open');
+  assert.equal(lamps(st).length, 2); assert.equal(mother.mode, 'reel');
+  for (const seen of [hostView(st), guestView({ lv: st.lv, snaps: [{ at: 0, t: 0, s: JSON.parse(JSON.stringify(snapshot(st))) }] }, 0)]) assert.equal(seen.enemies.find(e => e.type === 'boss').mode, 'reel', 'both phones are told she reels, which is when she is drawn with the rime off her');
   assert.ok(heard.some(e => e.e === 'phase' && e.p === 2)); assert.ok(heard.some(e => e.e === 'lampoff' && e.job === 'call')); assert.equal(st.marks.length, 0);
   const at = [mother.x, mother.y]; run(st, 1); assert.deepEqual([mother.x, mother.y], at, 'she does not move while she reels');
   damageEnemy(st, mother, 10); assert.equal(mother.hp, D.hp - 10);
@@ -82,10 +85,22 @@ test('a soft lamp shot off leaves her reeling: she stands open, and a quarter of
   damageEnemy(st, mother, 50); assert.ok(Math.abs(mother.hp - (D.hp - SHARE)) < .01);
 });
 
-test('a reel not made use of ends by itself, and what was not taken of that lamp\'s share can still be taken after', () => {
+test('a reel not made use of ends by itself and the rime closes over her: shots ring off her again, and what was not taken of that lamp\'s share is there to take when she next reels', () => {
   const { st, mother } = hall(); quiet(mother); run(st, 1.5); thawGreat(st, 'snow'); lamp(st, 'snow').hp = 0; run(st, .1); damageEnemy(st, mother, 5);
-  run(st, WINTER.reel + 1.5, { hold: true, each: () => quiet(mother) }); assert.notEqual(mother.mode, 'reel'); assert.ok(!(mother.crack > 0));
-  damageEnemy(st, mother, 4); assert.equal(mother.hp, D.hp - 9);
+  run(st, WINTER.reel + 1.5, { hold: true, each: () => quiet(mother) }); assert.notEqual(mother.mode, 'reel'); assert.equal(hostView(st).enemies.find(e => e.type === 'boss').mode || '', '', 'she is drawn rimed');
+  st.events.length = 0; damageEnemy(st, mother, 4, mother.x, mother.y); assert.equal(mother.hp, D.hp - 5, 'and rimed she is'); assert.ok(st.events.some(e => e.e === 'clank')); assert.equal(floorOf(st, mother), D.hp - 5);
+  thawGreat(st, 'call'); lamp(st, 'call').hp = 0; run(st, .1); assert.equal(mother.mode, 'reel'); damageEnemy(st, mother, 999); assert.ok(Math.abs(mother.hp - (D.hp - 2 * SHARE)) < .01, `both shares are gone: she is at ${mother.hp}`);
+});
+
+test('reeling, and going to the middle of her hall at the last, she has no bite: a ship that touches her is pushed off and keeps its light', () => {
+  const { st, mother } = hall(); quiet(mother); run(st, 1.5); shootOffOnly(st, 'call'); assert.equal(mother.mode, 'reel');
+  st.ship.inv = 0; const light = st.ship.light; run(st, 1, { each: () => { st.ship.inv = 0; Object.assign(st.ship, { x: mother.x, y: mother.y + 40, vx: 0, vy: 0 }); } });
+  assert.equal(mother.mode, 'reel'); assert.equal(st.ship.light, light, 'touched while she reels'); assert.equal(st.stats.hurt, 0);
+  // at the last: the ship in her way, its shield turned from her
+  damageEnemy(st, mother, 999); for (const job of ['shard', 'snow']) shootOff(st, mother, job); assert.ok(until(st, () => mother.mode === 'home', 10), 'she goes home');
+  let fastest = 0; const to = { x: st.arena.x, y: st.arena.y };
+  assert.ok(until(st, () => !!herPillar(st), 14, () => { const d = Math.hypot(to.x - mother.x, to.y - mother.y) || 1; st.ship.inv = 0; st.ship.shieldA = Math.atan2(to.y - mother.y, to.x - mother.x); if (!mother.kept) Object.assign(st.ship, { x: mother.x + (to.x - mother.x) / d * 70, y: mother.y + (to.y - mother.y) / d * 70, vx: 0, vy: 0 }); fastest = Math.max(fastest, Math.hypot(mother.vx, mother.vy)); }), 'and makes the last pillar of herself even with a ship in her way');
+  assert.equal(st.stats.hurt, 0, 'in her way as she goes home'); assert.ok(fastest < 200, `she goes at her own pace: ${Math.round(fastest)}`);
 });
 
 test('before she glides she lays a line on the ice from herself through the ship, and then goes down it without turning', () => {
@@ -168,6 +183,7 @@ test('thawed, she is not struck down but let go: spring comes, every shadow fade
   shootAt(st, p, PILLAR.wake); run(st, 2, { each: () => Object.assign(st.ship, { x: p.x, y: p.y + 120, vx: 0, vy: 0 }) }); assert.ok(st.enemies.length > 1);
   p.heat = .999; const heard = run(st, .2, { each: () => Object.assign(st.ship, { x: p.x, y: p.y + 120, vx: 0, vy: 0 }) });
   assert.equal(st.bossDead, true); assert.ok(heard.some(e => e.e === 'bossdead' && e.variant === 'winter')); assert.ok(heard.some(e => e.e === 'spring'));
+  assert.equal(heard.filter(e => e.e === 'pop').length, 0, 'nothing bursts: not she, and not her brood'); assert.ok(heard.some(e => e.e === 'thaw' && e.great === 2), 'the ice she made of herself gives');
   assert.ok(st.spring > 0); assert.equal(st.enemies.length, 0); assert.equal(st.pillars.filter(z => z.great).length, 0); assert.equal(st.marks.length, 0); assert.equal(st.nestOpen, true);
   assert.match(D.fell, /thawed/); run(st, 12); assert.equal(st.enemies.length, 0, 'and nothing comes after her');
 });
