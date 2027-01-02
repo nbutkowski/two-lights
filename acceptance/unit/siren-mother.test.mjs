@@ -8,7 +8,7 @@ import { damageEnemy, riseBoss } from '../../ship/rules/combat.js';
 import { copilot } from '../../ship/rules/copilot.js';
 import { flyBullets } from '../../ship/rules/shots.js';
 import { los, solidAt } from '../../ship/rules/sea.js';
-import { CRY, eyeTurn, eyeTurns, screamLasts, screamRing } from '../../ship/rules/siren-mother.js';
+import { CRY, eyeTurn, eyeTurns, meetsRing, screamLasts, screamRing } from '../../ship/rules/siren-mother.js';
 import { guestView, hostView, snapshot } from '../../ship/rules/snapshot.js';
 import { newState } from '../../ship/rules/state.js';
 import { kitGems } from '../../ship/rules/stations.js';
@@ -250,15 +250,22 @@ test('her scream goes out from her as a ring, the choir throws it back, and it g
   const first = CRY.first + (300 - mother.r) / CRY.speed; assert.ok(first + CRY.gasp >= 1.5 && first >= .9, `the first ring is on a ship at 300 after ${first.toFixed(2)}s`);
 });
 
-test('the ring of her scream hurts a ship it passes and throws it the way the ring is going: out as it goes out, in as it comes back', () => {
-  const { st, mother } = screaming(); st.ship.shieldA = 0; const hurts = [];   // the ship is below her, and its shield is to the east
-  for (let i = 0; i < screamLasts(mother.r) * 60; i++) {
-    step(st, [still], DT); const ring = screamRing(mother.mouth, mother.r);
-    if (st.events.some(e => e.e === 'hurt')) hurts.push({ back: ring.back, vy: st.ship.vy });
-    st.events.length = 0; Object.assign(st.ship, { x: mother.x, y: mother.y + 300, vx: 0, vy: 0, inv: 0, light: 5 });
-  }
-  assert.deepEqual(hurts.map(h => h.back), [false, true, false, true], 'each ring is not felt once on its way out and once on its way back');
-  for (const h of hurts) assert.ok(h.back ? h.vy < -100 : h.vy > 100, `it was thrown ${h.vy.toFixed(0)} ${h.back ? 'as the ring came back' : 'as the ring went out'}`);
+test('the ring of her scream hurts a ship it passes and throws it the way the ring is going, and a ring that has struck the ship does not strike it again on its way back', () => {
+  // the ship is below her. Its shield is to the east and meets nothing; or it is turned to her, meets each ring as it goes out, and is struck from behind by each echo
+  const felt = shieldA => {
+    const { st, mother } = screaming(), hurts = []; st.ship.shieldA = shieldA;
+    for (let i = 0; i < screamLasts(mother.r) * 60; i++) {
+      mother.hp = D.hp * D.floor; mother.had = mother.hp; step(st, [still], DT); const ring = screamRing(mother.mouth, mother.r);
+      if (st.events.some(e => e.e === 'hurt')) hurts.push({ back: ring.back, vy: st.ship.vy, safe: st.ship.inv });
+      st.events.length = 0; Object.assign(st.ship, { x: mother.x, y: mother.y + 300, vx: 0, vy: 0, light: 5 });
+    }
+    return hurts;
+  };
+  const open = felt(0), echo = 2 * (CRY.wall - 300) / CRY.speed;
+  assert.deepEqual(open.map(h => h.back), [false, false], 'a ship with no shield up is not struck once by each ring, as it goes out');
+  for (const h of open) { assert.ok(h.vy > 100, `it was thrown ${h.vy.toFixed(0)} as the ring went out`); assert.ok(h.safe > echo && h.safe < echo + .5, `it is safe for ${h.safe.toFixed(2)}s and the echo is back in ${echo.toFixed(2)}s`); }
+  const behind = felt(-Math.PI / 2);
+  assert.deepEqual(behind.map(h => h.back), [true, true], 'a ship whose shield met each ring is not struck by each echo'); for (const h of behind) assert.ok(h.vy < -100, `it was thrown ${h.vy.toFixed(0)} as the ring came back`);
 });
 
 test('a shield turned to her stops the ring as it goes out, and one turned away from her stops it as it comes back: left where it was, it stops only the one', () => {
@@ -267,13 +274,27 @@ test('a shield turned to her stops the ring as it goes out, and one turned away 
     for (let i = 0; i < screamLasts(mother.r) * 60 && !mother.fell; i++) {
       const next = screamRing(Math.min(1, mother.mouth + .02), mother.r); st.ship.shieldA = turn(next); mother.hp = D.hp * D.floor; mother.had = mother.hp; step(st, [still], DT);
       for (const e of st.events) if (e.e === 'hurt' || e.e === 'block') got.push(e.e);
-      st.events.length = 0; Object.assign(st.ship, { x: mother.x, y: mother.y + 300, vx: 0, vy: 0, inv: 0, light: 5 });
+      st.events.length = 0; Object.assign(st.ship, { x: mother.x, y: mother.y + 300, vx: 0, vy: 0, light: 5 });
     }
     return got.join();
   };
   const toHer = -Math.PI / 2, away = Math.PI / 2;
-  assert.equal(felt(() => toHer), 'block,hurt,block,hurt'); assert.equal(felt(() => away), 'hurt,block,hurt,block');
+  assert.equal(felt(() => toHer), 'block,hurt,block,hurt'); assert.equal(felt(() => away), 'hurt,block,hurt,block');   // turned away, it is struck by each ring and throws each echo back all the same
   assert.equal(felt(ring => ring && ring.back ? away : toHer), 'block,block,block,block', 'a shield turned each time in time does not stop them all');
+});
+
+test('the rules can say which way a shield has to face to meet her ring: a hand that turns it there, no faster than a shield turns, meets every pass from anywhere in her water', () => {
+  for (const at of [{ x: 0, y: 300 }, { x: 150, y: 90 }, { x: -380, y: -150 }]) {
+    const { st, mother } = screaming(at), got = []; st.crew[1].station = STATION.SHIELD; st.crew[1].travel = 0; st.ship.shieldA = 2;
+    assert.equal(meetsRing(st, { ...mother, cry: -1 }), null, 'there is a ring to meet when she is not screaming');
+    for (let i = 0; i < screamLasts(mother.r) * 60 && !mother.fell; i++) {
+      const a = meetsRing(st, mother); mother.hp = D.hp * D.floor; mother.had = mother.hp; step(st, [still, a === null ? still : { x: Math.cos(a), y: Math.sin(a), h: 1, d: 0 }], DT);
+      for (const e of st.events) if (e.e === 'hurt' || e.e === 'block') got.push(e.e);
+      st.events.length = 0; Object.assign(st.ship, { x: mother.x + at.x, y: mother.y + at.y, vx: 0, vy: 0, light: 5 });
+    }
+    assert.equal(got.join(), 'block,block,block,block', `from ${at.x},${at.y}`);
+  }
+  const hidden = screaming({ x: 6 * 96, y: 2.1 * 96 }); assert.equal(meetsRing(hidden.st, hidden.mother), null, 'there is a ring to meet behind a pillar');
 });
 
 test('a ring met on the shield is thrown back at her and takes a share of her strength: a shield that meets all four finishes her with no shot fired', () => {

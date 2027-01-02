@@ -21,7 +21,7 @@ const EVERY = { 3: 5.3, 2: 6.4, 1: 5.3 };            // from the start of one so
 const STIR = { 2: .45, 1: 1, 0: 1 }, UP_TO = 4;      // how hard the eye turns by how many trumpets are left, as a share of its full speed, and how long it takes to get there
 const SOWS = { most: 6, ahead: 1.15, least: 260, lasts: 10 };   // mines: at most so many; each is sown where the ship will be in so many seconds, and no nearer than this; and how long one lasts
 const SPIT = { every: .8, speed: 230, life: 3.6 };   // the trumpet that spits: how often, how fast and how far
-export const CRY = { burns: 18, gasp: 1.1, first: .3, speed: 260, wall: 560, rings: 2, knock: 260, thrown: 12 };   // her last stand: how long a stump stays alight; her breath before a scream; then so many rings, each out from her to the wall of the choir and back; and what a ring thrown back at her takes from her
+export const CRY = { burns: 18, gasp: 1.1, first: .3, speed: 260, wall: 560, rings: 2, knock: 260, thrown: 12, rung: .35 };   // her last stand: how long a stump stays alight; her breath before a scream; then so many rings, each out from her to the wall of the choir and back; what a ring thrown back at her takes from her; and how long after its echo a ship the ring struck is still safe
 const HIDDEN = 5, BROOD = 3, FAR = 560;              // a ship out of her sight, or so far off, for so long is sent for, while fewer than so many hunters are about
 const FALL = { burst: .12, stills: 1.2 };            // as she goes under: what is hers bursts one thing at a time, and the eye comes to rest
 
@@ -195,7 +195,8 @@ function lastStand(st, e, near) {
 /* Her scream: her maw is open and her throat is as soft as when she reels, for as long as it lasts. It goes out from her as a ring, the wall of the
    choir throws it back, and it goes out again. The ring hurts a ship it passes and throws it the way the ring is going, unless the shield is
    turned to meet it: to her as it goes out, away from her as it comes back. Met on the shield, it is thrown back at her and takes a share of
-   her strength. It does not reach a ship she cannot see. Spent, she shuts, and the stumps go dark */
+   her strength. A ring that has struck the ship is spent on it: nothing hurts that ship until the echo of that ring has gone by. It does not
+   reach a ship she cannot see. Spent, she shuts, and the stumps go dark */
 function scream(st, e, { dt, ship, arc }, stumps) {
   const lasts = screamLasts(e.r), d = dist(e.x, e.y, ship.x, ship.y), was = screamRing(e.cry / lasts, e.r);
   if (e.hp < e.had) e.hp -= (e.had - e.hp) * (kindOf(e).maw.soft - 1);   // what the lights took since she last looked, taken again
@@ -206,11 +207,19 @@ function scream(st, e, { dt, ship, arc }, stumps) {
     // where it comes from, as the ship has it
     const from = Math.atan2(e.y - ship.y, e.x - ship.x) + (ring.back ? Math.PI : 0), ux = Math.cos(from), uy = Math.sin(from);
     if (Math.abs(adiff(from, ship.shieldA)) < arc / 2) { e.hp -= CRY.thrown; e.flash = .14; st.events.push({ e: 'block', x: ship.x + ux * SHIELD_R, y: ship.y + uy * SHIELD_R }); st.events.push({ e: 'thrown', x: e.x, y: e.y }); }
-    else hurtShip(st, ux, uy, CRY.knock);
+    else { const had = ship.light; hurtShip(st, ux, uy, CRY.knock); if (ship.light < had && !ring.back) ship.inv = Math.max(ship.inv, 2 * (CRY.wall - d) / CRY.speed + CRY.rung); }
   }
   e.had = e.hp;
   if (e.cry < lasts) return;
   e.cry = -1; e.mouth = 0; e.mode = 'closed'; for (const s of stumps) { s.mode = 'sing'; s.hp = ETYPES[s.type].hp; } st.events.push({ e: 'hush', x: e.x, y: e.y });
+}
+
+/* Which way the shield has to face to meet the ring of her scream: to her until the ring has gone by on its way out, then away from her until its
+   echo has gone by. Null while she is not screaming, and for a ship she cannot see. For a hand at the shield that is not a person's */
+export function meetsRing(st, e) {
+  const { ship } = st; if (!(e.cry >= 0) || !hears(st, e, ship)) return null;
+  const ring = screamRing(e.cry / screamLasts(e.r), e.r), d = dist(e.x, e.y, ship.x, ship.y), toHer = Math.atan2(e.y - ship.y, e.x - ship.x);
+  return ring && ring.r > d + (ring.back ? -6 : 6) ? toHer + Math.PI : toHer;
 }
 
 // a ship in her mouth is bitten, and pushed back out of it whether it felt the bite or not
