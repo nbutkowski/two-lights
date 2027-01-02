@@ -8,8 +8,8 @@ export const MAP = {
     { island: 'camp', at: [-25, 4] },
     { island: 'shelf', at: [-19, -15] },
     { island: 'twins', at: [0, -25] },
-    { island: 'ledge', at: [19, -15] },
-    { island: 'outpost', at: [25, 4] },
+    { island: 'outpost', at: [19, -15] },
+    { island: 'ledge', at: [25, 4] },
     { island: 'dell', at: [15, 20] },
     // off the ways
     { island: 'nursery', at: [-27, 16] },
@@ -29,7 +29,8 @@ export const MAP = {
     { put: 'b', at: [-23, -7] }, { put: 'W', at: [-25, -3] },
     { put: 'C', at: [-19, -21] },   // a carapace asleep north of the shelf, by the firefly there
     { put: 'w', at: [-12, -21] },
-    // up the east side: spores and a whirl, then a pack before the ledge, and thieves on the way to the twins
+    // up the east side: spores and a whirl to the ledge, whose cage is in its light, then a pack before the outpost, whose two are out in the dark, and thieves on the way to the twins.
+    // So whichever way round the ring is flown, a cage in a light is met before a cage in the dark
     { put: 'd', at: [19, 9] }, { put: 'd', at: [23, 12] }, { put: 'W', at: [17, 12] },
     { put: 'b', at: [23, -4] },
     { put: 'C', at: [19, -21] },

@@ -92,12 +92,20 @@ test('a shade cannot be hurt in the dark: shots sink into it. In the light of a 
 
 test('a shade bites in the dark, and in the light it has no bite: nor does the shield or the dew hurt it in the dark', () => {
   const st = dark(beside(harbour)), at = { x: st.ship.x + 30, y: st.ship.y }, had = st.ship.light;
-  st.ship.shieldA = Math.PI; const shade = Object.assign(spawnEnemy(st, 'shade', at.x, at.y), { stun: 0 }); run(st, .05);
+  st.ship.shieldA = Math.PI; const shade = Object.assign(spawnEnemy(st, 'shade', at.x, at.y), { stun: 0, up: 0 }); run(st, .05);   // one that is up already
   assert.equal(st.ship.light, had - 1, 'in the dark it did not bite');
   st.ship.inv = 0; st.ship.shieldA = 0; Object.assign(shade, at, { stun: 0 }); st.slime.push({ id: st.nextId++, x: at.x, y: at.y, r: 60, life: 5, life0: 5, dps: 9 }); run(st, .05);
   assert.equal(shade.hp, ETYPES.shade.hp, 'the shield or the dew hurt it through its cloak'); assert.equal(st.ship.light, had - 1, 'it bit through the shield');
   st.slime.length = 0; light(st, harbour); st.ship.inv = 0; st.ship.shieldA = Math.PI; Object.assign(shade, at, { stun: 0 }); run(st, .05);
   assert.equal(st.ship.light, had - 1, 'in the light it still bit'); assert.ok(from(shade, st.ship) >= shade.r + 30, 'they are inside each other');
+});
+
+test('a shade comes up out of the dark as the Big Dark does: for more than a second it is a shape in the water that bites nothing and that nothing touches, even in a light, and then it is whole', () => {
+  const st = dark(beside(harbour)); light(st, harbour); const at = { x: st.ship.x + 30, y: st.ship.y }, had = st.ship.light; st.ship.inv = 0; st.ship.shieldA = Math.PI;
+  const shade = spawnEnemy(st, 'shade', at.x, at.y); let rising = 0;
+  run(st, 3, () => { if (!(shade.sink > .5)) return false; rising += DT; if (rising < .1) assert.ok(guestView({ lv: st.lv, snaps: [{ s: JSON.parse(JSON.stringify(snapshot(st))), at: 0, t: 0 }] }, 0).enemies.find(e => e.id === shade.id).sink > .5, 'the other phone sees it whole'); Object.assign(shade, { stun: 0 }); damageEnemy(st, shade, 1, shade.x, shade.y); assert.equal(shade.hp, ETYPES.shade.hp, 'it was hurt while it was a shape'); assert.ok(from(shade, at) < 2, 'it moved'); });
+  assert.ok(rising >= 1.1 && rising <= 1.3, `it took ${rising.toFixed(2)}s to come up`); assert.equal(st.ship.light, had, 'it bit before it was whole');
+  run(st, .1); assert.equal(shade.sink, 0); damageEnemy(st, shade, 1, shade.x, shade.y); assert.equal(shade.hp, ETYPES.shade.hp - 1);
 });
 
 test('a cage in the Night Sea is guarded by shades, and they come when it is shot open', () => {
