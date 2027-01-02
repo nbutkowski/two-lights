@@ -1,5 +1,6 @@
 /* This game's sounds, played on the engine's sound card. */
 import { $ } from '../../engine/dom.js';
+import { keep, readKept } from '../../engine/kept.js';
 import { makeMusic } from '../../engine/music.js';
 import { soundCard } from '../../engine/sound.js';
 import { voice } from '../../engine/voice.js';
@@ -10,9 +11,9 @@ export const MUSIC = makeMusic(TUNES);
 export const audio = {
   ...soundCard,
   started(again) { MUSIC.init(this.ctx, again); MUSIC.setMute(this.muted); }, inCall: () => voice.on,
-  init() { try { this.muted = localStorage.getItem('ls-muted') === '1'; MUSIC.setEnabled(localStorage.getItem('ls-music') !== '0'); } catch (e) {} this.updateBtn(); },
-  toggle() { this.muted = !this.muted; try { localStorage.setItem('ls-muted', this.muted ? '1' : '0'); } catch (e) {} this.updateBtn(); MUSIC.setMute(this.muted); if (!this.muted) { this.ensure(); this.tone(660, .15, 'sine', .05); } },
-  toggleMusic() { MUSIC.setEnabled(!MUSIC.enabled); try { localStorage.setItem('ls-music', MUSIC.enabled ? '1' : '0'); } catch (e) {} this.updateBtn(); if (MUSIC.enabled) this.ensure(); },
+  init() { this.muted = readKept('ls-muted') === '1'; MUSIC.setEnabled(readKept('ls-music') !== '0'); this.updateBtn(); },
+  toggle() { this.muted = !this.muted; keep('ls-muted', this.muted ? '1' : '0'); this.updateBtn(); MUSIC.setMute(this.muted); if (!this.muted) { this.ensure(); this.tone(660, .15, 'sine', .05); } },
+  toggleMusic() { MUSIC.setEnabled(!MUSIC.enabled); keep('ls-music', MUSIC.enabled ? '1' : '0'); this.updateBtn(); if (MUSIC.enabled) this.ensure(); },
   updateBtn() { $('btn-sound').textContent = this.muted ? '🔇' : '🔊'; $('btn-music').textContent = MUSIC.enabled ? 'Music: on' : 'Music: off'; },
   lastShot: 0,
   shoot() { const n = performance.now(); if (n - this.lastShot < 70) return; this.lastShot = n; this.tone(880, .07, 'triangle', .018, 0, 440); },

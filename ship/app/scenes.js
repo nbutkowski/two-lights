@@ -1,9 +1,9 @@
 /* The scenes between the seas: on the dock, at the nests. The host runs them; the others mirror the line and can tap it on. */
 import { $ } from '../../engine/dom.js';
-import { net } from '../../engine/net.js';
 import { stats } from '../../engine/stats.js';
 import { CAST, portraitSVG } from '../content/cast.js';
 import { SCENES } from '../content/script.js';
+import { ask } from './ask.js';
 import { audio } from './audio.js';
 import { hideScreens, show } from './screens.js';
 import { session } from './session.js';
@@ -35,7 +35,7 @@ export function cutAdvance() {
 }
 
 export function closeCut(skipped) { if (session.cut && !session.cut.remote) stats.send(`/scene/${session.cut.id}/${skipped ? 'skip' : 'read'}`); session.cut = null; if (!$('s-cut').hidden) hideScreens(); const f = session.cutAfter; session.cutAfter = null; if (f) f(); }
-export function cutTap() { if (!session.cut) return; if (session.cut.remote) net.send({ t: 'cmd', c: 'cutnext' }); else cutAdvance(); }
+export function cutTap() { if (!session.cut) return; if (session.cut.remote) ask('cutnext'); else cutAdvance(); }
 
 export function cutRemote(cu) {
   if (!cu) { if (session.cut && session.cut.remote) { session.cut = null; if (!$('s-cut').hidden) hideScreens(); } return; }

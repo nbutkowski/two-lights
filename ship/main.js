@@ -1,6 +1,7 @@
 /* Connects the buttons and opens the first screen. */
 import { TV, device, isRemote } from '../engine/device.js';
 import { $, buzz } from '../engine/dom.js';
+import { keep, readKept } from '../engine/kept.js';
 import { net } from '../engine/net.js';
 import { quality, resize, screen } from '../engine/screen.js';
 import { stats } from '../engine/stats.js';
@@ -9,6 +10,7 @@ import { voice } from '../engine/voice.js';
 import { VIEW_W } from './content/tuning.js';
 import { fitGem } from './rules/stations.js';
 import { render } from './graphics/render.js';
+import { ask, askOrDo } from './app/ask.js';
 import { audio } from './app/audio.js';
 import { askTvLog, startLog } from './app/debug-log.js';
 import { applyCommand, setSail } from './app/flow.js';
@@ -45,7 +47,7 @@ $('btn-seas').onclick = $('btn-ctrl-seas').onclick = openSeas;
 $('btn-seas-back').onclick = closeSeas;
 $('btn-seas-host').onclick = () => hostGame(picked.sea);
 $('btn-seas-solo').onclick = () => { audio.ensure(); setSail('solo', picked.sea); };
-$('btn-seas-ctrl').onclick = () => { audio.ensure(); net.send({ t: 'cmd', c: 'start', sea: picked.sea }); };
+$('btn-seas-ctrl').onclick = () => { audio.ensure(); ask('start', { sea: picked.sea }); };
 $('btn-news').onclick = openNews;
 $('btn-news-back').onclick = () => show('s-title');
 $('btn-wait-reload').onclick = () => location.reload();
@@ -66,31 +68,31 @@ $('btn-sound').onclick = () => audio.toggle();
 // Dash: its own button, so nothing has to be reached for
 { const db = $('btn-dash'); db.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio.ensure(); requestDash(); buzz(12); }); db.addEventListener('contextmenu', e => e.preventDefault()); }
 function optLabels() { $('btn-steer').textContent = steering.mode === 'stick' ? 'Steering: thumbstick' : 'Steering: follow finger'; $('btn-cool').textContent = quality.cool ? 'Picture: cool running' : 'Picture: smooth'; }
-$('btn-steer').onclick = () => { steering.mode = steering.mode === 'stick' ? 'point' : 'stick'; try { localStorage.setItem('ls-steer', steering.mode); } catch (e) {} optLabels(); toast(steering.mode === 'stick' ? 'Thumb down anywhere, then push' : 'The ship flies toward your finger', 2400); };
-$('btn-cool').onclick = () => { quality.cool = !quality.cool; try { localStorage.setItem('ls-cool', quality.cool ? '1' : '0'); } catch (e) {} optLabels(); toast(quality.cool ? 'Cool running: half the pictures, a cooler phone' : 'Smooth: every picture', 2600); };
-try { quality.cool = localStorage.getItem('ls-cool') === '1'; if (localStorage.getItem('ls-steer') === 'point') steering.mode = 'point'; } catch (e) {}
+$('btn-steer').onclick = () => { steering.mode = steering.mode === 'stick' ? 'point' : 'stick'; keep('ls-steer', steering.mode); optLabels(); toast(steering.mode === 'stick' ? 'Thumb down anywhere, then push' : 'The ship flies toward your finger', 2400); };
+$('btn-cool').onclick = () => { quality.cool = !quality.cool; keep('ls-cool', quality.cool ? '1' : '0'); optLabels(); toast(quality.cool ? 'Cool running: half the pictures, a cooler phone' : 'Smooth: every picture', 2600); };
+quality.cool = readKept('ls-cool') === '1'; if (readKept('ls-steer') === 'point') steering.mode = 'point';
 optLabels();
-$('btn-music').onclick = () => { if (device.mode === 'ctrl') { net.send({ t: 'cmd', c: 'music' }); toast('Music switched on the TV', 1600); } else audio.toggleMusic(); };
+$('btn-music').onclick = () => { if (device.mode === 'ctrl') { ask('music'); toast('Music switched on the TV', 1600); } else audio.toggleMusic(); };
 $('btn-voice').onclick = () => { if (!voice.on) stats.send('/voice/on', '', true); voice.toggle(); };
-$('btn-menu').onclick = () => { if (!session.running) return; show('s-menu'); askTvLog(); if (isRemote()) net.send({ t: 'cmd', c: 'pause' }); };
-$('btn-resume').onclick = () => { hideScreens(); if (isRemote()) net.send({ t: 'cmd', c: 'resume' }); };
-$('btn-restart').onclick = () => { hideScreens(); if (isRemote()) { net.send({ t: 'cmd', c: 'restart' }); net.send({ t: 'cmd', c: 'resume' }); } else applyCommand('restart'); };
-$('btn-skip').onclick = () => { hideScreens(); if (isRemote()) { net.send({ t: 'cmd', c: 'skip' }); net.send({ t: 'cmd', c: 'resume' }); } else applyCommand('skip'); };
+$('btn-menu').onclick = () => { if (!session.running) return; show('s-menu'); askTvLog(); if (isRemote()) ask('pause'); };
+$('btn-resume').onclick = () => { hideScreens(); if (isRemote()) ask('resume'); };
+$('btn-restart').onclick = () => { hideScreens(); if (isRemote()) { ask('restart'); ask('resume'); } else applyCommand('restart'); };
+$('btn-skip').onclick = () => { hideScreens(); if (isRemote()) { ask('skip'); ask('resume'); } else applyCommand('skip'); };
 $('btn-leave').onclick = endGame;
 $('btn-wait-leave').onclick = endGame;
-$('btn-end-leave').onclick = () => { if (device.mode === 'ctrl') net.send({ t: 'cmd', c: 'lobby' }); else endGame(); };
+$('btn-end-leave').onclick = () => { if (device.mode === 'ctrl') ask('lobby'); else endGame(); };
 $('btn-tv-begin').onclick = tvBegin;
-$('btn-ctrl-start').onclick = () => { audio.ensure(); net.send({ t: 'cmd', c: 'start' }); };
+$('btn-ctrl-start').onclick = () => { audio.ensure(); ask('start'); };
 $('btn-ctrl-leave').onclick = endGame;
 ['dlg', 'veil'].forEach(id => $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio.ensure(); talkTap(); }));
 $('btn-talk-skip').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio.ensure(); talkSkip(); });
 $('s-cut').addEventListener('pointerdown', e => { if (e.target.closest('#btn-cut-skip')) return; cutTap(); });
-$('btn-cut-skip').onclick = () => { if (!session.cut) return; if (session.cut.remote) net.send({ t: 'cmd', c: 'cutskip' }); else closeCut(true); };
-$('btn-again').onclick = () => { if (isRemote()) net.send({ t: 'cmd', c: 'again' }); else applyCommand('again'); };
-$('btn-refit').onclick = () => { if (isRemote()) { hideScreens(); net.send({ t: 'cmd', c: 'resume' }); net.send({ t: 'cmd', c: 'refit' }); } else openRefit(); };   // the refit opens here when the sim says so
+$('btn-cut-skip').onclick = () => { if (!session.cut) return; if (session.cut.remote) ask('cutskip'); else closeCut(true); };
+$('btn-again').onclick = () => askOrDo('again', {}, () => applyCommand('again'));
+$('btn-refit').onclick = () => { if (isRemote()) { hideScreens(); ask('resume'); ask('refit'); } else openRefit(); };   // the refit opens here when the sim says so
 $('btn-refit-drop').onclick = () => { if (!session.refitArmed) return; const k = session.refitArmed.k; session.refitArmed = null; audio.ensure(); jettison(k); session.hudCache = ''; };
-$('btn-refit-done').onclick = () => { session.refitArmed = null; if (isRemote()) { net.send({ t: 'cmd', c: 'refitdone' }); hideScreens(); } else hideScreens(); };
-document.querySelectorAll('#s-refit .rrow').forEach(row => row.addEventListener('pointerdown', e => { if (!session.refitArmed) return; e.preventDefault(); const sI = +row.dataset.s, k = session.refitArmed.k; session.refitArmed = null; audio.ensure(); if (isRemote()) net.send({ t: 'cmd', c: 'fit', k, s: sI }); else if (session.state) fitGem(session.state, k, sI); session.hudCache = ''; }));
+$('btn-refit-done').onclick = () => { session.refitArmed = null; if (isRemote()) ask('refitdone'); hideScreens(); };
+document.querySelectorAll('#s-refit .rrow').forEach(row => row.addEventListener('pointerdown', e => { if (!session.refitArmed) return; e.preventDefault(); const sI = +row.dataset.s, k = session.refitArmed.k; session.refitArmed = null; audio.ensure(); askOrDo('fit', { k, s: sI }, () => { if (session.state) fitGem(session.state, k, sI); }); session.hudCache = ''; }));
 refreshSaveRow();
 screen.viewW = VIEW_W;
 resize();

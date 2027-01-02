@@ -1,16 +1,15 @@
 /* The refit screen: move gems between the hold and the stations. */
-import { isRemote } from '../../engine/device.js';
 import { $ } from '../../engine/dom.js';
-import { net } from '../../engine/net.js';
 import { stats } from '../../engine/stats.js';
 import { GEMS } from '../content/gems.js';
 import { dropGem, unfitGem } from '../rules/stations.js';
+import { askOrDo } from './ask.js';
 import { audio } from './audio.js';
 import { fittedWords, gemTitle, offerWords } from './gem-words.js';
 import { show } from './screens.js';
 import { session } from './session.js';
 
-export function jettison(k) { if (isRemote()) net.send({ t: 'cmd', c: 'drop', k }); else if (session.state) dropGem(session.state, k); }
+export function jettison(k) { askOrDo('drop', { k }, () => { if (session.state) dropGem(session.state, k); }); }
 export function openRefit() { session.refitArmed = null; show('s-refit'); session.hudCache = ''; stats.send('/refit'); }
 
 export function renderRefit(v) {
@@ -22,7 +21,7 @@ export function renderRefit(v) {
     what.textContent = g ? gemTitle(g) : '';
     says.textContent = inHand ? offerWords(g, inHand.k, sI) : fittedWords(g, sI); says.hidden = !says.textContent;
     if (!g) { const e = document.createElement('span'); e.className = 'empty'; e.textContent = 'nothing fitted'; box.appendChild(e); }
-    else { const kinds = g.mix ? Object.keys(g.mix).flatMap(k => Array(g.mix[k]).fill(k)) : Array(g.tier).fill(g.k); kinds.forEach(k => { const c = chip(k); c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio.ensure(); session.refitArmed = null; if (isRemote()) net.send({ t: 'cmd', c: 'unfit', k, s: sI }); else if (session.state) unfitGem(session.state, sI, k); session.hudCache = ''; }); box.appendChild(c); }); }
+    else { const kinds = g.mix ? Object.keys(g.mix).flatMap(k => Array(g.mix[k]).fill(k)) : Array(g.tier).fill(g.k); kinds.forEach(k => { const c = chip(k); c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio.ensure(); session.refitArmed = null; askOrDo('unfit', { k, s: sI }, () => { if (session.state) unfitGem(session.state, sI, k); }); session.hudCache = ''; }); box.appendChild(c); }); }
   });
   const hold = $('refit-hold'); hold.innerHTML = '';
   if (!(v.hold || []).length) { const e = document.createElement('span'); e.className = 'empty'; e.style.cssText = 'font-size:11px;color:var(--muted)'; e.textContent = 'empty'; hold.appendChild(e); }

@@ -1,10 +1,10 @@
 /* Conversations and asides while at sea. */
 import { isRemote } from '../../engine/device.js';
 import { $ } from '../../engine/dom.js';
-import { net } from '../../engine/net.js';
 import { CAST, portraitSVG } from '../content/cast.js';
 import { SCRIPT } from '../content/script.js';
 import { sceneNext, sceneSkip } from '../rules/story.js';
+import { ask } from './ask.js';
 import { audio } from './audio.js';
 import { session } from './session.js';
 import { titles } from '../graphics/overlay.js';
@@ -45,13 +45,13 @@ export function talkTap() {
   if (!talk.id || performance.now() - talk.at < 320) return false;   // a thumb that was already coming down does not skip a line unread
   const text = SCRIPT[talk.id][1];
   if (talk.shown < text.length) { talk.shown = text.length; $('dlg').querySelector('.tx').textContent = text; $('dlg').classList.add('done'); return true; }
-  if (isRemote()) { net.send({ t: 'cmd', c: 'talk', id: talk.id }); talk.at = performance.now(); } else if (session.state) sceneNext(session.state, talk.id);
+  if (isRemote()) { ask('talk', { id: talk.id }); talk.at = performance.now(); } else if (session.state) sceneNext(session.state, talk.id);
   return true;
 }
 
 export function talkSkip() {
   if (!talk.id || performance.now() - talk.at < 320) return;
-  if (isRemote()) { net.send({ t: 'cmd', c: 'talkskip', id: talk.id }); talk.at = performance.now(); } else if (session.state) sceneSkip(session.state, talk.id);
+  if (isRemote()) { ask('talkskip', { id: talk.id }); talk.at = performance.now(); } else if (session.state) sceneSkip(session.state, talk.id);
 }
 
 export function dlgReset() { sub.q.length = 0; sub.cur = null; sub.t = 0; $('sub').classList.remove('show'); talk.id = null; $('dlg').classList.remove('show', 'done'); $('stage').classList.remove('talking'); }

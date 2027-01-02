@@ -6,6 +6,7 @@ import { makeLog } from '../../engine/log.js';
 import { net } from '../../engine/net.js';
 import { quality } from '../../engine/screen.js';
 import { RELEASE } from '../content/releases.js';
+import { ask } from './ask.js';
 import { toast } from './screens.js';
 import { session } from './session.js';
 import { linkWords, pictureWords, whatChanged } from './log-words.js';
@@ -41,7 +42,7 @@ const whole = () => head() + '\n' + log.text();
 /* ---- a TV has no clipboard: a phone that steers it asks for its log, and copies both ---- */
 const PART = 6000;   // letters in one message. PeerJS refuses one over 16 KB
 let tvParts = [];
-export function askTvLog() { if (log && device.mode === 'ctrl') { tvParts = []; net.send({ t: 'cmd', c: 'log' }); } }
+export function askTvLog() { if (log && device.mode === 'ctrl') { tvParts = []; ask('log'); } }
 export function giveLog(who) { if (!log) return; const text = whole(), of = Math.ceil(text.length / PART); for (let i = 0; i < of; i++) net.sendTo(who, { t: 'log', i, of, text: text.slice(i * PART, (i + 1) * PART) }); }
 export function takeTvLog(d) { if (log) tvParts[d.i | 0] = d; }
 const tvLog = () => tvParts.length && tvParts.length === tvParts[0]?.of ? '\n\n' + tvParts.map(d => String(d.text)).join('') : '';

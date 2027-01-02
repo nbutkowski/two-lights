@@ -10,6 +10,7 @@ import { copilot } from '../rules/copilot.js';
 import { parseLevel } from '../rules/sea.js';
 import { dropGem, fitGem, setStation, unfitGem } from '../rules/stations.js';
 import { sceneNext, sceneSkip } from '../rules/story.js';
+import { ask } from './ask.js';
 import { audio } from './audio.js';
 import { giveLog, takeTvLog } from './debug-log.js';
 import { handleEvents } from './events.js';
@@ -170,7 +171,7 @@ const NEWS = {
 
 function begin(mode) { if (!session.running) { startGame(mode); show('s-howto'); } }
 
-function askWhatWasMissed(remote, n) { if (missedAPart(remote.n, n)) net.send({ t: 'cmd', c: 'whole' }); if (remote.n) remote.missed += Math.max(0, n - remote.n - 1); remote.n = n; }
+function askWhatWasMissed(remote, n) { if (missedAPart(remote.n, n)) ask('whole'); if (remote.n) remote.missed += Math.max(0, n - remote.n - 1); remote.n = n; }
 
 function takeSnapshot(d) {
   if (d.ak) session.hand.heard(d.ak, performance.now());
