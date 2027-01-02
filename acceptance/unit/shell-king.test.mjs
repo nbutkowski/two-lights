@@ -198,6 +198,10 @@ test('a charge met with the shield dazes him for longer than one that ends in a 
   assert.ok(rock >= 2.5, `a pillar dazes him for only ${rock.toFixed(1)} s`); assert.ok(block >= rock + .8, `blocked ${block.toFixed(1)} s, into a pillar ${rock.toFixed(1)} s`);
 });
 
+test('he runs at where the ship is as he goes, not at where it is going: a ship that steps aside at the last is missed', () => {
+  const { st, king } = hall(); sail(st, middle(st)); Object.assign(king, { x: st.ship.x + 250, y: st.ship.y, mode: 'windup', modeT: .01, face: Math.PI, stun: 0 }); Object.assign(st.ship, { vx: 0, vy: 285 });
+  step(st, [still], DT); assert.equal(king.mode, 'charge'); assert.ok(Math.abs(king.dvy) < .05 && king.dvx < -.99, `he ran ${Math.atan2(king.dvy, -king.dvx).toFixed(2)} rad ahead of the ship`);
+});
 test('whole, he charges once and then rests: no second charge comes on the heels of the first', () => {
   const { st, king } = hall(); Math.random = dice(4); Object.assign(king, { x: st.ship.x + 330, y: st.ship.y - 200, mode: 'charge', modeT: .2, dvx: 0, dvy: -1, face: -Math.PI / 2 });
   run(st, .3); assert.equal(king.mode, ''); assert.ok(king.cool > 1.5, `he rests for ${king.cool.toFixed(1)} s`);

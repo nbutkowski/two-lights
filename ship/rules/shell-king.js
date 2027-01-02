@@ -16,11 +16,11 @@ const SIDE = { brow: 0, left: -TAU / 3, right: TAU / 3 };    // where each plate
 const RIDE = 34;                                             // how far from his middle a plate rides
 const REAR = 1.2, SCOOP = 1.1, RUMBLE = 1.2;                 // how long each move warns: rearing before a charge, scooping before clods, the ground shaking before he comes up
 const DAZE = { block: 4.2, rock: 3, miss: 3, caught: 10 };      // how long he lies dazed: his charge blocked, run into the bark, come up under nothing, caught in his den
-const LOOSE = .8, BARE = { dazed: 1.5, up: .3 };             // a plate stays loose this long after he is up again; where he is bare a shot does this much of its harm: while he lies dazed, and while he is up
+const LOOSE = .8, BARE = { dazed: 1.75, up: .35 };             // a plate stays loose this long after he is up again; where he is bare a shot does this much of its harm: while he lies dazed, and while he is up
 const REEL = 2.2;                                            // a plate gone: he does nothing for this long. It takes none of his strength: only a shot where he is bare does
 const TURN = 2.4;                                            // how fast he turns to face the ship: slowly enough to get behind him when a charge has missed
 const REST = [0, 1.8, 1.6, 1.4, 1.1];                        // between two moves, by how far the fight has gone: whole, one plate gone, two, none left
-const CHARGE = { speed: 540, lasts: .85, lead: .22, again: .45 }, CLOD = { speed: 240, life: 3.6, fan: .22 };
+const CHARGE = { speed: 540, lasts: .85, again: .45 }, CLOD = { speed: 240, life: 3.6, fan: .22 };
 const UNDER = { speed: 300, faster: 340, lasts: 2.3, reach: 112 };
 const SPRAY = { n: 1, fan: .2, speed: 420, life: 1.5 };      // with no shell left the ground comes up with him: clods to each side of the one thrown straight at the ship, how fast, how long they fly
 const DEN = { after: 2, deep: 2, speed: 430, first: 3, every: 7, pack: 1, most: 2, sill: 40, wide: 2, flung: 3.5, tumble: 760 };   // after: how many plates gone sends him there. deep: cells behind its door. sill, wide: how far in front of the door, and how many cells to each side of its middle, a ship is in the doorway. flung, tumble: how many cells in front of the door the light drives him, and how fast he goes
@@ -152,11 +152,10 @@ function reel(st, e, go, { dt }, stage) {
   if (!makeForDen(st, e, stage)) { e.mode = ''; e.cool = .9; }
 }
 
-function rear(st, e, go, { dt, ship }) {
+function rear(st, e, go, { dt }) {
   go.tx = go.ty = 0; turnTo(e, go, dt, 7); e.modeT -= dt; if (e.modeT > 0) return;
-  // he only rears at a ship he can see, and once he has reared he runs: a ship that is behind a pillar by then has led him into it
-  const lx = ship.x + ship.vx * CHARGE.lead - e.x, ly = ship.y + ship.vy * CHARGE.lead - e.y, lm = Math.hypot(lx, ly) || 1;   // at where the ship will be
-  e.mode = 'charge'; e.modeT = CHARGE.lasts; e.dvx = lx / lm; e.dvy = ly / lm; st.events.push({ e: 'lunge', x: e.x, y: e.y });
+  // he only rears at a ship he can see, and once he has reared he runs, straight at where the ship is as he goes: one that steps aside at the last, or is behind a pillar by then, has led him past it or into it
+  e.mode = 'charge'; e.modeT = CHARGE.lasts; e.dvx = go.ux; e.dvy = go.uy; st.events.push({ e: 'lunge', x: e.x, y: e.y });
 }
 
 function charge(st, e, go, { dt }, stage) {
