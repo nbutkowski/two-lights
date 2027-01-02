@@ -1,4 +1,4 @@
-/* A lair: the ground a guardian is fought on. The Night Sea has the first, a cross with one way in. */
+/* A lair: the ground a guardian is fought on. The Night Sea has the first: a round hall with one way in, the nest among four posts in the middle of it. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LAIRS } from '../../ship/content/lairs.js';
@@ -26,7 +26,7 @@ test('the Big Dark of the Night Sea is fought in a lair, and the only way in is 
   for (const at of around) assert.ok(from(middle(at), ring) > RING - CELL, `with the nave shut the ship still gets to ${at}, inside the ring`);
 });
 
-test('all of the lair is inside the ring of roots: its rooms, its nest, its moss and the places of the three caged lights', () => {
+test('all of the lair is inside the ring of roots: its hall, its nest, its moss and the places of the three caged lights', () => {
   const { lv, st, ring } = lair(), inside = reach(st, lv.boss.x, lv.boss.y, (c, r) => from(middle(`${c},${r}`), ring) > RING + CELL);
   const rooms = [...inside].map(middle).filter(p => Math.abs(p.x - lv.boss.x) > 2 * CELL || p.y < lv.boss.y);   // all of it but the nave, which runs out through the ring
   for (const p of rooms) assert.ok(from(p, ring) < RING - 30, `the water at ${p.x},${p.y} is ${from(p, ring).toFixed(0)} from the middle`);
@@ -35,7 +35,7 @@ test('all of the lair is inside the ring of roots: its rooms, its nest, its moss
   assert.deepEqual([lv.boss.x % CELL, lv.nestC.x], [0, lv.boss.x], 'the guardian does not rise on the middle line of its lair');
 });
 
-test('the three rooms are apart: west, east and north of the crossing, each behind a doorway', () => {
+test('the three caged lights are apart: at the west, the east and the north end of the hall', () => {
   const { lv, ring } = lair(), [west, east, north] = lv.limbs;
   assert.ok(west.x < ring.x - 5 * CELL && east.x > ring.x + 5 * CELL && north.y < ring.y - 5 * CELL);
   assert.ok(Math.abs(west.y - east.y) < 1 && Math.abs(north.x - ring.x) < 1);

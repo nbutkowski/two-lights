@@ -51,7 +51,7 @@ export const ETYPES = {
    limbs      the shadows that stand round it and are shot off one by one: which, the job of each, how far out. `layered`: they are on it, one over another, and only the outermost can be struck
    floor      the share of its strength that is left for when its limbs are gone: each limb lost frees an equal share of the rest
    turns      how fast it turns the water round itself at the last            maw      shut, soft: how much of a shot gets through it shut, and while it reels
-   cloak      wrapped in the dark: nothing hurts it but in a freed light        thief    what it sends for the fireflies aboard, and what each one brought home gives it back
+   cloak      wrapped in the dark: nothing hurts it but in a freed light        thief    what it sends for the fireflies aboard, what each one brought home gives it back, how far from the ship it has to be to let one out, and how long the thief hangs at its hem first
    falls      how long it takes to go under once its strength is gone, with all that is its own
    rime       iced over: nothing hurts it at all while it is as low as its limbs let it be brought          fell     what is said when it falls, if it is not gone
    basks      its wings are shut round its limbs, and a shot on it or on them only warms it. Warm through, it opens them, and then its limbs can be shot off
@@ -69,8 +69,8 @@ export const BOSS_DEF = {
     lines: { plate: 'king_plate', den: 'kingp2', bare: 'king_bare', burrow: 'king_burrow', crack: 'king_crack' } },
   mother: { name: 'the Siren Mother',  r: 62, hp: 100,  look: 'boss',     ep: 'Keeper of the Dark\u2019s gate',    ph: { 2: 'One voice gone.', 3: 'Two voices gone.', 4: 'No voice left. Her stumps hum.' },
     rooted: true, limbs: { type: 'trumpet', jobs: ['pull', 'seed', 'spit'], out: 230 }, floor: .45, turns: 130, maw: { pull: 0, reach: 760, shut: 0, soft: 2 }, rests: { mawOpen: 0 }, falls: 2.8, ending: { phase: 'theft', lasts: 16 }, lines: { pull: 'mother_pull', seed: 'mother_seed', spit: 'mother_spit', last: 'motherp2' } },
-  dark:   { name: 'the Big Dark',      r: 72, hp: 90,  look: 'boss',     ep: 'Everything the lights left behind', ph: { 2: 'One light freed.', 3: 'Two lights freed.', 4: 'The last light. It has nowhere to hide.' },
-    cloak: true, limbs: { type: 'lightcage', jobs: ['west', 'east', 'north'], out: 560 }, thief: { type: 'magpie', first: 5, every: 14, heals: 3 }, floor: .5, flees: .5, unstuck: 'blink', blinkTo: 230, lines: { first: 'darkp2', last: 'dark_bare' } },
+  dark:   { name: 'the Big Dark',      r: 72, hp: 120,  look: 'boss',     ep: 'Everything the lights left behind', ph: { 2: 'One light freed.', 3: 'Two lights freed.', 4: 'The last light. It has nowhere to hide.' },
+    cloak: true, limbs: { type: 'lightcage', jobs: ['west', 'east', 'north'], out: 560 }, thief: { type: 'magpie', first: 5, every: 14, heals: 4, clear: 200, hangs: 1.1 }, floor: .5, flees: .5, fell: 'The Big Dark has fled \u2726', lines: { first: 'darkp2', last: 'dark_bare' } },
   dark2:  { name: 'the Big Dark',      r: 78, hp: 150, look: 'boss',     ep: 'Where it all began',                ph: { 2: 'Its shell is off.', 3: 'Its maw is gone.', 4: 'Nothing is left but the Dark.' },
     limbs: { type: 'cold', jobs: ['bars', 'maw', 'shell'], out: 0, layered: true }, floor: .4, unstuck: 'blink', blinkTo: 230, slips: true, heart: true, ending: { phase: 'victory', lasts: 14 }, lines: { first: 'dark2p2', reply: 'dark2p2b', last: 'dark2p3' } },
 };

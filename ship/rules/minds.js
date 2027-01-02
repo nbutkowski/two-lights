@@ -37,8 +37,11 @@ function hunterMind(st, e, go, { dt, ship, openSide, hunters }) {
 }
 
 // a shade hunts as a hunter does, in a pack of those of its own kind that are about the ship. One that has lost the ship goes back into the dark
-const SHADE = { pack: 700, lost: 900, fades: 6 };
+const SHADE = { pack: 700, lost: 900, fades: 6, rises: 1.2 };
 function shadeMind(st, e, go, near) {
+  // it comes up out of the dark as the Big Dark does: a shape in the water for a second before it is whole, and until then it touches nothing and nothing touches it
+  if (e.up === undefined) e.up = SHADE.rises;
+  if (e.up > 0) { e.up -= near.dt; e.sink = e.up > 0 ? .52 + .48 * e.up / SHADE.rises : 0; go.tx = go.ty = 0; return; }
   e.lostT = go.d > SHADE.lost ? (e.lostT || 0) + near.dt : 0; if (e.lostT > SHADE.fades) { e.hp = 0; e.faded = true; return; }
   hunterMind(st, e, go, { ...near, hunters: st.enemies.filter(z => z.type === e.type && (z === e || dist(z.x, z.y, near.ship.x, near.ship.y) < SHADE.pack)) });
 }
