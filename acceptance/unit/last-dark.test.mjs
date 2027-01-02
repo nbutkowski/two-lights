@@ -39,6 +39,7 @@ function crown({ closed = true, off = [], seed = 11 } = {}) {
 }
 const sail = (st, to) => Object.assign(st.ship, to, { vx: 0, vy: 0 });
 const apart = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const bearing = (from, to) => Math.atan2(to.y - from.y, to.x - from.x), turnOf = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 // a shot from the ship's side, straight at the Big Dark. Gives what was heard when it struck
 function shoot(st, dark) {
   const d = apart(dark, st.ship), ux = (dark.x - st.ship.x) / d, uy = (dark.y - st.ship.y) / d, from = d - dark.r - 60;
@@ -101,6 +102,34 @@ test('the roots that hold the ship in hold it in too: it does not go down the ne
   sail(st, { x: A.x, y: A.y + A.r - 50 }); Object.assign(dark, { x: A.x - 150, y: A.y + A.r - 200, vx: 0, vy: 0 });
   run(st, 14, { each: () => { st.ship.shieldA = -Math.PI / 2; furthest = Math.max(furthest, apart(dark, A)); } });   // the shield kept up the crown, so its open side is down the neck
   assert.ok(furthest <= A.r - dark.r + 10, `it got ${(furthest - A.r).toFixed(0)} beyond the ring`);
+});
+
+// where it is from the ship, against where the shield points: 0 is dead on the shield, pi is dead behind it
+const offShield = (st, dark) => Math.abs(Math.atan2(Math.sin(bearing(st.ship, dark) - st.ship.shieldA), Math.cos(bearing(st.ship, dark) - st.ship.shieldA)));
+
+test('it does not rear at the shield: it goes round to the side the shield is not on, through the dark if it has to, and rears there', () => {
+  for (const seed of [1, 2, 3]) {
+    const { st, dark } = crown({ seed }); facing(st, dark); const rears = [];
+    const heard = names(run(st, 30, { each: events => { if (names(events).includes('rear')) rears.push(offShield(st, dark)); } }));
+    assert.ok(rears.length >= 3, `it reared ${rears.length} times in thirty seconds`); assert.ok(heard.includes('blink'), 'it never stepped through the dark');
+    for (const off of rears) assert.ok(off > 1.2, `it reared ${off.toFixed(2)} off the middle of a shield that covers 0.97 to either side`);
+  }
+});
+
+test('a ship nobody works is given nothing by the shell: the shield left where it was meets no charge, and nothing cracks', () => {
+  for (const seed of [1, 2, 3, 4]) {
+    const { st, dark } = crown({ seed }); facing(st, dark); st.ship.inv = 0; st.crew[0].station = -1;
+    const heard = names(run(st, 45, { drift: true, each: () => { st.ship.light = 5; } }));
+    assert.ok(!heard.includes('crack'), `seed ${seed}: the shell cracked for a ship nobody worked`); assert.ok(heard.filter(e => e === 'hurt').length >= 3, 'it hardly touched the ship');
+  }
+});
+
+test('a charge that only clips the bark on its way past cracks nothing: it has to end head first', () => {
+  const { st, dark } = crown(), stump = { x: 11 * 96, y: 5 * 96 };   // the near corner of a stump
+  sail(st, { x: stump.x + 50, y: stump.y + 520 }); Object.assign(dark, { x: stump.x + 50, y: stump.y - 180, mode: 'windup', modeT: .05, cool: 9, dvx: 0, dvy: 1 });
+  assert.ok(solidAt(st, stump.x - 10, stump.y + 10) && !solidAt(st, stump.x + 10, stump.y + 10), 'the stump is not where this test thinks');
+  const heard = names(run(st, 2.5, { each: () => assert.notEqual(cold(st, 'shell').mode, OPEN) }));
+  assert.ok(heard.includes('bump'), 'it never touched the stump'); assert.ok(!heard.includes('crack'));
 });
 
 test('a charge that gets home costs the lantern two lights and cracks nothing', () => {
@@ -280,7 +309,6 @@ function carriedIn(st, dark, seconds, { shield = true } = {}) {
   }
   return heard;
 }
-const bearing = (from, to) => Math.atan2(to.y - from.y, to.x - from.x), turnOf = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
 test('spent, it leaves a heart in the middle of the crown, and everything else of the Dark goes with its strength: no guard flies on, and none comes', () => {
   const { st, dark } = crown({ off: ['shell', 'maw'] }); run(st, 8, { each: () => of(st, 'hunter').length < 2 }); assert.equal(of(st, 'hunter').length, 2);

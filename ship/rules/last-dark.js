@@ -10,13 +10,14 @@ import { kindOf } from '../content/shadows.js';
 import { helmProfile } from '../content/gems.js';
 import { LIGHT_MAX, SHIP_R, STATION } from '../content/tuning.js';
 import { floorOf, hurtShip, limbsOf, seek, spawnEnemy } from './combat.js';
-import { los, solidAt } from './sea.js';
+import { collide, los, solidAt } from './sea.js';
 import { cue, say } from './story.js';
 
 const OPEN = 'sing';                                  // a cold thing that can be hurt: the word the `shut` trait waits for
 const REEL = 4.5;                                     // how long it reels, bare, when a cold thing is shot off
-// the shell: how long before the first charge, how long it rears, how late in that it stops watching the ship, how long and how fast it charges, from how far, how long between, and how long a crack lasts
-const SHELL = { first: 1.6, rear: 1.05, aim: .3, charge: .75, speed: 500, from: 440, every: 2.6, crack: 3.2 };
+// the shell: how long before the first charge, how long it rears, how late in that it stops watching the ship, how long and how fast it charges, from how far, how long between, and how long a crack lasts;
+// how far clear of the shield's edge it has to be before it will rear, and how squarely it has to meet the bark for that to count as head first (1 is dead square)
+const SHELL = { first: 1.6, rear: 1.05, aim: .3, charge: .75, speed: 500, from: 440, every: 2, crack: 3.2, clear: .3, nose: .6 };
 // the maw: how long it swells, drags and stays shut, how hard it drags and from how far, how near the ship has to be for it to open and how far for it to shut again, how often it sows a mine and how many at most
 const MAW = { first: 2, swell: 1.1, drag: 4.2, shut: 2.6, pull: 330, reach: 700, near: 300, far: 340, seed: .9, mines: 4 };
 // the bars: how long it rattles them, how many guards, how long they hang open, how much of them can be shot away each time (half), and how often it spits while its guards fly
@@ -90,8 +91,9 @@ const WORN = {
       return;
     }
     if (dark.mode !== 'stun' || !dark.charged) return;
-    // a charge stops short on the shield, on the ship, or on the bark. Home: it hurt the ship, or is up against it
-    const met = dark.exposed > 0, home = st.stats.hurt > dark.hurtWas || dist(dark.x, dark.y, ship.x, ship.y) < dark.r * .8 + SHIP_R + 12, bark = !home;
+    // a charge stops short on the shield, on the ship, or on the bark. Home: it hurt the ship, or is up against it. One that only clipped the bark on its way past cracks nothing
+    const met = dark.exposed > 0, home = st.stats.hurt > dark.hurtWas || dist(dark.x, dark.y, ship.x, ship.y) < dark.r * .8 + SHIP_R + 12, wall = collide(st, { x: dark.x + dark.dvx * 10, y: dark.y + dark.dvy * 10 }, dark.r * .8);
+    const bark = !home && !!wall && wall.nx * dark.dvx + wall.ny * dark.dvy < -SHELL.nose;   // head first: the bark is in front of its nose, not at its side
     dark.charged = false; dark.exposed = 0;
     if (!met && !bark) return;
     e.mode = OPEN; e.modeT = dark.modeT = SHELL.crack; st.shake = Math.max(st.shake, .6); st.events.push({ e: 'crack', x: dark.x, y: dark.y });
@@ -159,19 +161,46 @@ function spits(st, e, go, { dt, ship }, every, n) {
   e.cool = every; e.mouth = .3; st.events.push({ e: 'spit', x: e.x, y: e.y }); return true;
 }
 
-// in its shell it closes on the ship, rears, and charges at where the ship was a moment before it went
+// can the whole of it get at the ship from there? All the way to where it would strike, its body touches no bark
+function lane(st, e, x, y, ship) {
+  const d = dist(x, y, ship.x, ship.y) || 1, ux = (ship.x - x) / d, uy = (ship.y - y) / d, run = Math.max(0, d - SHIP_R - e.r * .8 + 6);
+  for (let t = 0; t <= run; t += 14) if (collide(st, { x: x + ux * t, y: y + uy * t }, e.r * .8 - 3)) return false;
+  return !collide(st, { x: x + ux * run, y: y + uy * run }, e.r * .8 - 3);
+}
+
+// somewhere to step out of the dark on the side of the ship the shield is not on, with a clear run at the ship. Or nothing, and it comes out wherever it can
+function roundTheShield(st, e, { ship, openSide, arc }) {
+  const A = st.arena, q = e.r * .8, most = Math.PI - arc / 2 - SHELL.clear;
+  for (const out of [230, 300, 170]) for (let k = 0; k < 9; k++) {
+    const off = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .42; if (Math.abs(off) > most) break;
+    const x = ship.x + Math.cos(openSide + off) * out, y = ship.y + Math.sin(openSide + off) * out;
+    if (A && st.arenaClosed && dist(x, y, A.x, A.y) > A.r - e.r) continue;
+    if ([[0, 0], [q, 0], [-q, 0], [0, q], [0, -q]].some(([p, r]) => solidAt(st, x + p, y + r)) || !lane(st, e, x, y, ship)) continue;
+    return [x, y];
+  }
+  return null;
+}
+
+// in its shell it gets round to the side of the ship the shield is not on, rears, and charges at where the ship was a moment before it went
 function charges(st, e, go, near) {
   const { dt, ship } = near;
   if (e.mode === 'windup') {
-    go.tx = go.ty = 0; e.modeT -= dt;
+    go.tx = go.ty = 0; go.lock = true; e.vx = e.vy = 0; e.modeT -= dt;   // reared, it stands where it is: the run it chose is the run it takes
     if (e.modeT > SHELL.aim || e.dvx === undefined) { const lx = ship.x + ship.vx * .2 - e.x, ly = ship.y + ship.vy * .2 - e.y, lm = Math.hypot(lx, ly) || 1; e.dvx = lx / lm; e.dvy = ly / lm; }
     if (e.modeT <= 0) { e.mode = 'charge'; e.modeT = SHELL.charge; e.charged = true; e.hurtWas = st.stats.hurt; st.events.push({ e: 'lunge', x: e.x, y: e.y }); }
   } else if (e.mode === 'charge') {
     go.tx = e.dvx; go.ty = e.dvy; go.speed = SHELL.speed; go.lock = true; e.modeT -= dt;
     if (e.modeT <= 0) { e.mode = ''; e.cool = SHELL.every; e.charged = false; }
   } else {
-    hover(st, e, go, near, 300, 75); e.cool -= dt;
-    if (e.cool <= 0 && go.d < SHELL.from && los(st, e.x, e.y, ship.x, ship.y)) { e.mode = 'windup'; e.modeT = SHELL.rear; e.dvx = go.ux; e.dvy = go.uy; st.events.push({ e: 'rear', x: e.x, y: e.y }); }
+    if (e.round) { go.tx = go.ty = 0; go.lock = true; e.vx = e.vy = 0; } else hover(st, e, go, near, 300, 110);   // out of the dark where it has a clear run, it stays there
+    e.cool -= dt;
+    if (e.cool > 0 || go.d > SHELL.from || !los(st, e.x, e.y, ship.x, ship.y)) { if (e.cool <= 0) e.round = false; return; }
+    // it will not rear at the shield. With the shield turned its way it goes round through the dark, and rears where it comes out, wherever the shield is by then:
+    // so a shield left where it was meets nothing, and a hand at the shield has the second it rears for to turn it
+    // Nor with bark in its way: a ship that keeps still is never spared by a stump it did not put there
+    const clear = Math.abs(adiff(Math.atan2(e.y - ship.y, e.x - ship.x), ship.shieldA)) > near.arc / 2 + SHELL.clear && lane(st, e, e.x, e.y, ship);
+    if (clear || e.round) { Object.assign(e, { mode: 'windup', modeT: SHELL.rear, dvx: go.ux, dvy: go.uy, round: false }); st.events.push({ e: 'rear', x: e.x, y: e.y }); }
+    else { const spot = roundTheShield(st, e, near); if (spot) Object.assign(e, { mode: 'blink', modeT: 1, blinked: false, round: true, spot }); else e.cool = 1; }   // no way round to a ship backed into the bark with its shield out: it waits for it
   }
 }
 
