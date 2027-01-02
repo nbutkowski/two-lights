@@ -6,7 +6,8 @@
    that is the only time she can be finished. Her strength gone, she goes under slowly, and everything of hers goes with her. */
 import { clamp, dist, rnd } from '../../engine/math.js';
 import { ETYPES, kindOf } from '../content/shadows.js';
-import { CUR_SPEED, HOLD_MAX, SHIP_R } from '../content/tuning.js';
+import { gTier, lightOf, upTo } from '../content/gems.js';
+import { CUR_SPEED, HOLD_MAX, SHIP_R, STATION } from '../content/tuning.js';
 import { floorOf, hurtShip, limbsOf, spawnEnemy } from './combat.js';
 import { los, solidAt } from './sea.js';
 import { say } from './story.js';
@@ -174,19 +175,23 @@ function sendFor(st, e, go, { dt, ship }) {
   st.events.push({ e: 'brood', x: e.x, y: e.y });
 }
 
-/* Where a helm would take the ship, for the copilot: in sight of what can be shot now, near enough for a light, out of her mouth and off her mines.
-   What can be shot is her open maw, a trumpet that sings or is about to, a stump that hums. The nearest such place to where the ship is */
+// how far a light throws, by the gem in it, and the shorter throw of the ship's two lights
+const throwOf = g => { const { speed, life } = lightOf(g ? g.k : ''); return speed * upTo(life, gTier(g)); };
+const shortest = st => Math.min(throwOf(st.gems[STATION.FRONT_LIGHT]), throwOf(st.gems[STATION.BACK_LIGHT]));
+
+/* Where a helm would take the ship, for the copilot: in sight of what can be shot now, near enough for either of its lights, out of her mouth and off
+   her mines. What can be shot is her open maw, a trumpet that sings or is about to, a stump that hums. The nearest such place to where the ship is */
 export function byHerSide(st, e) {
   const { ship } = st, left = limbsOf(st, e), off = p => dist(p.x, p.y, ship.x, ship.y);
   const at = e.mode === 'open' ? e : left.find(t => t.mode === 'sing') || left.find(t => t.mode === 'swell') || left[0] || stumpsOf(st, e).filter(s => s.mode === 'sing').sort((p, q) => off(p) - off(q))[0] || e;
-  const R = at === e ? 340 : 300; let best = null;
+  const R = Math.min(at === e ? 340 : 300, shortest(st) + at.r - 45), clearOfHer = at === e ? 0 : 250; let best = null;   // no further off than the shorter of its lights throws
   // her own body stops a shot: not a place from which she stands in the way
   const inTheWay = (x, y) => { if (at === e) return false; const u = clamp(((e.x - x) * (at.x - x) + (e.y - y) * (at.y - y)) / (R * R), 0, 1); return dist(x + (at.x - x) * u, y + (at.y - y) * u, e.x, e.y) < e.r + 24; };
   // if her mines leave no such place, one among the mines will have to do
   for (const clear of [110, 0]) {
     for (let k = 0; k < 24 && !(best && !clear); k++) {
       const x = at.x + Math.cos(k * Math.PI / 12) * R, y = at.y + Math.sin(k * Math.PI / 12) * R;
-      if (dist(x, y, e.x, e.y) < 250 || [[0, 0], [50, 0], [-50, 0], [0, 50], [0, -50]].some(([p, q]) => solidAt(st, x + p, y + q)) || !los(st, x, y, at.x, at.y) || inTheWay(x, y) || st.enemies.some(z => z.type === 'mine' && dist(x, y, z.x, z.y) < clear)) continue;
+      if (dist(x, y, e.x, e.y) < clearOfHer || [[0, 0], [50, 0], [-50, 0], [0, 50], [0, -50]].some(([p, q]) => solidAt(st, x + p, y + q)) || !los(st, x, y, at.x, at.y) || inTheWay(x, y) || st.enemies.some(z => z.type === 'mine' && dist(x, y, z.x, z.y) < clear)) continue;
       if (!best || off({ x, y }) < off(best)) best = { x, y };
     }
     if (best) return best;

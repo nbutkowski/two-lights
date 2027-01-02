@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOSS_DEF, ETYPES } from '../../ship/content/shadows.js';
+import { lightOf, upTo } from '../../ship/content/gems.js';
 import { FIREFLY, HOLD_MAX, STATION } from '../../ship/content/tuning.js';
 import { damageEnemy, riseBoss } from '../../ship/rules/combat.js';
 import { copilot } from '../../ship/rules/copilot.js';
@@ -10,6 +11,7 @@ import { los } from '../../ship/rules/sea.js';
 import { eyeTurn, eyeTurns } from '../../ship/rules/siren-mother.js';
 import { guestView, hostView, snapshot } from '../../ship/rules/snapshot.js';
 import { newState } from '../../ship/rules/state.js';
+import { kitGems } from '../../ship/rules/stations.js';
 import { step } from '../../ship/rules/step.js';
 import { DT, still } from './sea.mjs';
 
@@ -273,6 +275,20 @@ test('a copilot at the helm takes the ship to where what can be shot now can be 
   for (const job of JOBS) fell(st, trumpet(st, job)); goalFor(mother);
   mother.reel = 0; run(st, .3, { hold: true }); assert.equal(mother.mode, 'closed'); const goal = copilot.objective(st);
   assert.ok(stumps(st).some(s => Math.hypot(goal.x - s.x, goal.y - s.y) < 380 && los(st, goal.x, goal.y, s.x, s.y)), 'it stands by no stump');
+});
+
+test('a copilot at the helm of a ship with short lights stands where those lights reach: Stone throws a third as far as a bare lantern', () => {
+  for (const n of [1, 3]) {
+    const { st, mother } = nest(); run(st, 1.5); st.ff.forEach(f => { f.status = FIREFLY.ABOARD; }); st.gemTaken.fill(true); st.beacon.fill(1); copilot.reset();
+    st.gems = kitGems([[], Array(n).fill('metal'), Array(n).fill('metal'), []]);
+    const { speed, life } = lightOf('metal'), reach = speed * upTo(life, n);
+    // from the middle of the ship to the edge of what is shot, with room for the light that sits at the far end of the deck
+    const inReach = what => { const goal = copilot.objective(st), d = Math.hypot(goal.x - what.x, goal.y - what.y) - what.r; assert.ok(d < reach - 25, `with ${n} Stone it stands ${d.toFixed(0)} from the edge of a ${what.type}, and its lights throw ${reach.toFixed(0)}`); assert.ok(d > 60, `it stands ${d.toFixed(0)} from the edge of a ${what.type}`); assert.ok(los(st, goal.x, goal.y, what.x, what.y), 'rock is in its way'); };
+    for (const job of JOBS) { trumpets(st).forEach(t => { t.mode = t.job === job ? 'swell' : ''; }); inReach(trumpet(st, job)); }
+    for (const job of JOBS) fell(st, trumpet(st, job)); inReach(mother);
+    mother.reel = 0; run(st, .3, { hold: true }); assert.equal(mother.mode, 'closed'); const goal = copilot.objective(st), near = stumps(st).sort((p, q) => Math.hypot(goal.x - p.x, goal.y - p.y) - Math.hypot(goal.x - q.x, goal.y - q.y))[0];
+    inReach(near);
+  }
 });
 
 test('a copilot stays at its light while her maw is open, though she spits: an opening is worth a hit', () => {
