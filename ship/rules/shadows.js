@@ -19,6 +19,7 @@ function shadowFalls(st, e, i) {
   if (e.hp <= 0 && sirenKeeps(st, e)) return true;
   if (e.hp <= 0 && e.type === 'barnacle' && e.husky) { e.type = 'husk'; e.hp = ETYPES.husk.hp; e.cool = 7; e.mode = ''; e.husky = false; st.events.push({ e: 'pop', x: e.x, y: e.y, big: false }); st.events.push({ e: 'husk', x: e.x, y: e.y }); return true; }
   if (e.hp <= 0 && ETYPES[e.type].cage) { freeLight(st, e); st.enemies.splice(i, 1); return true; }
+  if (e.hp <= 0 && kindOf(e).flees && e.mode !== 'flee') e.hp = .01;   // a guardian that runs cannot be struck down first, however hard the blow: its own mind sees what is left, and it runs
   if (e.hp <= 0 && kindOf(e).heart && !e.heart) {
     // the last of its strength is gone, and what is left is a heart, and the heart is someone: the lantern has to be carried in
     e.heart = 1; e.hp = 1; e.mode = 'heart'; e.heartT = 0; e.exposed = 0; e.roar = 1.1; e.tele = 0; e.cool = 2.5; e.vx = e.vy = 0; st.shake = 1; st.blobs.length = 0;

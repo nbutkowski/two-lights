@@ -340,3 +340,11 @@ test('coming back out of the dark is no attack: a ship that is where it comes ou
   Object.assign(dark, { x: st.ship.x + 20, y: st.ship.y, mode: '', cool: 9 }); st.ship.inv = 0;
   assert.ok(names(run(st, .2)).includes('hurt'), 'it has lost its bite in the dark');
 });
+
+test('it cannot be struck down, however hard the blow: one that takes all its strength at once still sends it running, and the sea has its ending', () => {
+  const { st, dark } = lair(); for (const room of ROOMS) { free(st, room); run(st, 1.3); }
+  Object.assign(dark, inRoom(st, 'north'), { mode: 'stun', modeT: 9 }); st.ship.light = 2; damageEnemy(st, dark, D.hp * 3, dark.x, dark.y);
+  const heard = names(run(st, .1)); assert.ok(heard.includes('bossflee'), 'it never ran'); assert.ok(!heard.includes('pop'), 'it burst like any shadow'); assert.ok(heard.includes('lighthouses'));
+  assert.equal(st.dim, false); assert.equal(st.ship.light, LIGHT_MAX); assert.ok(lighthouses(st).every(h => st.beacon[h.k] >= 1), 'a lighthouse is still dark');
+  assert.equal(dark.mode, 'flee'); run(st, 3); assert.ok(!st.enemies.some(e => e.type === 'boss')); assert.equal(st.nestOpen, true); assert.equal(st.stats.kills, 0, 'it was counted as a shadow killed');
+});
