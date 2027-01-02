@@ -29,6 +29,22 @@ function run(st, seconds, { each, drift } = {}) {
   st.events.length = 0; return heard;
 }
 const names = events => events.map(e => e.e);
+// the middle of each pillar of his hall
+function pillars(st) {
+  const A = st.arena, { lv } = st, found = {};
+  for (let r = 0; r < lv.rows; r++) for (let c = 0; c < lv.cols; c++) { const p = { x: (c + .5) * CELL, y: (r + .5) * CELL }; if (lv.grid[r][c] === '#' && from(p, A) < A.r - CELL) (found[`${p.x > A.x},${p.y > A.y}`] ||= []).push(p); }
+  return Object.values(found).map(cells => ({ x: cells.reduce((t, p) => t + p.x, 0) / cells.length, y: cells.reduce((t, p) => t + p.y, 0) / cells.length }));
+}
+// the sea runs on with the ship kept on the far side of a pillar from him, wherever he goes. Gives every event heard
+function hide(st, king, seconds) {
+  const heard = [];
+  for (let i = 0; i < seconds * 60; i++) {
+    const p = pillars(st).sort((p1, p2) => from(p1, st.ship) - from(p2, st.ship))[0], d = from(p, king) || 1;
+    if (!(king.sink > .5)) sail(st, { x: p.x + (p.x - king.x) / d * 175, y: p.y + (p.y - king.y) / d * 175 });
+    step(st, [still], DT); st.scene.length = 0; heard.push(...st.events); st.events.length = 0;
+  }
+  return heard;
+}
 // the Warrens with every firefly aboard and nothing in the water but the Shell King: the ship in his hall, under the nest, the ring closed and his roar over
 function hall({ closed = true } = {}) {
   const st = newState('warrens'); for (const k of ['enemies', 'queue', 'cues', 'scene', 'events']) st[k].length = 0;
@@ -67,12 +83,12 @@ test('with all three plates on, a shot from any side is turned and he is not hur
   assert.equal(king.hp, D.hp); assert.ok(plates(st).every(p => p.hp === plates(st)[0].hp && p.crack === 0));
 });
 
-test('a charge blocked with the shield leaves him dazed for three seconds or more, with one plate loose: the one on his left flank', () => {
+test('a charge blocked with the shield leaves him dazed for four seconds or more, with one plate loose: the one on his left flank', () => {
   const { st, king } = hall(); st.ship.shieldA = 0; st.ship.inv = 0; const light = st.ship.light;
   Object.assign(king, { x: st.ship.x + 150, y: st.ship.y, mode: 'charge', modeT: .8, dvx: -1, dvy: 0, vx: -540, vy: 0, face: Math.PI });
   const heard = names(run(st, .5)); assert.ok(heard.includes('crack')); assert.equal(st.ship.light, light, 'the shield did not hold');
   assert.equal(king.mode, 'stunned'); assert.ok(plate(st, 'left').crack > 0, 'no plate is loose'); assert.equal(plate(st, 'right').crack, 0); assert.equal(plate(st, 'brow').crack, 0);
-  let dazed = .5; run(st, 6, { each: () => { if (king.mode !== 'stunned') return false; dazed += DT; } }); assert.ok(dazed >= 3 && dazed < 5, `dazed for ${dazed.toFixed(1)} s`);
+  let dazed = .5; run(st, 6, { each: () => { if (king.mode !== 'stunned') return false; dazed += DT; } }); assert.ok(dazed >= 4 && dazed < 6, `dazed for ${dazed.toFixed(1)} s`);
 });
 
 test('a charge led into a pillar dazes him and loosens a plate too', () => {
@@ -122,6 +138,29 @@ test('with every plate on he rears and charges, and throws clods at a ship that 
   sail(st, { x: st.arena.x - 500, y: st.arena.y }); const far = names(run(st, 30)); assert.ok(far.includes('scoop'), 'he throws nothing'); assert.ok(!far.includes('burrow'));
 });
 
+test('whole, he does not go under the ground even for a ship that hides from him behind a pillar, and he does not charge what he cannot see', () => {
+  const { st, king } = hall(); Math.random = dice(3); sail(st, { x: pillars(st)[0].x, y: pillars(st)[0].y + 175 });
+  const heard = names(hide(st, king, 40)); assert.equal(plates(st).length, 3);
+  assert.ok(!heard.includes('burrow') && !heard.includes('rumble'), 'whole, he went under the ground'); assert.ok(!heard.includes('crack'), 'he ran into the pillar the ship was behind, and no one made him');
+  assert.ok(!heard.includes('lunge'), 'he charged a ship he could not see');
+});
+
+test('with a plate gone, a ship that hides behind a pillar is dug out: he goes under the ground after it, and still does not run into the pillar', () => {
+  const { st, king } = hall(); Math.random = dice(3); shed(st, king, 'left'); sail(st, { x: pillars(st)[0].x, y: pillars(st)[0].y + 175 });
+  const heard = names(hide(st, king, 40));
+  assert.ok(heard.includes('rumble'), 'he never went under after it'); assert.ok(!heard.includes('lunge'), 'he charged a ship he could not see');
+});
+
+test('a charge met with the shield dazes him for longer than one that ends in a pillar', () => {
+  const blocked = hall(); blocked.st.ship.shieldA = 0; blocked.st.ship.inv = 0;
+  Object.assign(blocked.king, { x: blocked.st.ship.x + 150, y: blocked.st.ship.y, mode: 'charge', modeT: .8, dvx: -1, dvy: 0, vx: -540, vy: 0, face: Math.PI });
+  const crashed = hall(), p = pillars(crashed.st).find(q => q.x > crashed.st.arena.x && q.y > crashed.st.arena.y);
+  sail(crashed.st, { x: p.x - 430, y: crashed.st.arena.y - 250 }); Object.assign(crashed.king, { x: p.x - 270, y: p.y, mode: 'charge', modeT: .8, dvx: 1, dvy: 0, vx: 540, vy: 0, face: 0 });
+  const lasts = ({ st, king }) => { let t = 0, seen = false; run(st, 9, { each: () => { if (king.mode === 'stunned') { seen = true; t += DT; } else if (seen) return false; } }); return t; };
+  const block = lasts(blocked), rock = lasts(crashed);
+  assert.ok(rock >= 2.5, `a pillar dazes him for only ${rock.toFixed(1)} s`); assert.ok(block >= rock + .8, `blocked ${block.toFixed(1)} s, into a pillar ${rock.toFixed(1)} s`);
+});
+
 test('whole, he charges once and then rests: no second charge comes on the heels of the first', () => {
   const { st, king } = hall(); Math.random = dice(4); Object.assign(king, { x: st.ship.x + 330, y: st.ship.y - 200, mode: 'charge', modeT: .2, dvx: 0, dvy: -1, face: -Math.PI / 2 });
   run(st, .3); assert.equal(king.mode, ''); assert.ok(king.cool > 1.5, `he rests for ${king.cool.toFixed(1)} s`);
@@ -154,10 +193,10 @@ function shutIn() {
 // a lamp is lit by the last shot it needed
 function light(st, b) { st.beacon[b.k] = .95; return shoot(st, { x: b.x, y: b.y + 60 }, b); }
 
-test('while he is shut in, hunters come into the hall from the way the crew came, a few at a time and never more than three, until the lamps are lit', () => {
+test('while he is shut in, hunters come into the hall from the way the crew came, one at a time and never more than two at once, until the lamps are lit', () => {
   const { st, king } = shutIn(), A = st.arena; let most = 0, first = null;
   run(st, 20, { each: () => { most = Math.max(most, hunters(st).length); first = first || hunters(st)[0] && { x: hunters(st)[0].x, y: hunters(st)[0].y }; } });
-  assert.ok(most >= 2 && most <= 3, `${most} hunters at once`); assert.ok(first.y < A.y - A.r * .4, 'they did not come from the tunnel'); assert.equal(king.mode, 'den', 'he came out by himself');
+  assert.equal(most, 2, `${most} hunters at once`); assert.ok(first.y < A.y - A.r * .4, 'they did not come from the tunnel'); assert.equal(king.mode, 'den', 'he came out by himself');
   assert.equal(king.hp, king.hp); shoot(st, { x: king.x - 300, y: king.y }, king, 3); assert.equal(st.doorOpen.z, false);
 });
 

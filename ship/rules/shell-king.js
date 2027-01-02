@@ -8,14 +8,14 @@ import { TAU, adiff, clamp, dist } from '../../engine/math.js';
 import { BOSS_DEF, ETYPES, kindOf } from '../content/shadows.js';
 import { CELL } from '../content/tuning.js';
 import { damageEnemy, floorOf, hurtShip, limbsOf, pickSpawnPoint, seek, spawnEnemy } from './combat.js';
-import { solidAt } from './sea.js';
+import { los, solidAt } from './sea.js';
 import { say } from './story.js';
 import { doorMiddle } from './world.js';
 
 const SIDE = { brow: 0, left: -TAU / 3, right: TAU / 3 };    // where each plate sits, round from the way he faces: each covers a third of him
 const RIDE = 34;                                             // how far from his middle a plate rides
 const REAR = 1, SCOOP = 1, RUMBLE = 1;                       // how long each move warns: rearing before a charge, scooping before clods, the ground shaking before he comes up
-const DAZE = { block: 3.2, rock: 4.2, miss: 3, caught: 10 };    // how long he lies dazed: his charge blocked, run into the bark, come up under nothing, caught in his den
+const DAZE = { block: 4.2, rock: 3, miss: 3, caught: 10 };      // how long he lies dazed: his charge blocked, run into the bark, come up under nothing, caught in his den
 const LOOSE = .8, BARE = 2;                                  // a plate stays loose this long after he is up again; dazed, he is hurt this many times over where he is bare
 const REEL = 2.2, CAP = [.4, .55, .85];                      // a plate gone: he does nothing for this long, and has at most this share of his strength, by plates left
 const TURN = 2.4;                                            // how fast he turns to face the ship: slowly enough to get behind him when a charge has missed
@@ -107,6 +107,7 @@ const START = { windup: startRear, scoop: startScoop, sink: startUnder };
 // what he does next: from far off he throws, or goes under once he has learned to; close by he charges, or goes under, never under twice running
 function pickMove(st, e, go, stage) {
   if (wantsDen(st, e, stage)) return 'sink';                    // the ship is in his den: he does not charge it there, he digs it out
+  if (!los(st, e.x, e.y, st.ship.x, st.ship.y)) return stage > 1 ? 'sink' : null;   // he does not charge or throw at what he cannot see. Once he has learned to, he digs it out; whole, he comes round to it
   if (e.again) return e.again;                                  // the second of a pair
   if (go.d > 520) return stage > 1 ? 'sink' : 'scoop';
   if (go.d > 370) return stage > 1 && e.last === 'scoop' ? 'sink' : 'scoop';
@@ -123,7 +124,8 @@ function prowl(st, e, go, { dt, ship }, stage) {
   go.tx = px; go.ty = py; go.speed = stage > 2 ? 180 : 150; e.sink = 0; turnTo(e, go, dt);
   if (makeForDen(st, e, stage)) return;
   e.cool -= dt; if (e.cool > 0) return;
-  const pick = pickMove(st, e, go, stage); e.last = pick; e.n = (e.n || 0) + 1; START[pick](st, e);
+  const pick = pickMove(st, e, go, stage); if (!pick) { e.cool = .3; return; }
+  e.last = pick; e.n = (e.n || 0) + 1; START[pick](st, e);
 }
 
 // dazed: the shield and the bark say that he is, and how long for is his own affair
@@ -143,6 +145,7 @@ function reel(st, e, go, { dt }, stage) {
 
 function rear(st, e, go, { dt, ship }) {
   go.tx = go.ty = 0; turnTo(e, go, dt, 7); e.modeT -= dt; if (e.modeT > 0) return;
+  if (!e.out && !los(st, e.x, e.y, ship.x, ship.y)) { e.mode = ''; e.cool = .5; e.again = null; return; }   // the ship is behind the bark now: he lets it be, and does not run into what he can see is there
   // out of his den he comes straight; anywhere else, at where the ship will be
   const den = e.out && denOf(st, e), lx = den ? Math.cos(den.out) : ship.x + ship.vx * CHARGE.lead - e.x, ly = den ? Math.sin(den.out) : ship.y + ship.vy * CHARGE.lead - e.y, lm = Math.hypot(lx, ly) || 1;
   e.out = false; e.mode = 'charge'; e.modeT = CHARGE.lasts; e.dvx = lx / lm; e.dvy = ly / lm; st.events.push({ e: 'lunge', x: e.x, y: e.y });
@@ -223,6 +226,7 @@ const MOVES = { stunned: lieDazed, reel, windup: rear, charge, scoop, sink: goUn
 export function shellKingMind(st, e, go, near) {
   const D = kindOf(e), stage = 1 + D.limbs.jobs.length - limbsOf(st, e).length;   // 1: whole. 2, 3: one plate gone, two. 4: none left
   e.crack = Math.max(0, e.crack - near.dt); e.tele = 0;
+  if (stage === 1) e.blind = e.jam = e.farT = 0;   // whole, he has not learned to go under the ground: a ship that hides from him he walks round to
   if (!e.dir) e.dir = e.id % 2 ? 1 : -1;
   if (e.mode === 'stun') e.mode = 'stunned';
   (MOVES[e.mode] || prowl)(st, e, go, near, stage);
