@@ -340,10 +340,10 @@ test('a caged light shot open while it still roars is a light freed all the same
 
 test('it comes up out of the dark for a full second as a shape in the water, with no bite and nothing to hit: a ship that is where it comes up is not hurt until it is whole', () => {
   const { st, dark } = lair(); st.ship.inv = 0; const light = st.ship.light;
-  Object.assign(dark, { x: st.arena.x, y: st.arena.y - 300, mode: '', cool: 9, blind: 3 });   // it has lost sight of the ship: it goes into the dark, and this time it comes up right on top of the ship
+  Object.assign(dark, { x: st.arena.x, y: st.arena.y - 300, mode: '', cool: 9, blind: 3 });   // it has lost sight of the ship: it goes into the dark, and this time it has nowhere to come up but right on top of the ship. It holds its breath as long as it can first
   let came = -1, whole = -1, t = 0;
-  const heard = names(run(st, 3, { each: events => { t += DT; st.ship.inv = 0; if (dark.mode === 'gone' && !dark.came) dark.spot = [st.ship.x + 20, st.ship.y]; if (names(events).includes('blink')) came = t; if (came >= 0 && whole < 0 && !(dark.sink > .5)) whole = t; if (names(events).includes('hurt')) return false; } }));
-  assert.ok(came >= 0, 'it never came out'); assert.ok(whole - came >= 1, `it could bite ${(whole - came).toFixed(2)}s after it showed`);
+  const heard = names(run(st, 7, { each: events => { t += DT; st.ship.inv = 0; if (dark.mode === 'gone' && !dark.came) dark.spot = [st.ship.x + 20, st.ship.y]; if (names(events).includes('blink')) came = t; if (came >= 0 && whole < 0 && !(dark.sink > .5)) whole = t; if (names(events).includes('hurt')) return false; } }));
+  assert.ok(came >= 0, 'it never came out'); assert.ok(came >= 2.5, `with nowhere to come up but under the ship, it held its breath for only ${came.toFixed(2)}s`); assert.ok(whole - came >= 1, `it could bite ${(whole - came).toFixed(2)}s after it showed`);
   assert.ok(heard.includes('hurt'), 'whole again, and in the dark, it has lost its bite'); assert.equal(st.ship.light, light - 1);
 });
 
@@ -552,7 +552,7 @@ test('it does not come up in front of a ship that is under way: flown at while i
   const d = Math.hypot(dark.x - st.ship.x, dark.y - st.ship.y), to = { x: (dark.x - st.ship.x) / d, y: (dark.y - st.ship.y) / d }; let came = 0; st.ship.inv = 0;
   for (let i = 0; i < 4 * 60; i++) {
     step(st, [{ ...to, h: 0, d: 0 }], DT); const s = st.ship;
-    if (names(st.events).includes('blink')) { came++; const off = Math.hypot(dark.x - s.x, dark.y - s.y), ahead = (dark.x - s.x) * s.vx + (dark.y - s.y) * s.vy > 0; assert.ok(!(ahead && off < 300 && Math.hypot(s.vx, s.vy) > 80), `it came up ${off.toFixed(0)} px ahead of a ship doing ${Math.hypot(s.vx, s.vy).toFixed(0)}`); }
+    if (names(st.events).includes('blink')) { came++; const off = Math.hypot(dark.x - s.x, dark.y - s.y), ahead = (dark.x - s.x) * s.vx + (dark.y - s.y) * s.vy > 0; assert.ok(!(ahead && off < 300 && Math.hypot(s.vx, s.vy) > 80), `it came up ${off.toFixed(0)} px ahead of a ship doing ${Math.hypot(s.vx, s.vy).toFixed(0)}`); assert.ok(off >= 160, `it came up ${off.toFixed(0)} px from the ship`); }
     st.events.length = 0; st.scene.length = 0;
   }
   assert.ok(came > 0, 'it never came up again');
