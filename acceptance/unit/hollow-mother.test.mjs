@@ -440,6 +440,19 @@ test('a copilot at a light keeps it on her while her wings are shut, and on her 
   assert.ok(aims() < .4, 'it does not aim at her shut'); m.mode = 'bask'; assert.ok(aims() < .4, 'it does not aim at her open');
 });
 
+test('a copilot beside a player who stays at the helm goes to the shield when she rears, and turns it to her: her swoops are met', () => {
+  const was = Math.random; Math.random = dice(7);
+  try {
+    const { st, m } = ground(); burst(st, m, 'spit'); st.ship.inv = 0; st.crew[1] = { station: STATION.FRONT_LIGHT, travel: 0 }; copilot.reset(); copilot.aim = 0;
+    const at = { x: st.ship.x, y: st.ship.y, vx: 0, vy: 0 }; let rears = 0, met = 0, landed = 0, wasMode = m.mode;
+    for (let t = 0; t < 90 && !st.bossDead; t += DT) {
+      step(st, [still, copilot.update(st, DT)], DT); Object.assign(st.ship, at); st.ship.light = LIGHT_MAX; st.scene.length = 0; quiet(st);
+      const heard = names(st.events); st.events.length = 0; if (heard.includes('rear')) rears++; if (heard.includes('expose')) met++; if (wasMode === 'charge' && m.mode === '' && heard.includes('hurt')) landed++; wasMode = m.mode;
+    }
+    assert.ok(rears >= 3 && met >= 3 && landed <= 1, `she reared ${rears} times: ${met} swoops were met on the shield, ${landed} landed`);
+  } finally { Math.random = was; }
+});
+
 test('a player who only flies back into the ring, and a copilot at whatever it picks, wake her in a few minutes', () => {
   const was = Math.random; Math.random = dice(7);
   try {
