@@ -7,6 +7,7 @@ import { RELEASE } from '../content/releases.js';
 import { CREW_COLORS, SLOTS } from '../content/tuning.js';
 import { copilot } from '../rules/copilot.js';
 import { MUSIC, audio } from './audio.js';
+import { DEBUG } from './debug-log.js';
 import { setSail, startGame, teardown } from './flow.js';
 import { applyCrewColors } from './hud.js';
 import { sailsTo, saveSummary, slotHtml } from './save-data.js';
@@ -29,7 +30,7 @@ export function tvBegin() {
 const seats = () => [net.has(0), net.has(1)];
 export const controllers = () => ({ seats: seats(), quiet: [net.quiet(0), net.quiet(1)], ready: ctl.ready, paused: ctl.paused });
 
-function joinLink() { return location.origin + location.pathname.replace(/[^/]*$/, '') + '?join=' + net.code; }
+function joinLink() { return location.origin + location.pathname.replace(/[^/]*$/, '') + '?join=' + net.code + (DEBUG ? '&debug' : ''); }
 
 export function tvLobbyRender() {
   if (net.role !== 'tv') return;

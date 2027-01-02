@@ -87,14 +87,14 @@ const test = base.test.extend({
     const crew = {
       phone: (name, path = '') => open(name, path, PHONE),
       guest: (path = '') => open('Guest', path, GUEST),
-      tv: () => open('TV', 'tv', TV),
+      tv: (path = 'tv') => open('TV', path, TV),
       // a phone that died, started again: the same phone, a new page. A closed page says no goodbye
       async restarted(d, path = '') { const ctx = d.page.context(); await d.page.close(); const page = await ctx.newPage(); page.on('pageerror', e => HARMLESS.test(e.message) || trouble.push(`${d.name}: ${e.stack || e.message}`)); await page.goto(world.url + path); return new Device(d.name, page); },
       // alone with the copilot, past the cards and the opening scene
       async solo() { const p = await crew.phone('Solo'); await p.tap('#btn-solo'); await p.readHowto(); await p.skipScene(); return p; },
-      // two phones in the lobby: one reads out the code, the other types it. links is what is wrong with the host's link or the guest's, if anything
+      // two phones in the lobby: one reads out the code, the other types it. links is what is wrong with the host's link or the guest's, if anything, and path what both add to the address
       async lobby(save, links = {}) {
-        const host = await crew.phone('Host'), guest = await crew.guest();
+        const host = await crew.phone('Host', links.path), guest = await crew.guest(links.path);
         if (save) { await host.page.evaluate(s => localStorage.setItem('ls-save-v2-0', JSON.stringify(s)), save); await host.page.reload(); }
         await host.tap('#btn-host'); await expect(host.$('#host-status')).toHaveText('Waiting for your partner…');
         const code = await host.$('#host-code').textContent(); if (links.host) await host.link(links.host); if (links.guest) await guest.link(links.guest);

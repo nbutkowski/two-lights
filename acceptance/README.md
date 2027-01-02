@@ -34,6 +34,7 @@ npm run bench                  # the benchmarks, alone on a quiet machine, about
 | [journey](specs/journey.spec.js) | every sea to the next, and the ending |
 | [engine](specs/engine.spec.js) | a second, tiny game on the same engine |
 | [chaos](specs/chaos.spec.js) | a slow link, a frozen link, a helm that lets go, the matchmaker dying, both phones mashed at random |
+| [log](specs/log.spec.js) | the debug log: on, off, what is in it and what must not be |
 
 **Expected failures.** There are none now. A test that calls `test.fail()` shows a known bug. It counts as passing while the bug is there and turns red when the bug is fixed; then delete that line.
 

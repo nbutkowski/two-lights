@@ -39,7 +39,7 @@ export function startGame(asMode) {
     session.opening = how === 'new' || how === 'onward' ? seaDef(session.state.sea).story.before || '' : '';
     if (how !== 'finished') showIntro(session.state.sea); if (how === 'new') writeSave(null); persistSave(true); stats.send(`/sea-${seaNumber(session.state.sea)}/${how === 'new' || how === 'onward' ? 'start' : how}`);
   }
-  else { session.remote = { snaps: [], lv: null, sea: '', lap: 0, last: null, n: 0, clock: playoutClock() }; session.hand = handAhead(); }
+  else { session.remote = { snaps: [], lv: null, sea: '', lap: 0, last: null, n: 0, missed: 0, clock: playoutClock() }; session.hand = handAhead(); }
   session.running = true; session.lastFrame = performance.now(); session.acc = 0;
   resize(); keepAwake();
   if (device.mode === 'solo') setConn('ok');

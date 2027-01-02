@@ -11,6 +11,7 @@ import { guestView, hostView, snapshot } from '../rules/snapshot.js';
 import { step } from '../rules/step.js';
 import { sceneHold, sceneNext } from '../rules/story.js';
 import { render } from '../graphics/render.js';
+import { logPicture } from './debug-log.js';
 import { handleEvents } from './events.js';
 import { gameStarted, loadLevel, seaAfter } from './flow.js';
 import { updateHud } from './hud.js';
@@ -56,7 +57,7 @@ function frame(now) {
   render(view, now, dt);
   if (view && device.mode !== 'ctrl') rateShow(view);
   updateMusic(view, now);
-  qualityTick(gap, performance.now() - work0);
+  const work = performance.now() - work0; qualityTick(gap, work); logPicture(gap, work);
 }
 
 // this device runs the sea: play it on, tell the others, and give what there is to see

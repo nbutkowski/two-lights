@@ -65,6 +65,7 @@ Everything is a native ES module, so there is still no build step. The page list
 | the small map | what is on it, `drawMini()`; sliding it away, `ship/app/slide-map.js` |
 | joining and messages | `engine/net.js`, `onMessage()` |
 | how much time a picture stands for | `evenClock()` in `engine/clock.js` |
+| the debug log | `engine/log.js` keeps it, `engine/link-report.js` asks the browser about a link, `ship/app/debug-log.js` says what goes in |
 | the TV | `ship/app/tv.js`: `tvStart()`, `tvSync()` |
 | saves | `saveData()`, `persistSave()` |
 | starting a journey or a visit | `setSail()`; what a slot holds, `savedJourney()` |
@@ -80,6 +81,7 @@ Most of `ship/app/` works the page, the link or the sound, and only a browser ca
 | `ship/app/push.js` | whether a push is safe, still held, or due to be sent | `frame()`, `onMessage()` |
 | `ship/app/ahead.js` | where the guest's own ship, light or shield will be | `followSea()` |
 | `engine/seats.js` | which place a phone that calls gets | `net.seat()` |
+| `ship/app/log-words.js` | what the debug log says | `startLog()` |
 | `ship/app/playout.js` | which moment of the host's time the guest's picture shows | `followSea()` |
 | `ship/app/parts.js` | which parts of a snapshot are sent, and how the others make it whole | `sendSnapshot()`, `NEWS` |
 | `ship/app/waiting.js` | why the sea is held, and what the card says | `frame()`, `tvSync()`, `setPartnerPaused()` |
@@ -209,7 +211,13 @@ A link counts as closed when the other side says so, or when it has been silent 
 
 A phone that died is back sooner than its dead link is noticed. So a call carries a **pass**, a word the phone made up for this code and keeps (`passFor()`), and `placeFor()` in `engine/seats.js` gives the caller its own place again once the old link has missed two beats. A phone without one gets a free place, or that of a quiet phone if there is none. The pass goes through the matchmaker, and says nothing about the player.
 
-## 6. Part: the acceptance tests
+## 6. Part: when it is slow on somebody's phone
+
+Open the game with `?debug` behind its address (`/ship/?debug`, `/ship/tv?debug`). A small line shows pictures a second and the trip to the other phone, and **Copy log** in the menu gives the last few minutes as text. While a screen is open, a tap on the line does too, for a phone that cannot get aboard. Phones that scan a TV's code get `?debug` from it, and copy the TV's log with their own.
+
+To read two logs side by side, line them up on "link opened": each log counts seconds from its own start. Codes and addresses are left out, and nothing is sent anywhere by itself. Without `?debug` nothing is recorded.
+
+## 7. Part: the acceptance tests
 
 Each test builds a world of its own and throws it away. How to run them: [acceptance/README.md](../acceptance/README.md).
 
