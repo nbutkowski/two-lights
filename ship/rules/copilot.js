@@ -10,7 +10,7 @@ import { curAt, isSolid, los, solidAt } from './sea.js';
 import { swoopsAt } from './hollow-mother.js';
 import { byHerSide, eyeFlow, meetsRing } from './siren-mother.js';
 import { looseSide, shellTurns, wearsPlates } from './shell-king.js';
-import { setStation, shieldArc } from './stations.js';
+import { lightsReach, setStation, shieldArc } from './stations.js';
 import { holdAgainst } from './winter-mother.js';
 
 // the water that carries the ship, at a place: a current of the sea, or the eye a guardian turns
@@ -81,13 +81,13 @@ export const copilot = {
     for (let R = 120; R <= 280 && !best; R += 40) for (let k = 0; k < 16; k++) { const a = Math.PI / 2 + k * Math.PI / 8, x = b.x + Math.cos(a) * R, y = b.y + Math.sin(a) * R; if (!fits(x, y)) continue; const cost = R + (curAt(st, x, y) ? 200 : 0); if (!best || cost < best.cost) best = { x, y, cost }; }
     return this.stands[key] = best ? { x: best.x, y: best.y } : { x: b.x, y: b.y + under };
   },
-  // against a cloaked guardian: into a freed light while that light can still hurt it, and otherwise to where the next cage can be shot at
+  // against a cloaked guardian: into a freed light while that light can still hurt it, and otherwise to where the next cage can be shot at with the lights the ship has
   inItsLair(st, b) {
     const { ship } = st, A = st.arena, near = p => dist(p.x, p.y, ship.x, ship.y), nearest = ps => ps.reduce((a, p) => !a || near(p) < near(a) ? p : a, null);
     const towardsTheMiddle = (p, by) => { const d = dist(p.x, p.y, A.x, A.y) || 1; return { x: p.x + (A.x - p.x) / d * by, y: p.y + (A.y - p.y) / d * by }; };
     const light = nearest(st.freed.filter(f => !(f.out > 0))), cage = nearest(limbsOf(st, b));
     if (light && (!cage || b.hp > floorOf(st, b) + .01)) return { ...towardsTheMiddle(light, 140), why: 'wait' };
-    if (cage) return { ...towardsTheMiddle(cage, 330), why: 'wait' };
+    if (cage) return { ...towardsTheMiddle(cage, clamp(lightsReach(st) + cage.r - 50, 80, 330)), why: 'beacon', hold: 40 };   // no farther off than the ship's lights carry, and held there
     return { x: ship.x, y: ship.y, why: 'wait' };
   },
   // against a guardian that wears its limbs: a little way off it, nearer while something of it drags the ship, and to the moss when the lantern is low

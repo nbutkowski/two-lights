@@ -1,7 +1,7 @@
 /* What is said in the Night Sea, and when. How a cue is written: ship/content/script.js. */
 export const LINES = {
   w4a: ['keeper', "I can hardly see your lamp from here. It took the fireflies, and most of your light with them."],
-  w4b: ['keeper', "The lantern isn't the light. You two are. Shoot the cages open, find the glow moss, keep moving."],
+  w4b: ['keeper', "The lantern isn't the light. You two are. There are lighthouses out on that water. Nobody has lit one since it came."],
   w4c: ['dark', "So dim. So brave. Come closer. I will keep you warm."],
   f4: ['pip', "Is that you? I knew you'd come. The others are in cages all over this sea. Rubbish cages. I've been heckling."],
   all4: ['keeper', "That's all of them back aboard. And it's waiting at the nest. It came for them."],
@@ -9,6 +9,7 @@ export const LINES = {
   darkp2: ['keeper', "It's rearing up. It's frightened of you. Good."],
   dark_bare: ['pip', "That's all three! Every light it took. Now where's it going to sulk?"],
   flee1: ['dark', "Not yet. Not here."], flee2: ['pip', "It's running! And look, the lighthouses, every one of them! And the lantern—"],
+  gate_kept: ['keeper', "The roots threw you out. But the lights you freed are still burning in there. It couldn't put them out. Breathe, both of you."],
   flee3: ['keeper', "Your light's back. And now you know where it lives. Go and wake it."],
 };
 

@@ -19,6 +19,7 @@ function shadowFalls(st, e, i) {
   if (e.hp <= 0 && sirenKeeps(st, e)) return true;
   if (e.hp <= 0 && e.type === 'barnacle' && e.husky) { e.type = 'husk'; e.hp = ETYPES.husk.hp; e.cool = 7; e.mode = ''; e.husky = false; st.events.push({ e: 'pop', x: e.x, y: e.y, big: false }); st.events.push({ e: 'husk', x: e.x, y: e.y }); return true; }
   if (e.hp <= 0 && ETYPES[e.type].cage) { freeLight(st, e); st.enemies.splice(i, 1); return true; }
+  if (e.hp <= 0 && kindOf(e).flees && e.mode !== 'flee') e.hp = .01;   // a guardian that runs cannot be struck down first, however hard the blow: its own mind sees what is left, and it runs
   if (e.hp <= 0 && kindOf(e).heart && !e.heart) {
     // the last of its strength is gone, and what is left is a heart, and the heart is someone: the lantern has to be carried in
     e.heart = 1; e.hp = 1; e.mode = 'heart'; e.heartT = 0; e.exposed = 0; e.roar = 1.1; e.tele = 0; e.cool = 2.5; e.vx = e.vy = 0; st.shake = 1; st.blobs.length = 0;
@@ -114,7 +115,7 @@ function shadowTouchesShip(st, e, near) {
       const charging = (kindOf(e).shell || e.type === 'boss') && e.mode === 'charge';
       if (e.type === 'mine') { hurtShip(st, ax, ay, 200); e.hp = 0; st.events.push({ e: 'pop', x: e.x, y: e.y, big: true }); return; }
       hurtShip(st, ax, ay, charging ? 420 : 120);
-      if (charging) { if (ship.inv >= INVUL - .01 && !kindOf(e).gentle) ship.light = Math.max(0, ship.light - 1); e.mode = (e.type === 'boss' && !kindOf(e).shell) ? 'stun' : 'stunned'; e.modeT = 1.2; st.shake = 1; if (kindOf(e).gentle) e.mode = ''; }
+      if (charging) { if (ship.inv >= INVUL - .01 && !kindOf(e).gentle) ship.light = Math.max(0, ship.light - 1); e.mode = (e.type === 'boss' && !kindOf(e).shell) ? 'stun' : 'stunned'; e.modeT = 1.2; st.shake = 1; if (kindOf(e).gentle) e.mode = ''; if (kindOf(e).cloak) e.wrapped = st.time + 4; }
       if (ETYPES[e.type].frail) e.hp = 0;
       else { e.x = ship.x + ax * (SHIP_R + e.r + 6); e.y = ship.y + ay * (SHIP_R + e.r + 6); e.vx = ax * 220; e.vy = ay * 220; e.stun = .9; if (e.mode === 'dive') e.mode = 'circle'; if (e.mode === 'lunge') e.mode = 'return'; }
     }

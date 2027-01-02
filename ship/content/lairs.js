@@ -5,24 +5,26 @@
      1 2 3  where the guardian's limbs stand, in their order. Two of one number side by side put that limb between them
    Two B side by side put the guardian between them. */
 export const LAIRS = {
-  // a nave up from the field, a crossing with the nest in it, and three rooms off the crossing, each with a doorway narrower than itself
+  // the Big Dark's, in the Night Sea: a nave up from the field to a round hall. The nest is in the crossing in the middle of it, among four posts,
+  // and a walk goes round the outside. A cage hangs at the west, the east and the north end of the hall, so the light freed from it can be come
+  // at three ways: across from the crossing, and along the walk from either side. No shield covers all three
   cross: {
     map: [
       '??????????????????',
       '?????########?????',
-      '???###..33..###???',
-      '??####......####??',
-      '??####......####??',
-      '?######....######?',
-      '?#...#......#...#?',
+      '????#...33...#????',
+      '???#..........#???',
+      '??#............#??',
+      '?#....#....#....#?',
+      '?#....#....#....#?',
       '?#.....NNNN.....#?',
       '?#1....NNNN....2#?',
       '?#......BB......#?',
-      '?#...#h....h#...#?',
-      '?######....######?',
-      '??#####....#####??',
-      '??#####....#####??',
-      '???####....####???',
+      '?#....#h..h#....#?',
+      '?#....#....#....#?',
+      '??#............#??',
+      '???#..........#???',
+      '????##......##????',
       '????###....###????',
       '??????#....#??????',
       '???????....???????',

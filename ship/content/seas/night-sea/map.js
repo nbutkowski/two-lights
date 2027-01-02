@@ -1,15 +1,15 @@
 /* The lie of the Night Sea: open dark water with the Big Dark's lair in the middle of it, the islands in a ring round the lair, each with its lighthouse,
    and what waits in the dark between them. What each setting does: ship/content/islands.js. Going clockwise from the harbour, which is at the bottom. */
 export const MAP = {
-  plan: 'islands', layout: 4, lair: 'cross', seed: 4404, reefs: .2, caves: [], caged: true, cageGuards: 2, guards: 'shade',
+  plan: 'islands', layout: 5, lair: 'cross', seed: 4404, reefs: .2, caves: [], caged: true, cageGuards: 2, guards: 'shade',
   islands: [
     { island: 'harbour', at: [0, 30] },
     { island: 'glade', at: [-15, 20] },
     { island: 'camp', at: [-25, 4] },
     { island: 'shelf', at: [-19, -15] },
     { island: 'twins', at: [0, -25] },
-    { island: 'ledge', at: [19, -15] },
-    { island: 'outpost', at: [25, 4] },
+    { island: 'outpost', at: [19, -15] },
+    { island: 'ledge', at: [25, 4] },
     { island: 'dell', at: [15, 20] },
     // off the ways
     { island: 'nursery', at: [-27, 16] },
@@ -29,7 +29,8 @@ export const MAP = {
     { put: 'b', at: [-23, -7] }, { put: 'W', at: [-25, -3] },
     { put: 'C', at: [-19, -21] },   // a carapace asleep north of the shelf, by the firefly there
     { put: 'w', at: [-12, -21] },
-    // up the east side: spores and a whirl, then a pack before the ledge, and thieves on the way to the twins
+    // up the east side: spores and a whirl to the ledge, whose cage is in its light, then a pack before the outpost, whose two are out in the dark, and thieves on the way to the twins.
+    // So whichever way round the ring is flown, a cage in a light is met before a cage in the dark
     { put: 'd', at: [19, 9] }, { put: 'd', at: [23, 12] }, { put: 'W', at: [17, 12] },
     { put: 'b', at: [23, -4] },
     { put: 'C', at: [19, -21] },
