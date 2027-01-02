@@ -1,7 +1,7 @@
 /* The lie of the Night Sea: open dark water with the Big Dark's lair in the middle of it, the islands in a ring round the lair, each with its lighthouse,
    and what waits in the dark between them. What each setting does: ship/content/islands.js. Going clockwise from the harbour, which is at the bottom. */
 export const MAP = {
-  plan: 'islands', layout: 4, lair: 'cross', seed: 4404, reefs: .2, caves: [], caged: true, cageGuards: 2, guards: 'shade',
+  plan: 'islands', layout: 5, lair: 'cross', seed: 4404, reefs: .2, caves: [], caged: true, cageGuards: 2, guards: 'shade',
   islands: [
     { island: 'harbour', at: [0, 30] },
     { island: 'glade', at: [-15, 20] },

@@ -55,8 +55,9 @@ export const inFreedLight = (st, x, y, pad = 0) => (st.freed || []).some(f => !(
 // or in any light that does what a freed light does: a freed light, or a lighthouse that is lit
 export const inLight = (st, x, y, pad = 0) => inFreedLight(st, x, y, pad) || inLighthouseLight(st, x, y, pad);
 // a cloak comes off in a light, and off whatever reels from a charge that went wrong. It holds again once the lights freed so far have done all they can,
+// or once its wearer has been burnt as much as it will stand at one go (`keeps`: down to what),
 // and it is drawn close while its wearer charges and once a charge has landed (`wrapped`: until when): only a charge that goes wrong opens it
-export const cloaked = (st, e) => !!kindOf(e).cloak && (e.hp <= floorOf(st, e) || e.mode === 'charge' || e.wrapped > st.time || !(e.mode === 'stun' || inLight(st, e.x, e.y)));
+export const cloaked = (st, e) => !!kindOf(e).cloak && (e.hp <= floorOf(st, e) || e.hp <= e.keeps || e.mode === 'charge' || e.wrapped > st.time || !(e.mode === 'stun' || inLight(st, e.x, e.y)));
 
 // a guardian that basks has its wings open while it basks, and while it reels
 export const wingsOpen = m => m.mode === 'bask' || m.mode === 'stun';
