@@ -125,10 +125,10 @@ test('going dark lets a waking pillar freeze over again, but not one that is alr
 
 test('a journey picked back up has its thawed pillars thawed, and a save from the sea\'s old shape starts it again', () => {
   const was = mere(), p = firstPillar(was), k = was.pillars.indexOf(p), ff = was.ff.map((f, i) => i === p.ff ? 1 : 0);
-  assert.equal(layoutOf('frozen-mere'), 3);
-  const st = newState('frozen-mere', null, { resume: { sea: 'frozen-mere', lay: 3, ff, cps: [] } }); run(st, .05);
+  assert.equal(layoutOf('frozen-mere'), 4);
+  const st = newState('frozen-mere', null, { resume: { sea: 'frozen-mere', lay: 4, ff, cps: [] } }); run(st, .05);
   assert.equal(st.pillars[k].free, true); assert.equal(st.ff[p.ff].status, FIREFLY.ABOARD); assert.equal(st.pillars.filter(z => z.free).length, 1);
-  const old = newState('frozen-mere', null, { resume: { sea: 'frozen-mere', lay: 2, ff: ff.map(() => 1), cps: [1] } });
+  const old = newState('frozen-mere', null, { resume: { sea: 'frozen-mere', lay: 3, ff: ff.map(() => 1), cps: [1] } });
   assert.ok(old.ff.every(f => f.status !== FIREFLY.ABOARD)); assert.deepEqual([old.ship.x, old.ship.y], [old.lv.start.x, old.lv.start.y]);
 });
 

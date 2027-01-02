@@ -137,12 +137,15 @@ The word on the left is the one to use. Some of the code is older than the words
 **Warmth**: the circle round a woken pillar that the ship has to be inside for it to thaw. In code: `warmth`. _Avoid_: ring, which is the guardian's; radius.
 **Siege**: the shadows that come up all round a pillar while it thaws, wave after wave. They get harder in the order the crew wakes pillars. In code: `SIEGES`.
 **Hold ground**: keep the ship where it is while something comes at it. The Frozen Mere's one idea.
-**Great pillar**: one of the three in the Winter Mother's hall. It holds light for one of her cold lamps, and loses its thaw fast when left. In code: `great: 1`, `job`.
+**Great pillar**: one of the three in the Winter Mother's hall, one to the north and two to the south. It holds light for one of her cold lamps, and loses its thaw fast when left. When one is woken, its lamp is the next to do its job. In code: `great: 1`, `job`, `next`.
 **Last pillar**: what the Winter Mother makes of herself when her lamps are gone. In code: `great: 2`.
-**Rime**: what keeps the Winter Mother from all harm: while her limbs keep her whole, shots ring off her. In code: `rime` in `BOSS_DEF`.
+**Rime**: what keeps the Winter Mother from all harm: while her limbs keep her whole, shots ring off her, and fire and barbs get no further. After a reel it closes over whatever was not taken. In code: `rime` in `BOSS_DEF`, `rimed`.
+**Teeth**: the rime coming back for a great pillar that is thawing, once she is down to two lamps: teeth of ice stand in a ring round the pillar, then fly in. One that meets the ship hurts it unless the shield is turned to it or a brace throws it back; each that reaches the pillar takes back some of the thaw. In code: `RIME`, a mark `rime`, a blob with `rime`.
+**Door's wind**: the cold from behind the Door, blowing south through the hall in gusts while a pillar thaws, once she is down to one lamp. It carries the ship as a current does. In code: `WIND`, a mark `wind`.
+**Post**: where the Winter Mother stands between moves, in the middle of her hall, so that each lamp hangs on the side its pillar is. With a lamp soft she stays there and does not glide.
 **Cold lamp**: a limb of the Winter Mother, worn at her side. She has three, each with a **job**: call (skaters), shard (a fan of blobs) or snow (flurries). Nothing hurts one until it is **soft**. In code: `coldlamp`.
-**Soft**: a cold lamp whose great pillar has been thawed. It is gold, it can be shot off, and it stays soft until it is. In code: `mode: 'soft'`, `opens`.
-**Mark**: what the Winter Mother leaves on the ice before a move lands: a line, rings, or a circle of rings. In code: `marks`. _Avoid_: telegraph.
+**Soft**: a cold lamp whose great pillar has been thawed. It is gold and it can be shot off. Left too long it goes hard again, and its light goes back into its pillar, which is then awake and half thawed. In code: `mode: 'soft'`, `opens`, `softT`.
+**Mark**: what is left on the ice before a move of the Winter Mother's lands: a line, rings, a circle of rings, the rays of a fan, a ring of teeth, or streaks of wind. What is drawn is where it comes. In code: `marks`. _Avoid_: telegraph.
 **Glide**: a straight run down a line without turning: a skater's, and the Winter Mother's down her mark. _Avoid_: charge, which is the Big Dark's and the Shell King's; crossing, which is a place in the Night Sea.
 **Skater**: a shadow of the Frozen Mere that stops, shows a ring, and glides. **Flurry**: one that comes straight at the ship as one of a circle; it is gone when it touches the ship, and a brace shatters it.
 **Spring**: what comes when the Winter Mother has thawed: every shadow fades and the Door opens. In code: `spring`.

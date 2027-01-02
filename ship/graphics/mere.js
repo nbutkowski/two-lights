@@ -2,7 +2,7 @@
 import { TAU, clamp, hash } from '../../engine/math.js';
 import { ctx, glow } from '../../engine/screen.js';
 import { BOSS_DEF } from '../content/shadows.js';
-import { FLURRIES } from '../content/winter.js';
+import { FLURRIES, RIME, WIND, WINTER, lampBearing, ringPlaces } from '../content/winter.js';
 
 const ICE = '214,238,255', WARM = '255,214,140';
 
@@ -48,7 +48,9 @@ export function drawPillars({ v, s, t, seen }) {
 }
 
 /* what the Winter Mother leaves on the ice before a move lands. Each is its own shape, so no two moves warn alike:
-   a line from her, as wide as she is, where she will glide; a small ring where a skater will come up; and a wide circle of rings where flurries will */
+   a line from her, as wide as she is, where she will glide; a small ring where a skater will come up; a wide circle of rings where flurries will;
+   five rays from her, where her shards will fly; a ring of teeth round a thawing pillar, where the rime will fly in from; and streaks all over the hall
+   for the Door's wind, which stay while it blows. All of them are drawn where the rules will do the thing: see ringPlaces() */
 export function drawMarks({ v, t, seen }) {
   (v.marks || []).forEach(m => {
     const u = clamp(m.u, 0, 1);
@@ -62,8 +64,35 @@ export function drawMarks({ v, t, seen }) {
       ctx.strokeStyle = `rgba(${ICE},${(.35 + .55 * u).toFixed(3)})`; ctx.lineWidth = 1.5 + 2 * u; ctx.beginPath(); ctx.arc(m.x, m.y, 32 - 14 * u, 0, TAU); ctx.stroke();
       for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + .5; ctx.beginPath(); ctx.moveTo(m.x + Math.cos(a) * 4, m.y + Math.sin(a) * 4); ctx.lineTo(m.x + Math.cos(a) * (8 + 12 * u), m.y + Math.sin(a) * (8 + 12 * u)); ctx.stroke(); }
     } else if (m.k === 'snow') {
-      ctx.strokeStyle = `rgba(255,255,255,${(.18 + .3 * u).toFixed(3)})`; ctx.lineWidth = 1.5; ctx.setLineDash([4, 14]); ctx.lineDashOffset = t * 40; ctx.beginPath(); ctx.arc(m.x, m.y, m.len, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-      for (let k = 0; k < FLURRIES; k++) { const a = m.a + k * TAU / FLURRIES, x = m.x + Math.cos(a) * m.len, y = m.y + Math.sin(a) * m.len; ctx.strokeStyle = `rgba(255,255,255,${(.3 + .6 * u).toFixed(3)})`; ctx.lineWidth = 1.5 + 1.5 * u; ctx.beginPath(); ctx.arc(x, y, 20 - 9 * u, 0, TAU); ctx.stroke(); }
+      // the circle, or as much of it as lies in the hall, and a ring on it at each place a flurry will come up: ringPlaces() is where the rules put them
+      const whole = !m.sw || m.sw > TAU * (FLURRIES - 1) / FLURRIES - .01;
+      ctx.strokeStyle = `rgba(255,255,255,${(.25 + .35 * u).toFixed(3)})`; ctx.lineWidth = 2; ctx.setLineDash([5, 12]); ctx.lineDashOffset = t * 40; ctx.beginPath(); ctx.arc(m.x, m.y, m.len, whole ? 0 : m.a, whole ? TAU : m.a + m.sw); ctx.stroke(); ctx.setLineDash([]);
+      for (const [x, y] of ringPlaces(m)) { ctx.strokeStyle = `rgba(255,255,255,${(.4 + .6 * u).toFixed(3)})`; ctx.lineWidth = 2 + 2 * u; ctx.beginPath(); ctx.arc(x, y, 26 - 12 * u, 0, TAU); ctx.stroke(); }
+    } else if (m.k === 'fan') {
+      // the rays her shards will fly down: dotted, running out from her, brighter as she draws breath
+      ctx.lineCap = 'round'; ctx.setLineDash([3, 13]); ctx.lineDashOffset = -t * 120; ctx.strokeStyle = `rgba(${LAMP_HUE.shard},${(.3 + .6 * u).toFixed(3)})`; ctx.lineWidth = 2.5 + 3 * u;
+      for (const [x, y] of ringPlaces(m, WINTER.shards)) { ctx.beginPath(); ctx.moveTo(m.x + (x - m.x) * .14, m.y + (y - m.y) * .14); ctx.lineTo(x, y); ctx.stroke(); }
+      ctx.setLineDash([]); ctx.lineCap = 'butt';
+    } else if (m.k === 'rime') {
+      // the rime: a tooth of ice at each place one will fly in from, its point toward the pillar, growing, and a thin ring through them
+      ctx.strokeStyle = `rgba(${ICE},${(.2 + .3 * u).toFixed(3)})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(m.x, m.y, m.len, 0, TAU); ctx.stroke();
+      ctx.fillStyle = `rgba(232,244,255,${(.5 + .5 * u).toFixed(3)})`;
+      for (const [x, y] of ringPlaces(m, RIME.shards)) {
+        const a = Math.atan2(m.y - y, m.x - x), c = Math.cos(a), sn = Math.sin(a), l = 16 + 24 * u, w = 7 + 4 * u;
+        ctx.beginPath(); ctx.moveTo(x + c * l, y + sn * l); ctx.lineTo(x - sn * w, y + c * w); ctx.lineTo(x + sn * w, y - c * w); ctx.closePath(); ctx.fill();
+      }
+    } else if (m.k === 'wind') {
+      // the Door's wind: streaks on the ice all over the hall, running the way it blows. Faint and slow while it is only warned of, white and fast once it blows
+      const told = WIND.tell / (WIND.tell + WIND.blows), blowing = u >= told, w = blowing ? 1 : u / told, c = Math.cos(m.a), sn = Math.sin(m.a);
+      ctx.save(); ctx.beginPath(); ctx.arc(m.x, m.y, m.len, 0, TAU); ctx.clip(); ctx.lineCap = 'round';
+      ctx.strokeStyle = `rgba(255,255,255,${(blowing ? .5 : .14 + .3 * w).toFixed(3)})`; ctx.lineWidth = blowing ? 2.5 : 1.5;
+      for (let i = 0; i < 70; i++) {
+        const across = (hash(i, 11) - .5) * 2 * m.len, along = ((hash(i, 12) + t * (blowing ? .5 : .1) * (.7 + .6 * hash(i, 13))) % 1 - .5) * 2 * m.len, len = (blowing ? 95 : 40) * (.6 + .8 * hash(i, 14));
+        const x = m.x - sn * across + c * along, y = m.y + c * across + sn * along;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + c * len, y + sn * len); ctx.stroke();
+      }
+      ctx.restore(); ctx.lineCap = 'butt';
+      ctx.globalCompositeOperation = 'lighter'; glow(ctx, m.x - c * m.len, m.y - sn * m.len, 170 + 70 * w, ICE, .25 + .35 * w); ctx.globalCompositeOperation = 'source-over';   // and the Door it comes from shows a cold light
     }
   });
 }
@@ -83,10 +112,11 @@ export function drawFlurry(g, e, t) {
    Marking a line she mantles; gliding she sweeps her wings back and scores the ice behind her; drawing breath for shards her beak opens on a cold light.
    At the last she is in the ice herself, wings folded, and the ice goes clear and gold from the inside as it thaws. */
 const JOBS = BOSS_DEF.winter.limbs.jobs, NIGHT = '#141a33', LAMP_HUE = { call: '150,200,255', shard: '206,196,255', snow: '236,248,255' };
-const bearing = job => Math.PI / 2 + Math.max(0, JOBS.indexOf(job)) * TAU / JOBS.length;
+const bearing = job => lampBearing(JOBS, job);
 
 export function drawWinterMother(g, e, t, { r }) {
-  const x = e.x, y = e.y, kept = e.mode === 'hide', reel = !kept && (e.crack > 0 || e.mode === 'reel'), glide = e.mode === 'glide', mark = e.mode === 'mark', tele = e.tele || 0;
+  const x = e.x, y = e.y, kept = e.mode === 'hide', reel = !kept && (e.crack > 0 || e.mode === 'reel'), glide = e.mode === 'glide', mark = e.mode === 'mark', tele = e.mode === 'call' ? clamp(e.mouth || 0, 0, 1) : 0;   // `tele` here: how far she has drawn breath for her shards
+  const lost = (e.job || '').split(' ');   // the lamps she has lost
   const thawed = kept ? clamp(1 - (e.hpf ?? 1) / BOSS_DEF.winter.floor, 0, 1) : 0, breath = Math.sin(t * 1.6 + e.id);
   const spread = kept ? .6 : glide ? 1.22 : mark ? .82 : reel ? 1.08 + .04 * Math.sin(t * 19) : 1 + .035 * breath;
   const rim = reel ? 'rgba(196,150,255,.85)' : `rgba(${ICE},.92)`, hx = x, hy = y - r * .55;
@@ -124,10 +154,17 @@ export function drawWinterMother(g, e, t, { r }) {
   // the yoke: three arms of ice, and a hook at the end of each
   g.lineCap = 'round';
   for (const job of JOBS) {
-    const a = bearing(job), c = Math.cos(a), s = Math.sin(a);
-    g.strokeStyle = NIGHT; g.lineWidth = 8; g.beginPath(); g.moveTo(x + c * r * .3, y + s * r * .3); g.lineTo(x + c * r * .96, y + s * r * .96); g.stroke();
-    g.strokeStyle = `rgba(${ICE},.8)`; g.lineWidth = 2.2; g.beginPath(); g.moveTo(x + c * r * .3, y + s * r * .3); g.lineTo(x + c * r * .96, y + s * r * .96); g.stroke();
-    g.beginPath(); g.arc(x + c * r * .96 - s * 4, y + s * r * .96 + c * 4, 4, a - Math.PI / 2, a + Math.PI / 2); g.stroke();
+    const a = bearing(job), c = Math.cos(a), s = Math.sin(a), gone = lost.includes(job), end = gone ? .62 : .96;
+    g.strokeStyle = NIGHT; g.lineWidth = 8; g.beginPath(); g.moveTo(x + c * r * .3, y + s * r * .3); g.lineTo(x + c * r * end, y + s * r * end); g.stroke();
+    g.strokeStyle = `rgba(${ICE},.8)`; g.lineWidth = 2.2; g.beginPath(); g.moveTo(x + c * r * .3, y + s * r * .3); g.lineTo(x + c * r * end, y + s * r * end); g.stroke();
+    if (!gone) { g.beginPath(); g.arc(x + c * r * .96 - s * 4, y + s * r * .96 + c * 4, 4, a - Math.PI / 2, a + Math.PI / 2); g.stroke(); continue; }
+    /* a lamp she has lost: its arm is snapped short, and where it hung the rime is off her for good. A patch of her shows warm through it, cracked,
+       whether she is reeling or not: each lamp gone leaves one more */
+    g.beginPath(); g.moveTo(x + c * r * end - s * 5, y + s * r * end + c * 5); g.lineTo(x + c * r * (end + .1), y + s * r * (end + .1)); g.lineTo(x + c * r * end + s * 5, y + s * r * end - c * 5); g.stroke();
+    const wx = x + c * r * .44, wy = y + s * r * .44;
+    g.globalCompositeOperation = 'lighter'; glow(g, wx, wy, r * .5, WARM, .5 + .12 * Math.sin(t * 3 + a)); g.globalCompositeOperation = 'source-over';
+    g.strokeStyle = 'rgba(255,236,190,.95)'; g.lineWidth = 1.8;
+    for (let k = 0; k < 4; k++) { const b = a + (k - 1.5) * .8, l = r * (.16 + .14 * hash(e.id, 30 + k + JOBS.indexOf(job) * 4)); g.beginPath(); g.moveTo(wx, wy); g.lineTo(wx + Math.cos(b) * l * .55 - Math.sin(b) * 3, wy + Math.sin(b) * l * .55 + Math.cos(b) * 3); g.lineTo(wx + Math.cos(b) * l, wy + Math.sin(b) * l); g.stroke(); }
   }
   g.lineCap = 'butt';
   // her head: the crown, the eyes, the beak
@@ -158,16 +195,18 @@ export function drawColdLamp(g, e, t, { r }) {
   const sway = Math.sin(t * 2.2 + e.id) * 2.5, x = e.x - s * sway, y = e.y + c * sway, q = r * .82;
   g.save(); if (e.lurk) g.globalAlpha *= .55;
   g.strokeStyle = `rgba(${ICE},.75)`; g.lineWidth = 2; g.beginPath(); g.moveTo(e.x - c * (r + 5), e.y - s * (r + 5)); g.lineTo(x - c * q, y - s * q); g.stroke();   // the chain
-  g.globalCompositeOperation = 'lighter'; glow(g, x, y, r * (soft ? 3.2 : 1.8 + 1.8 * m), hue, soft ? .5 + .15 * Math.sin(t * 7) : .22 + .5 * m); g.globalCompositeOperation = 'source-over';
+  const going = soft && m < .3 ? .55 + .45 * Math.sin(t * 20) : 1;   // soft, `m` is how much of the light is still in it: it gutters before it goes hard again
+  g.globalCompositeOperation = 'lighter'; glow(g, x, y, r * (soft ? 2 + 1.2 * m : 1.8 + 1.8 * m), hue, soft ? (.5 + .15 * Math.sin(t * 7)) * going : .22 + .5 * m); g.globalCompositeOperation = 'source-over';
   const corner = k => [x + Math.cos(Math.PI / 6 + k * TAU / 6) * q, y + Math.sin(Math.PI / 6 + k * TAU / 6) * q];
   g.beginPath(); for (let k = 0; k < 6; k++) { const [px, py] = corner(k); if (k) g.lineTo(px, py); else g.moveTo(px, py); } g.closePath();
   g.fillStyle = soft ? 'rgba(74,46,18,.92)' : 'rgba(16,24,48,.94)'; g.fill(); g.strokeStyle = soft ? `rgba(${WARM},.95)` : `rgba(${ICE},.92)`; g.lineWidth = soft ? 2 : 3.2; g.lineJoin = 'round'; g.stroke(); g.lineJoin = 'miter';
   if (!soft) { g.strokeStyle = `rgba(${ICE},.45)`; g.lineWidth = 1.2; g.beginPath(); for (let k = 0; k < 3; k++) { const [px, py] = corner(k), [ox, oy] = corner(k + 3); g.moveTo(px, py); g.lineTo(ox, oy); } g.stroke(); }   // sealed with frost
   const flick = 1 + .12 * Math.sin(t * 11 + e.id);
-  g.fillStyle = `rgba(${hue},${(soft ? .95 : .6 + .4 * m).toFixed(3)})`; g.beginPath(); g.ellipse(x, y + 1, r * .2 * (1 + .7 * m) * flick, r * .34 * (1 + .5 * m) * flick, 0, 0, TAU); g.fill();
+  g.fillStyle = `rgba(${hue},${(soft ? .95 * going : .6 + .4 * m).toFixed(3)})`; g.beginPath(); g.ellipse(x, y + 1, r * .2 * (soft ? .7 + .6 * m : 1 + .7 * m) * flick, r * .34 * (soft ? .7 + .5 * m : 1 + .5 * m) * flick, 0, 0, TAU); g.fill();
   g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.arc(x, y + 2, r * .09, 0, TAU); g.fill();
   if (soft) {
     const rr = r + 9 + 2 * Math.sin(t * 8); g.strokeStyle = `rgba(255,154,192,${(.6 + .3 * Math.sin(t * 8)).toFixed(3)})`; g.lineWidth = 2.5; g.setLineDash([9, 7]); g.lineDashOffset = -t * 50; g.beginPath(); g.arc(x, y, rr, 0, TAU); g.stroke(); g.setLineDash([]);
+    g.strokeStyle = `rgba(${WARM},.9)`; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.arc(x, y, r + 16, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(m, .01, 1)); g.stroke(); g.lineCap = 'butt';   // how long it will stay soft
     for (let d = 0; d < 3; d++) { const u = (t * (.9 + d * .21) + d * .37 + e.id * .13) % 1; g.fillStyle = `rgba(${ICE},${(.85 * (1 - u)).toFixed(3)})`; g.beginPath(); g.arc(x + (d - 1) * r * .45, y + q + u * 16, 1.8, 0, TAU); g.fill(); }
   } else if (m > .2) {
     g.lineWidth = 2; for (let k = 0; k < 2; k++) { const u = (t * 1.6 + k / 2) % 1; g.strokeStyle = `rgba(${hue},${((1 - u) * m).toFixed(3)})`; g.beginPath(); g.arc(x, y, r * (1 + u * 1.7), 0, TAU); g.stroke(); }

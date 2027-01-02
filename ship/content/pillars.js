@@ -21,4 +21,4 @@ export const SIEGES = [
   { waves: [[1.5, 'spitter', 1], [2.5, 'skater', 3], [5.5, 'flurry', 6], [9, 'hunter', 2]] },
 ];
 // the last pillar is the Winter Mother herself: her brood comes for her, and keeps coming
-export const LAST_SIEGE = { waves: [[1.5, 'skater', 2], [4.5, 'flurry', 6], [8, 'skater', 3], [11, 'flurry', 5], [11.5, 'hunter', 1]], every: 13.5 };
+export const LAST_SIEGE = { waves: [[1.5, 'skater', 2], [4.5, 'flurry', 4], [8, 'skater', 2], [11, 'flurry', 4], [11.5, 'hunter', 1]], every: 13.5 };
