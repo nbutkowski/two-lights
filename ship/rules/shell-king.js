@@ -16,8 +16,8 @@ const SIDE = { brow: 0, left: -TAU / 3, right: TAU / 3 };    // where each plate
 const RIDE = 34;                                             // how far from his middle a plate rides
 const REAR = 1, SCOOP = 1, RUMBLE = 1;                       // how long each move warns: rearing before a charge, scooping before clods, the ground shaking before he comes up
 const DAZE = { block: 4.2, rock: 3, miss: 3, caught: 10 };      // how long he lies dazed: his charge blocked, run into the bark, come up under nothing, caught in his den
-const LOOSE = .8, BARE = 2;                                  // a plate stays loose this long after he is up again; dazed, he is hurt this many times over where he is bare
-const REEL = 2.2, CAP = [.4, .55, .85];                      // a plate gone: he does nothing for this long, and has at most this share of his strength, by plates left
+const LOOSE = .8, BARE = { dazed: 1.5, up: .3 };             // a plate stays loose this long after he is up again; where he is bare a shot does this much of its harm: while he lies dazed, and while he is up
+const REEL = 2.2;                                            // a plate gone: he does nothing for this long. It takes none of his strength: only a shot where he is bare does
 const TURN = 2.4;                                            // how fast he turns to face the ship: slowly enough to get behind him when a charge has missed
 const REST = [0, 1.8, 1.6, 1.4, 1.1];                        // between two moves, by how far the fight has gone: whole, one plate gone, two, none left
 const CHARGE = { speed: 540, lasts: .85, lead: .22, again: .45 }, CLOD = { speed: 240, life: 3.6, fan: .22 };
@@ -45,14 +45,14 @@ export function hitShell(st, b, e) {
   const plate = plateAt(st, e, b.x, b.y), dmg = b.dmg || 1;
   if (plate && !(plate.crack > 0)) { st.events.push({ e: 'clank', x: b.x, y: b.y }); return false; }
   if (plate) { damageEnemy(st, plate, dmg, b.x, b.y); return false; }
-  const dazed = e.crack > 0; e.crack = Math.max(e.crack, .001); damageEnemy(st, e, dmg * (dazed ? BARE : 1), b.x, b.y); if (!dazed) e.crack = 0;   // no shell there to take the edge off it
+  const dazed = e.crack > 0; e.crack = Math.max(e.crack, .001); damageEnemy(st, e, dmg * (dazed ? BARE.dazed : BARE.up), b.x, b.y); if (!dazed) e.crack = 0;   // no shell there to take the edge off it
   return true;
 }
 
-// a plate has come off: he loses a share of his strength with it, and reels
+// a plate has come off: he reels, and is bare where it was
 function plateFalls(st, e, left) {
   const D = kindOf(e);
-  e.plates = left.length; e.hp = Math.min(e.hp, D.hp * CAP[left.length]); e.mode = 'reel'; e.modeT = e.reel = REEL; e.crack = 0; e.tele = 0; e.sink = 0; e.again = null; e.dazed = false; e.vx = e.vy = 0;
+  e.plates = left.length; e.mode = 'reel'; e.modeT = e.reel = REEL; e.crack = 0; e.tele = 0; e.sink = 0; e.again = null; e.dazed = false; e.vx = e.vy = 0;
   st.shake = Math.max(st.shake, .9); st.events.push({ e: 'plate', x: e.x, y: e.y }); st.events.push({ e: 'phase', variant: e.variant, p: 1 + D.limbs.jobs.length - left.length, x: e.x, y: e.y });
   say(st, left.length ? D.lines.plate : D.lines.bare);
 }

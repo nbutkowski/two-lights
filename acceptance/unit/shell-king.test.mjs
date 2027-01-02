@@ -47,6 +47,7 @@ function hide(st, king, seconds) {
 }
 // the Warrens with every firefly aboard and nothing in the water but the Shell King: the ship in his hall, under the nest, the ring closed and his roar over
 function hall({ closed = true } = {}) {
+  Math.random = dice(17);   // the same hall every time; a test that wants other dice sets them after
   const st = newState('warrens'); for (const k of ['enemies', 'queue', 'cues', 'scene', 'events']) st[k].length = 0;
   st.waves.fill(true); st.ambientT = 1e6; st.introT = 0; st.ship.inv = 1e6; st.crew[0].station = STATION.HELM; st.bossSpawned = true;
   st.ff.forEach(f => { f.status = FIREFLY.ABOARD; });
@@ -106,7 +107,7 @@ test('the loose plate is shot off from its own side; from any other side the sho
   const whole = plate(st, 'left').hp; shoot(st, beside(king, 'left'), king, 2); assert.equal(plate(st, 'left').hp, whole - 2);
   const heard = shoot(st, beside(king, 'left'), king, whole); assert.equal(plate(st, 'left'), undefined, 'it is still on him');
   assert.ok(names(heard).includes('plate'), 'nobody heard it go'); assert.deepEqual(heard.filter(e => e.e === 'phase').map(e => e.p), [2]);
-  assert.equal(king.hp <= D.hp * .85, true, 'losing a plate cost him nothing');
+  assert.ok(king.hp > D.hp - 2, `the plate took ${D.hp - king.hp} of his strength with it: only a shot where he is bare does that`);
 });
 
 test('when a plate comes off he reels: for two seconds he makes no move, and then the next plate is the one that comes loose', () => {
@@ -116,26 +117,44 @@ test('when a plate comes off he reels: for two seconds he makes no move, and the
   run(st, 1.5); hold(king); king.crack = 99; run(st, .05); assert.ok(plate(st, 'right').crack > 0); assert.equal(plate(st, 'brow').crack, 0);
 });
 
-test('where a plate is gone he is bare: a shot there hurts him at any time, and a shot on a plate still does not', () => {
+const near = (a, b) => Math.abs(a - b) < 1e-6;
+
+test('where a plate is gone he is bare: a shot there hurts him a little at any time, and a shot on a plate still does not', () => {
   const { st, king } = hall(); Object.assign(king, middle(st)); shed(st, king, 'left'); Object.assign(king, middle(st)); hold(king);
-  const was = king.hp; shoot(st, beside(king, 'left'), king, 3); assert.equal(king.hp, was - 3);
-  shoot(st, beside(king, 'brow'), king, 3); shoot(st, beside(king, 'right'), king, 3); assert.equal(king.hp, was - 3);
+  const was = king.hp; shoot(st, beside(king, 'left'), king, 3); assert.ok(king.hp < was && king.hp > was - 1.5, `three shots took ${was - king.hp}`); const then = king.hp;
+  shoot(st, beside(king, 'brow'), king, 3); shoot(st, beside(king, 'right'), king, 3); assert.equal(king.hp, then);
 });
 
-test('dazed, he is hurt twice as much where he is bare', () => {
-  const { st, king } = hall(); Object.assign(king, middle(st)); shed(st, king, 'left'); Object.assign(king, middle(st)); hold(king); king.crack = 99; run(st, .05);
-  const was = king.hp; shoot(st, beside(king, 'left'), king, 2); assert.equal(king.hp, was - 4);
+test('dazed, he is hurt five times as much where he is bare as when he is up: the openings the crew earns are what wear him down', () => {
+  const { st, king } = hall(); Object.assign(king, middle(st)); shed(st, king, 'left'); Object.assign(king, middle(st)); hold(king);
+  const up = king.hp; shoot(st, beside(king, 'left'), king, 2); const tookUp = up - king.hp; king.crack = 99; run(st, .05);
+  const dazed = king.hp; shoot(st, beside(king, 'left'), king, 2); assert.ok(near(dazed - king.hp, tookUp * 5), `up ${tookUp}, dazed ${dazed - king.hp}`); assert.ok(dazed - king.hp >= 3);
+});
+
+test('harm done where he is bare is not lost when the next plate falls', () => {
+  const worn = hall(), fresh = hall();
+  for (const { st, king } of [worn, fresh]) { Object.assign(king, middle(st)); shed(st, king, 'left'); Object.assign(king, middle(st)); hold(king); king.crack = 99; run(st, .05); }
+  shoot(worn.st, beside(worn.king, 'left'), worn.king, 12); const before = worn.king.hp; assert.ok(before < D.hp - 10);
+  for (const { st, king } of [worn, fresh]) { king.denned = true; shed(st, king, 'right', { wait: 0 }); }
+  assert.ok(near(worn.king.hp, before), `he had ${before} and the plate falling left him ${worn.king.hp}`); assert.equal(fresh.king.hp, D.hp);
+});
+
+test('with no shell left he has half his strength or more, however hard the crew wore him down on the way', () => {
+  const { st, king } = hall(); king.denned = true;
+  for (const job of ['left', 'right', 'brow']) { Object.assign(king, middle(st)); shed(st, king, job, { wait: 0 }); Object.assign(king, middle(st)); hold(king); king.crack = 99; run(st, .05); if (job !== 'brow') shoot(st, beside(king, 'left'), king, 60); }
+  assert.equal(plates(st).length, 0); assert.ok(king.hp >= D.hp * .5 - .01, `with no shell he has ${king.hp} of ${D.hp}`); assert.ok(king.hp <= D.hp * .7);
 });
 
 test('he cannot be brought lower than the plates he has left allow', () => {
-  const { st, king } = hall(); Object.assign(king, middle(st)); shed(st, king, 'left'); Object.assign(king, middle(st)); hold(king);
+  const { st, king } = hall(); Object.assign(king, middle(st)); shed(st, king, 'left'); Object.assign(king, middle(st)); hold(king); king.crack = 99; run(st, .05);
   shoot(st, beside(king, 'left'), king, 40); assert.ok(Math.abs(king.hp - D.hp * (D.floor + (1 - D.floor) * 2 / 3)) < .01, `he is at ${king.hp}`);
 });
 
 test('with every plate on he rears and charges, and throws clods at a ship that keeps away, but never goes under the ground', () => {
-  const { st } = hall(); Math.random = dice(11);
-  const near = names(run(st, 30)); assert.ok(near.includes('rear') && near.includes('lunge')); assert.ok(!near.includes('burrow'));
-  sail(st, { x: st.arena.x - 500, y: st.arena.y }); const far = names(run(st, 30)); assert.ok(far.includes('scoop'), 'he throws nothing'); assert.ok(!far.includes('burrow'));
+  Math.random = dice(11); const { st, king } = hall();
+  const close = names(run(st, 30)); assert.ok(close.includes('rear') && close.includes('lunge')); assert.ok(!close.includes('burrow'));
+  sail(st, { x: st.arena.x - 500, y: st.arena.y }); Object.assign(king, { x: st.arena.x + 300, y: st.arena.y + 150, mode: '', cool: .1, again: null, stun: 0 });   // he is across the hall, with nothing between
+  const far = names(run(st, 30)); assert.ok(far.includes('scoop'), 'he throws nothing'); assert.ok(!far.includes('burrow'));
 });
 
 test('whole, he does not go under the ground even for a ship that hides from him behind a pillar, and he does not charge what he cannot see', () => {
@@ -260,10 +279,9 @@ test('he comes out of his den with a charge, and after that charges twice runnin
 });
 
 test('with no plate left every side of him is bare', () => {
-  const { st, king } = hall(); for (const job of ['left', 'right', 'brow']) shed(st, king, job, { wait: job === 'right' ? 0 : 3 });
-  run(st, 3); Object.assign(king, middle(st)); hold(king); assert.equal(plates(st).length, 0);
-  for (const job of ['left', 'right', 'brow']) { const was = king.hp; shoot(st, beside(king, job), king, 2); assert.equal(king.hp, was - 2, `his ${job} is not bare`); }
-  assert.ok(king.hp <= D.hp * .4, `with no shell he still has ${king.hp} of ${D.hp}`);
+  const { st, king } = hall(); king.denned = true; for (const job of ['left', 'right', 'brow']) shed(st, king, job);
+  Object.assign(king, middle(st)); hold(king); assert.equal(plates(st).length, 0);
+  for (const job of ['left', 'right', 'brow']) { const was = king.hp; shoot(st, beside(king, job), king, 2); assert.ok(king.hp < was, `his ${job} is not bare`); }
 });
 
 test('every dangerous move warns for a second or more, and each has a warning of its own', () => {
