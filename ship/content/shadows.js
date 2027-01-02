@@ -47,7 +47,7 @@ export const ETYPES = {
    wounded, desperate   the share of its strength at which it changes              unstuck  how it gets to a ship it cannot reach: 'burrow', 'blink'
    blinkTo    how near the ship it steps out of the dark                            flees    the share of its strength at which it runs rather than dies
    slips      held still for more than a second, against the bark by the shield or by anything else, it slips into the dark and steps out somewhere else
-   heart      at the end a heart is left, for the lantern to be carried into        ending   the phase its fall brings instead of an open nest, and how long that lasts
+   heart      at the end a heart is left, for the lantern to be carried into        ending   the phase its fall brings instead of an open nest and a gem, and how long that lasts
    limbs      the shadows that stand round it and are shot off one by one: which, the job of each, how far out. `layered`: they are on it, one over another, and only the outermost can be struck
    floor      the share of its strength that is left for when its limbs are gone: each limb lost frees an equal share of the rest
    turns      how fast it turns the water round itself at the last            maw      shut, soft: how much of a shot gets through it shut, and while it reels

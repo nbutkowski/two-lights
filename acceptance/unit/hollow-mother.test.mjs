@@ -356,7 +356,7 @@ const eatsAt = (st, m) => { for (const e of [m, ...sacs(st)]) { e.burn = 3; e.ba
 test('fire and barbs reach no further than a shot does: under her wings they do nothing to her or to a sac, whole or with no sac left, not even while a swoop that landed has her staggered', () => {
   for (const gone of [[], JOBS]) {
     const { st, m } = ground(); for (const job of gone) burst(st, m, job); st.ship.inv = 0; const all = [m, ...sacs(st)], was = all.map(e => e.hp), low = was.slice(); let hurts = 0;
-    run(st, 16, { each: events => { quiet(st); m.mawOpen = Math.min(m.mawOpen, .5); if (!(m.stun > 0)) eatsAt(st, m);   // (staggered, nothing new is laid on her: what was on her is what is asked about)
+    run(st, 16, { each: events => { quiet(st); m.mawOpen = Math.min(m.mawOpen, .5); eatsAt(st, m);   // staggered or crying out, too: fire newly laid on her then takes nothing either
       hurts += events.filter(e => e.e === 'hurt').length; assert.equal(wingsOpen(m), false); all.forEach((e, k) => { low[k] = Math.min(low[k], e.hp); }); } });
     assert.ok(hurts > 0 || !gone.length, 'no swoop landed'); assert.deepEqual(low, was, `with ${3 - gone.length} sacs, something under her wings was eaten at`); assert.equal(st.bossDead, false);
   }

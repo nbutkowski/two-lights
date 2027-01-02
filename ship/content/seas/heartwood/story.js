@@ -5,6 +5,7 @@ export const LINES = {
   f5: ['pip', "She was hiding right in its halls. Brave little thing. Or lost. Brave sounds better."],
   all5: ['dark', "Enough. Come to me, lanterns. We finish where it began."],
   boss_dark2: ['keeper', "This is it, my loves. Whatever you do in there, do it together."],
+  dark2worn: ['keeper', "Look what it's wearing. The Shell King's shell. The Siren Mother's maw. The bars it shut the lights behind."],
   dark2p2: ['dark', "Keep it. It was never mine."], dark2p2b: ['robin', "Then we'll have the rest off you too."],
   dark2p3: ['keeper', "That's the last thing it took. There's only the dark left now. Hold on. It's almost spent."],
   heart1: ['keeper', "Stop shooting. Stop. Look. There's a heart in there, and it's one of ours."],
@@ -17,7 +18,7 @@ export const LINES = {
 export const STORY = {
   after: 'finale',
   start: [[3.7, ['w5a', 'w5b', 'w5c', 'w5d']]], first: 'f5', all: 'all5',
-  guardian: [[1.2, 'boss_dark2']], heart: [[1.7, ['heart1', 'heart2', 'heart3']]],
+  guardian: [[1.2, 'boss_dark2'], [6, 'dark2worn']], heart: [[1.7, ['heart1', 'heart2', 'heart3']]],
   victory: [[1, ['win1', 'win2']], [3.5, ['win3']], [4, ['win4', 'win5']]],
 };
 
