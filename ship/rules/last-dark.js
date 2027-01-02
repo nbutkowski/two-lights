@@ -7,7 +7,8 @@
    With nothing left to wear it has only what was always its own: fans of five, wisps, and the dark to step through. */
 import { adiff, clamp, dist, rnd } from '../../engine/math.js';
 import { kindOf } from '../content/shadows.js';
-import { LIGHT_MAX, SHIP_R } from '../content/tuning.js';
+import { helmProfile } from '../content/gems.js';
+import { LIGHT_MAX, SHIP_R, STATION } from '../content/tuning.js';
 import { floorOf, hurtShip, limbsOf, seek, spawnEnemy } from './combat.js';
 import { los, solidAt } from './sea.js';
 import { cue, say } from './story.js';
@@ -23,6 +24,10 @@ const BARS = { first: 1, rattle: 1.05, guards: 2, open: 5.5, share: 7, spit: 4 }
 // bare: how often it throws a fan and of how many, how many wisps it keeps, and how much it takes in a breath before it steps into the dark, and how long before it will again
 const BARE = { spit: 2.1, fan: 5, wisps: 3, stung: 10, breath: 1.5, again: 5 };
 const SPIT = { glow: 1, speed: 190, spread: .3, life: 4.5 };   // its mouth glows this long before it spits
+// the heart: how long the lantern has to be held in it and in how small a ring; how long a breath gathers, and how long it rests between them, at first and once the heart is part full;
+// how near the ship has to be for the breath to gather off its hull, how far out the motes gather, how many and how far apart, how fast they creep and then fly; how fast its breath carries
+// a ship nobody steers and from how near; how fast the heart empties with the lantern out of it, and how hard a mote that gets through throws the ship back
+const HEART = { hold: 3.5, ring: .6, gather: 1.15, rest: .7, quick: .3, near: 90, out: 150, motes: 5, apart: .13, creep: 6, speed: 215, wind: 55, reach: 230, drain: 1.5, knock: 240 };
 
 const outermost = left => left[left.length - 1];
 // the guards it let out from behind the bars that are still flying
@@ -184,6 +189,55 @@ function keepIn(st, e) {
   const lim = A.r - e.r, d = dist(e.x, e.y, A.x, A.y); if (d <= lim) return;
   const nx = (e.x - A.x) / d, ny = (e.y - A.y) / d, out = e.vx * nx + e.vy * ny;
   e.x = A.x + nx * lim; e.y = A.y + ny * lim; if (out > 0) { e.vx -= out * nx; e.vy -= out * ny; }
+}
+
+/* Its breath. Motes gather on one side for a second, and then blow at the lantern together. From far off they come from the heart. Once the lantern is in the heart, or close to it,
+   they gather off the side of the ship the shield is not on, and keep to that side of the hull however the ship turns: a shield left where it was stops none of them,
+   and only a hand that turns it to them while they gather takes them all. Says whether a mote got through to the lantern */
+function breathes(st, e, { dt, ship, arc }) {
+  const g = e.gust, d = dist(e.x, e.y, ship.x, ship.y) || 1; let through = false;
+  if (!g) {
+    e.cool -= dt; if (e.cool > 0) return false;
+    const hull = d < HEART.near, from = hull ? ship : e, a = hull ? ship.shieldA + Math.PI + rnd(-.7, .7) : Math.atan2(ship.y - e.y, ship.x - e.x) + rnd(-.5, .5), motes = [];
+    for (let k = 0; k < HEART.motes; k++) {
+      const b = a + (k - (HEART.motes - 1) / 2) * HEART.apart, x = from.x + Math.cos(b) * HEART.out, y = from.y + Math.sin(b) * HEART.out, to = Math.atan2(ship.y - y, ship.x - x);
+      motes.push({ id: st.nextId++, x, y, vx: Math.cos(to) * HEART.creep, vy: Math.sin(to) * HEART.creep, life: HEART.gather + 4, off: b - ship.a }); st.blobs.push(motes[k]);
+    }
+    e.gust = { t: HEART.gather, out: HEART.out, hull, motes }; st.events.push({ e: 'gather', x: e.x, y: e.y });
+    return false;
+  }
+  const was = g.t; g.t -= dt;
+  if (was > 0 && g.t <= 0) { st.events.push({ e: 'spit', x: e.x, y: e.y }); if (!g.hull) for (const b of g.motes) { const to = Math.atan2(ship.y - b.y, ship.x - b.x); b.vx = Math.cos(to) * HEART.speed; b.vy = Math.sin(to) * HEART.speed; } }
+  // a mote that is gone after it blew ended on the shield, or on the lantern
+  for (const b of g.motes.filter(m => !st.blobs.includes(m))) {
+    g.motes.splice(g.motes.indexOf(b), 1);
+    if (g.t <= 0 && dist(b.x, b.y, ship.x, ship.y) < SHIP_R + 40 && Math.abs(adiff(Math.atan2(b.y - ship.y, b.x - ship.x), ship.shieldA)) > arc / 2) through = true;
+  }
+  if (g.hull) {
+    // off the hull: each keeps its own place round the ship, and comes in along it
+    const speed = g.t > 0 ? HEART.creep : HEART.speed; g.out -= speed * dt;
+    for (const b of g.motes) { const a = ship.a + b.off; Object.assign(b, { x: ship.x + Math.cos(a) * g.out, y: ship.y + Math.sin(a) * g.out, vx: -Math.cos(a) * speed, vy: -Math.sin(a) * speed }); }
+    if (d > HEART.reach) { for (const b of g.motes) st.blobs.splice(st.blobs.indexOf(b), 1); g.motes.length = 0; }   // the ship is gone from the heart: its breath does not follow
+  }
+  if (!g.motes.length) { e.gust = null; e.cool = e.heartT > 1.5 ? HEART.quick : HEART.rest; }
+  // and the breath pushes the ship out from the heart, as hard whatever helm it has, so a ship nobody steers does not stay
+  if (d < HEART.reach) {
+    const push = HEART.wind * helmProfile(st.gems[STATION.HELM]).drag * dt + (through ? HEART.knock : 0), ux = d > 4 ? (ship.x - e.x) / d : Math.cos(ship.shieldA), uy = d > 4 ? (ship.y - e.y) / d : Math.sin(ship.shieldA);
+    ship.vx += ux * push; ship.vy += uy * push;
+  }
+  return through;
+}
+
+/* The heart that is left when its strength is gone. It comes to rest in the middle of the crown, and has nothing left but its breath.
+   The lantern has to be carried into it and held there while the heart fills, and that takes two: one to fly it in against the breath, one to keep the breath off it with the shield.
+   A mote that gets through costs a light, throws the ship back, and the heart has to be filled again from the start */
+export function heartMind(st, e, go, near) {
+  const { dt, ship } = near, A = st.arena;
+  go.tx = go.ty = 0; go.lock = true; e.vx = e.vy = 0; e.roar = Math.max(0, e.roar - dt); e.mouth = .35 + .25 * Math.sin(st.time * 4); e.tele = 0; e.bare = false;
+  if (A && st.arenaClosed) { const k = Math.min(1, dt * 4); e.x += (A.x - e.x) * k; e.y += (A.y - e.y) * k; }   // where there is water all round it
+  const through = breathes(st, e, near), inside = dist(e.x, e.y, ship.x, ship.y) < e.r * HEART.ring;
+  e.heartT = through ? 0 : inside ? e.heartT + dt : Math.max(0, e.heartT - dt * HEART.drain);
+  if (e.heartT >= HEART.hold) { e.hp = 0; e.faded = true; st.blobs.length = 0; st.events.push({ e: 'heart', x: e.x, y: e.y }); }   // it does not burst: it is lit
 }
 
 export function lastDarkMind(st, e, go, near) {

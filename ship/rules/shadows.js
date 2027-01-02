@@ -22,7 +22,7 @@ function shadowFalls(st, e, i) {
   if (e.hp <= 0 && kindOf(e).heart && !e.heart) {
     // the last of its strength is gone, and what is left is a heart, and the heart is someone: the lantern has to be carried in
     e.heart = 1; e.hp = 1; e.mode = 'heart'; e.heartT = 0; e.exposed = 0; e.burn = e.barb = 0; e.roar = 1.1; e.tele = 0; e.cool = 2.5; e.vx = e.vy = 0; st.shake = 1; st.blobs.length = 0;
-    st.enemies.forEach(z => { if (z !== e && z.type !== 'hunter') z.hp = 0; });
+    st.enemies.forEach(z => { if (z !== e) z.hp = 0; });
     st.events.push({ e: 'bossheart', x: e.x, y: e.y }); cueStory(st, 'heart'); return true;
   }
   if (e.hp <= 0) {

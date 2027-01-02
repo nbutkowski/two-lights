@@ -1,7 +1,7 @@
 /* What the guardians do. They take the same four things as the minds of other shadows. */
-import { TAU, dist } from '../../engine/math.js';
+import { dist } from '../../engine/math.js';
 import { kindOf } from '../content/shadows.js';
-import { bossSpot, spawnEnemy } from './combat.js';
+import { bossSpot } from './combat.js';
 import { hollowMotherMind } from './hollow-mother.js';
 import { lastDarkMind } from './last-dark.js';
 import { los } from './sea.js';
@@ -12,20 +12,6 @@ import { winterMind } from './winter-mother.js';
 
 export function guardianAsleep(st, e, go) {
   go.tx = go.ty = 0; go.lock = true; e.tele = 0; e.vx = e.vy = 0; e.mouth = .1 + .05 * Math.sin(st.time * 1.5);
-}
-
-export function guardianHeart(st, e, go, { dt, ship }) {
-  // the heart is open: it stands still and throws everything it has inward. The ship must sit in the heart while the shield takes it
-  go.tx = go.ty = 0; go.lock = true; e.roar = Math.max(0, e.roar - dt); e.mouth = .35 + .25 * Math.sin(st.time * 4); e.tele = 0;
-  const inside = go.d < e.r * .6; e.heartT = inside ? e.heartT + dt : Math.max(0, e.heartT - dt * .5);
-  e.cool -= dt;
-  if (e.cool <= 0) {
-    e.cool = e.heartT > 1.5 ? .85 : 1.15;
-    for (let k = 0; k < 5; k++) { const a = Math.random() * TAU, sx = e.x + Math.cos(a) * e.r * 1.7, sy = e.y + Math.sin(a) * e.r * 1.7, ang = Math.atan2(ship.y - sy, ship.x - sx); st.blobs.push({ id: st.nextId++, x: sx, y: sy, vx: Math.cos(ang) * 190, vy: Math.sin(ang) * 190, life: 4 }); }
-    st.events.push({ e: 'spit', x: e.x, y: e.y });
-    if (st.enemies.filter(z => z.type === 'hunter').length < 3) { const a = Math.random() * TAU; spawnEnemy(st, 'hunter', e.x + Math.cos(a) * 320, e.y + Math.sin(a) * 320); }
-  }
-  if (e.heartT >= 3.5) { e.hp = 0; e.faded = true; st.events.push({ e: 'heart', x: e.x, y: e.y }); }   // it does not burst: it is lit
 }
 
 export function guardianRoar(st, e, go, { dt }) {

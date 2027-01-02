@@ -260,17 +260,100 @@ test('reeling, it does not slip away from a crew that has it in a corner', () =>
   run(st, 2.5, { each: () => { st.ship.shieldA = -Math.PI * .75; assert.notEqual(dark.mode, 'blink'); } });
 });
 
-test('spent, it leaves a heart: the lantern carried in and held there ends it, and the story', () => {
-  const { st, dark } = crown({ off: ['shell', 'maw', 'bars'] }); dark.hp = 0; const heard = names(run(st, .1));
-  assert.ok(heard.includes('bossheart')); assert.equal(dark.mode, 'heart'); assert.equal(st.bossDead, false);
-  sail(st, { x: dark.x, y: dark.y }); run(st, 4, { each: () => st.phase === 'play' }); assert.equal(st.phase, 'victory'); assert.equal(st.bossDead, true);
-});
-
-// the heart is open, with the ship well away from it
+// the heart is open and has come to rest, with the ship held well away from it
 function heartOpen(opts) {
   const made = crown({ off: ['shell', 'maw', 'bars'], ...opts }), { st, dark } = made; dark.hp = 0; run(st, .1); assert.equal(dark.mode, 'heart');
-  sail(st, { x: dark.x, y: dark.y + 250 }); return made;
+  sail(st, { x: st.arena.x, y: st.arena.y + 400 }); run(st, 1.2); dark.cool = 1; return made;
 }
+// the lantern held in the middle of the heart, whatever blows. `shield`: turned to the breath as it gathers, or left as it is. Stops when the sea is no longer in play
+function heldIn(st, dark, seconds, { shield = false, each } = {}) {
+  sail(st, { x: dark.x, y: dark.y });
+  return run(st, seconds, { each: events => { const mote = st.blobs[0]; if (shield && mote) st.ship.shieldA = Math.atan2(mote.y - st.ship.y, mote.x - st.ship.x); if (each) each(events); return st.phase === 'play'; } });
+}
+// two hands at the heart for real: one flies the lantern in and holds it there; the other, if there is one, turns the shield to the breath as it gathers
+function carriedIn(st, dark, seconds, { shield = true } = {}) {
+  st.ship.inv = 0; st.crew[0].station = STATION.HELM; st.crew[1].station = shield ? STATION.SHIELD : -1; st.crew[1].travel = 0; const heard = [];
+  for (let i = 0; i < seconds * 60 && st.phase === 'play'; i++) {
+    const d = apart(dark, st.ship), push = Math.min(1, d / 40), helm = d > 3 ? { x: (dark.x - st.ship.x) / d * push, y: (dark.y - st.ship.y) / d * push, h: 0, d: 0 } : still;
+    const mote = st.blobs[0], turn = shield && mote ? { x: mote.x - st.ship.x, y: mote.y - st.ship.y, h: 0, d: 0 } : still;
+    step(st, [helm, turn], DT); st.scene.length = 0; heard.push(...st.events); st.events.length = 0;
+  }
+  return heard;
+}
+const bearing = (from, to) => Math.atan2(to.y - from.y, to.x - from.x), turnOf = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+
+test('spent, it leaves a heart in the middle of the crown, and everything else of the Dark goes with its strength: no guard flies on, and none comes', () => {
+  const { st, dark } = crown({ off: ['shell', 'maw'] }); run(st, 8, { each: () => of(st, 'hunter').length < 2 }); assert.equal(of(st, 'hunter').length, 2);
+  dark.hp = 0; const heard = names(run(st, .1)); assert.ok(heard.includes('bossheart')); assert.equal(dark.mode, 'heart'); assert.equal(st.bossDead, false);
+  sail(st, { x: st.arena.x, y: st.arena.y + 400 }); run(st, 1.5);
+  assert.deepEqual(st.enemies.map(e => e.type), ['boss']); assert.ok(apart(dark, st.arena) < 6, `it came to rest ${apart(dark, st.arena).toFixed(0)} from the middle`);
+  run(st, 12, { each: () => assert.deepEqual(st.enemies.map(e => e.type), ['boss']) });
+});
+
+test('its breath gathers for a second on one side before it blows: five motes hang there, then come at the lantern together', () => {
+  const { st, dark } = heartOpen(); let gathered = null, blown = null, struck = null, clock = 0, hung = [];
+  heldIn(st, dark, 6, { each: events => {
+    clock += DT; const e = names(events);
+    if (e.includes('gather') && gathered === null) { gathered = clock; hung = st.blobs.map(b => ({ b, x: b.x, y: b.y })); }
+    if (gathered !== null && blown === null && e.includes('spit')) { blown = clock; for (const h of hung) assert.ok(apart(h, h.b) < 15, 'a mote did not hang where it gathered'); }
+    if (blown !== null && struck === null && st.blobs.some(b => apart(b, st.ship) < 60)) struck = clock;
+  } });
+  assert.ok(gathered !== null && blown !== null && struck !== null, 'it never blew'); assert.equal(hung.length, 5);
+  for (const h of hung) { assert.ok(apart(h, st.ship) > 120, 'a mote gathered on top of the lantern'); assert.ok(turnOf(bearing(st.ship, h), bearing(st.ship, hung[2])) < .45, 'the motes did not gather on one side'); }
+  assert.ok(blown - gathered >= 1 && blown - gathered <= 1.5, `it gathered for ${(blown - gathered).toFixed(2)}s`); assert.ok(struck - gathered >= 1.4, `it was on the lantern ${(struck - gathered).toFixed(2)}s after it began to gather`);
+});
+
+test('it blows from the side the shield is not on: a shield left where it was stops none of it, and each breath that gets through costs a light and starts the heart again', () => {
+  for (const left of [0, 2, -2.4]) {
+    const { st, dark } = heartOpen(); st.ship.inv = 0; st.ship.shieldA = left; let most = 0, after = null;
+    const heard = names(heldIn(st, dark, 14, { each: events => { most = Math.max(most, dark.heartT); if (names(events).includes('hurt')) after = 0; else if (after === 0) { after = dark.heartT; } st.ship.light = 5; } }));
+    assert.equal(st.phase, 'play', 'the heart was filled with nobody at the shield'); assert.ok(!heard.includes('block'), 'the shield, left where it was, stopped some');
+    assert.ok(heard.filter(e => e === 'hurt').length >= 4, 'the breath hardly touched the lantern'); assert.ok(most < 3, `the heart got to ${most.toFixed(1)}s`); assert.ok(after !== null && after < .1, 'a breath got through and the heart went on filling');
+  }
+});
+
+test('a shield turned to the breath while it gathers takes all of it: the lantern is not hurt, and the heart fills', () => {
+  const { st, dark } = heartOpen(); st.ship.inv = 0;
+  const heard = names(heldIn(st, dark, 8, { shield: true }));
+  assert.equal(st.phase, 'victory'); assert.equal(st.stats.hurt, 0); assert.ok(heard.filter(e => e === 'block').length >= 5, 'nothing was blown at the shield');
+});
+
+test('the breath carries a ship nobody steers out of the heart', () => {
+  const { st, dark } = heartOpen(); sail(st, { x: dark.x, y: dark.y }); st.crew[0].station = -1;
+  run(st, 5, { drift: true }); assert.ok(apart(dark, st.ship) > dark.r * .6 + 20, `it lay ${apart(dark, st.ship).toFixed(0)} from the middle`); assert.ok(dark.heartT < 1); assert.equal(st.phase, 'play');
+});
+
+test('the heart takes two: one alone at the helm never fills it, and with a second hand at the shield it is full in seconds with the lantern unhurt', () => {
+  const alone = heartOpen(); carriedIn(alone.st, alone.dark, 40, { shield: false }); assert.equal(alone.st.phase, 'play', 'one alone filled the heart');
+  const pair = heartOpen(), heard = names(carriedIn(pair.st, pair.dark, 15)); assert.equal(pair.st.phase, 'victory'); assert.equal(pair.st.stats.hurt, 0); assert.ok(heard.includes('block'));
+});
+
+test('a ship that goes dark at the heart wakes at the edge of the crown and finds the heart still open: nothing the Dark wore comes back', () => {
+  const { st, dark } = heartOpen(); st.ship.inv = 0; st.ship.light = 0; const said = [];
+  const heard = run(st, .05, { drift: true, each: events => { said.push(...events.filter(e => e.e === 'say').map(e => e.id)); } });
+  assert.deepEqual(heard.filter(e => e.e === 'dark').map(e => e.ring), [2]); assert.ok(!said.includes('gate_again'), 'the crew was told it was whole again');
+  assert.equal(st.enemies.find(e => e.type === 'boss'), dark); assert.equal(dark.mode, 'heart'); assert.equal(dark.heartT, 0); assert.equal(colds(st).length, 0); assert.equal(st.arenaClosed, true);
+  assert.ok(!solidAt(st, st.ship.x, st.ship.y)); assert.ok(apart(st.ship, st.arena) <= st.arena.r, 'it woke outside the ring'); assert.equal(st.ship.light, 5);
+  carriedIn(st, dark, 20); assert.equal(st.phase, 'victory');
+});
+
+test('a copilot beside a player who flies the lantern in goes to the shield and keeps the breath off', () => {
+  const { st, dark } = heartOpen(); st.ship.inv = 0; st.crew[0].station = STATION.HELM; st.crew[1].station = STATION.FRONT_LIGHT; st.crew[1].travel = 0; copilot.reset();
+  for (let i = 0; i < 45 * 60 && st.phase === 'play'; i++) {
+    const d = apart(dark, st.ship), push = Math.min(1, d / 40), two = copilot.update(st, DT);
+    step(st, [d > 3 ? { x: (dark.x - st.ship.x) / d * push, y: (dark.y - st.ship.y) / d * push, h: 0, d: 0 } : still, { ...two, h: 1, d: 0 }], DT); st.scene.length = 0; st.events.length = 0;
+  }
+  assert.equal(st.phase, 'victory', `the heart was not filled: the copilot was at station ${st.crew[1].station}`); assert.ok(st.stats.dark === 0);
+});
+
+test('a copilot takes the helm for a player at the shield, carries the lantern in and holds it there', () => {
+  const { st, dark } = heartOpen(); st.ship.inv = 0; st.crew[0].station = STATION.SHIELD; st.crew[1].station = STATION.FRONT_LIGHT; st.crew[1].travel = 0; copilot.reset();
+  for (let i = 0; i < 45 * 60 && st.phase === 'play'; i++) {
+    const mote = st.blobs[0], two = copilot.update(st, DT);
+    step(st, [mote ? { x: mote.x - st.ship.x, y: mote.y - st.ship.y, h: 0, d: 0 } : still, { ...two, h: 1, d: 0 }], DT); st.scene.length = 0; st.events.length = 0;
+  }
+  assert.equal(st.phase, 'victory', `the heart was not filled: the ship lay ${apart(dark, st.ship).toFixed(0)} from it`); assert.ok(st.stats.dark === 0);
+});
 
 test('a shot that leaves fire in the heart ends nothing: from far off the crew cannot burn it out, with fire or with barbs', () => {
   const { st, dark } = heartOpen(), d = apart(dark, st.ship);
@@ -287,8 +370,8 @@ test('what was burning it when its strength went does not burn on in the heart',
 });
 
 test('when the heart is full there is the ending and nothing else: no word of a nest, no gem, no pop, and nothing of the Dark left standing', () => {
-  const { st, dark } = heartOpen(); sail(st, { x: dark.x, y: dark.y });
-  const said = [], heard = run(st, 6, { each: events => { said.push(...events.filter(e => e.e === 'say').map(e => e.id)); return st.phase === 'play'; } });
+  const { st, dark } = heartOpen(), said = [];
+  const heard = heldIn(st, dark, 8, { shield: true, each: events => { said.push(...events.filter(e => e.e === 'say').map(e => e.id)); } });
   assert.equal(st.phase, 'victory'); assert.ok(names(heard).includes('bossdead'));
   for (const wrong of ['nest', 'gem', 'pop', 'complete']) assert.ok(!names(heard).includes(wrong), `"${wrong}" was heard over the ending`);
   assert.ok(!said.includes('nest'), 'the Keeper said the nest was open'); assert.equal(st.nestOpen, false); assert.equal(st.drops.length + st.hold.length, 0, 'a gem fell');

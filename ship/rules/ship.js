@@ -162,15 +162,16 @@ function regenLight(st, dt) {
 
 export function goDark(st, { ship }) {
   if (ship.light <= 0) {
-    const inRing = st.arena && st.arenaClosed && !st.bossDead;
-    st.events.push({ e: 'dark', ring: inRing ? 1 : 0 }); st.stats.dark++; if (inRing) say(st, 'gate_again'); else if (!st.dark1) { st.dark1 = true; say(st, 'dark_first'); }
+    const inRing = st.arena && st.arenaClosed && !st.bossDead, heart = inRing && st.enemies.find(e => e.heart);   // a heart that is open stays open, and nothing it wore comes back
+    st.events.push({ e: 'dark', ring: heart ? 2 : inRing ? 1 : 0 }); st.stats.dark++; if (inRing) { if (!heart) say(st, 'gate_again'); } else if (!st.dark1) { st.dark1 = true; say(st, 'dark_first'); }
     if (inRing) { const A = st.arena, ok = !solidAt(st, A.ex, A.ey); ship.x = ok ? A.ex : A.x; ship.y = ok ? A.ey : A.y; } else { ship.x = st.cp.x; ship.y = st.cp.y; }
     ship.vx = ship.vy = 0; ship.light = LIGHT_MAX; ship.inv = 2.5; ship.regen = 0;
     st.blobs.length = 0; st.bullets.length = 0; st.queue.length = 0; st.chunks.length = 0; st.slime.length = 0; st.webs.length = 0; st.torches.length = 0; ship.drone = null; ship.mass = 0; ship.dash = 0;
     st.enemies = st.enemies.filter(e => STATIC[e.type] || (e.type === 'magpie' && st.ff.some(f => f.status === FIREFLY.STOLEN && f.by === e.id)));
     st.enemies.forEach(e => { if (STATIC[e.type]) { e.x = e.sx; e.y = e.sy; e.vx = e.vy = 0; e.tx = undefined; if (e.type === 'boss') { e.mode = ''; e.exposed = 0; } Object.assign(e, kindOf(e).rests); } });
     st.ambientT = 10;
-    if (inRing) { const was = st.enemies.find(e => e.type === 'boss'); st.enemies = st.enemies.filter(e => e.type !== 'boss' && e.of === undefined); const now = riseBoss(st, was || true); if (was) st.ff.forEach(f => { if (f.status === FIREFLY.STOLEN && f.by === was.id) f.by = now.id; }); }   // the scenario is strung again: the guardian back in the nest, the ring open
+    if (heart) Object.assign(heart, { mode: 'heart', heartT: 0, gust: null, cool: 2 });
+    else if (inRing) { const was = st.enemies.find(e => e.type === 'boss'); st.enemies = st.enemies.filter(e => e.type !== 'boss' && e.of === undefined); const now = riseBoss(st, was || true); if (was) st.ff.forEach(f => { if (f.status === FIREFLY.STOLEN && f.by === was.id) f.by = now.id; }); }   // the scenario is strung again: the guardian back in the nest, the ring open
   }
 }
 
