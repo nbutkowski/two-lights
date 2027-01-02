@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOSS_DEF } from '../../ship/content/shadows.js';
-import { CELL, FIREFLY, STATION } from '../../ship/content/tuning.js';
+import { CELL, FIREFLY, SHIP_MAX, STATION } from '../../ship/content/tuning.js';
 import { riseBoss } from '../../ship/rules/combat.js';
 import { copilot } from '../../ship/rules/copilot.js';
 import { solidAt } from '../../ship/rules/sea.js';
@@ -302,20 +302,39 @@ test('every dangerous move warns for a second or more, and each has a warning of
   assert.deepEqual(short, []);
 });
 
-test('with no shell left, when he does everything twice running, the second of each pair warns as long as the first', () => {
-  const { st, king } = hall(); Math.random = dice(5); king.denned = true;   // his den is behind him
-  for (const job of ['left', 'right', 'brow']) shed(st, king, job);
-  const last = {}, short = [], times = { lunge: [], erupt: [] };
+// he is about to come up, so far to the right of the ship, which got clear in time
+const aboutToComeUp = (st, king, off = 210) => Object.assign(king, { x: st.ship.x + off, y: st.ship.y, mode: 'rumble', modeT: .1, sink: 1, aimed: true, stun: 0, cool: 9 });
+const bare = () => { const { st, king } = hall(); king.denned = true; for (const job of ['left', 'right', 'brow']) shed(st, king, job); sail(st, middle(st)); return { st, king }; };
+
+test('with no shell left the ground comes up with him: each time he comes up he throws clods at the ship, faster than it can fly; with a plate on he throws none', () => {
+  const { st, king } = bare(); st.blobs.length = 0; aboutToComeUp(st, king);
+  const heard = names(run(st, .2)); assert.ok(heard.includes('erupt')); assert.ok(st.blobs.length >= 5, `${st.blobs.length} clods`);
+  for (const c of st.blobs) { assert.ok(Math.hypot(c.vx, c.vy) > SHIP_MAX + 80, 'a ship can fly away from them'); assert.ok(c.vx < 0, 'they are not thrown at the ship'); }
+  const plated = hall(); shed(plated.st, plated.king, 'left'); sail(plated.st, middle(plated.st)); plated.st.blobs.length = 0; aboutToComeUp(plated.st, plated.king);
+  assert.ok(names(run(plated.st, .2)).includes('erupt')); assert.equal(plated.st.blobs.length, 0, 'with a plate still on he threw clods as he came up');
+});
+
+test('those clods are stopped by a shield turned to where he came up, and not by one left pointing the other way', () => {
+  const turned = bare(), away = bare();
+  for (const [{ st, king }, shieldA] of [[turned, 0], [away, Math.PI]]) { st.blobs.length = 0; st.ship.inv = 0; st.ship.shieldA = shieldA; aboutToComeUp(st, king); king.stun = 0; }
+  const had = turned.st.ship.light, heard = names(run(turned.st, 1.5)); assert.equal(turned.st.ship.light, had, 'the shield did not stop them'); assert.ok(heard.includes('block'));
+  run(away.st, 1.5); assert.ok(away.st.ship.light < had, 'they missed a ship that stood still with its shield turned away');
+});
+
+test('with no shell left he does everything twice running, turn and turn about: up from under the ground first, then a charge, and the second of each pair warns as long as the first', () => {
+  const { st, king } = bare(); Math.random = dice(5);
+  const last = {}, short = [], times = { lunge: [], erupt: [] }, order = [];
   const watch = ev => { for (const e of ev) {
     if (e.e === 'rear' || e.e === 'scoop' || e.e === 'rumble') last[e.e] = st.time;
     const warned = { lunge: 'rear', spit: 'scoop', erupt: 'rumble' }[e.e]; if (warned && st.time - (last[warned] ?? -9) < .99) short.push(`${e.e} ${(st.time - last[warned]).toFixed(2)} s after ${warned}`);
-    if (times[e.e]) times[e.e].push(st.time);
+    if (times[e.e]) { times[e.e].push(st.time); order.push(e.e); }
   } };
   for (let k = 0; k < 600; k++) {   // he is kept from falling; the ship stands in the open floor, and steps out of the way of each charge
-    king.hp = D.hp * .4; sail(st, king.mode === 'charge' ? { x: king.x - king.dvy * 220, y: king.y + king.dvx * 220 } : middle(st)); run(st, .1, { each: watch });
+    king.hp = D.hp * .5; sail(st, king.mode === 'charge' ? { x: king.x - king.dvy * 220, y: king.y + king.dvx * 220 } : middle(st)); run(st, .1, { each: watch });
   }
-  assert.deepEqual(short, []);
-  for (const move of ['lunge', 'erupt']) assert.ok(times[move].slice(1).some((t, i) => t - times[move][i] < 3.2), `he never came to the ${move} twice running`);
+  assert.deepEqual(short, []); assert.equal(order[0], 'erupt', 'the first thing he did with no shell was not to go under');
+  for (const move of ['lunge', 'erupt']) assert.ok(times[move].slice(1).some((t, i) => t - times[move][i] < 3.8), `he never came to the ${move} twice running`);
+  assert.ok(!order.join(' ').includes('lunge lunge lunge'), 'he charged three times running'); assert.ok(!order.join(' ').includes('erupt erupt erupt'), 'he came up three times running');
 });
 
 test('after a charge that missed he is slow to turn, so for a moment the ship is behind him', () => {

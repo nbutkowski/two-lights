@@ -14,7 +14,7 @@ import { doorMiddle } from './world.js';
 
 const SIDE = { brow: 0, left: -TAU / 3, right: TAU / 3 };    // where each plate sits, round from the way he faces: each covers a third of him
 const RIDE = 34;                                             // how far from his middle a plate rides
-const REAR = 1, SCOOP = 1, RUMBLE = 1;                       // how long each move warns: rearing before a charge, scooping before clods, the ground shaking before he comes up
+const REAR = 1.2, SCOOP = 1.1, RUMBLE = 1.2;                 // how long each move warns: rearing before a charge, scooping before clods, the ground shaking before he comes up
 const DAZE = { block: 4.2, rock: 3, miss: 3, caught: 10 };      // how long he lies dazed: his charge blocked, run into the bark, come up under nothing, caught in his den
 const LOOSE = .8, BARE = { dazed: 1.5, up: .3 };             // a plate stays loose this long after he is up again; where he is bare a shot does this much of its harm: while he lies dazed, and while he is up
 const REEL = 2.2;                                            // a plate gone: he does nothing for this long. It takes none of his strength: only a shot where he is bare does
@@ -22,6 +22,7 @@ const TURN = 2.4;                                            // how fast he turn
 const REST = [0, 1.8, 1.6, 1.4, 1.1];                        // between two moves, by how far the fight has gone: whole, one plate gone, two, none left
 const CHARGE = { speed: 540, lasts: .85, lead: .22, again: .45 }, CLOD = { speed: 240, life: 3.6, fan: .22 };
 const UNDER = { speed: 300, faster: 340, lasts: 2.3, reach: 112 };
+const SPRAY = { n: 2, fan: .2, speed: 420, life: 1.5 };      // with no shell left the ground comes up with him: clods to each side of the one thrown straight at the ship, how fast, how long they fly
 const DEN = { after: 2, deep: 2, speed: 430, first: 3, every: 7, pack: 1, most: 2, sill: 40, wide: 2, flung: 3.5, tumble: 760 };   // after: how many plates gone sends him there. deep: cells behind its door. sill, wide: how far in front of the door, and how many cells to each side of its middle, a ship is in the doorway. flung, tumble: how many cells in front of the door the light drives him, and how fast he goes
 const LAMP = { first: .7, every: .55 };                      // after he falls: until the first lamp lights, and from one to the next
 
@@ -52,7 +53,7 @@ export function hitShell(st, b, e) {
 // a plate has come off: he reels, and is bare where it was
 function plateFalls(st, e, left) {
   const D = kindOf(e);
-  e.plates = left.length; e.mode = 'reel'; e.modeT = e.reel = REEL; e.crack = 0; e.tele = 0; e.sink = 0; e.again = null; e.dazed = false; e.vx = e.vy = 0;
+  e.plates = left.length; e.mode = 'reel'; e.modeT = e.reel = REEL; e.crack = 0; e.tele = 0; e.sink = 0; e.again = e.last = null; e.dazed = false; e.vx = e.vy = 0;
   st.shake = Math.max(st.shake, .9); st.events.push({ e: 'plate', x: e.x, y: e.y }); st.events.push({ e: 'phase', variant: e.variant, p: 1 + D.limbs.jobs.length - left.length, x: e.x, y: e.y });
   say(st, left.length ? D.lines.plate : D.lines.bare);
 }
@@ -111,6 +112,7 @@ function pickMove(st, e, go, stage) {
   if (e.again) return e.again;                                  // the second of a pair
   if (go.d > 520) return stage > 1 ? 'sink' : 'scoop';
   if (go.d > 370) return stage > 1 && e.last === 'scoop' ? 'sink' : 'scoop';
+  if (stage > 3) return e.last === 'sink' ? 'windup' : 'sink';   // with no shell left: under the ground, then a charge, turn and turn about
   if (!e.n || stage === 1 || e.last === 'sink') return 'windup';   // the first is always the plain charge: it teaches the fight
   return Math.random() < .5 ? 'windup' : 'sink';
 }
@@ -156,10 +158,15 @@ function charge(st, e, go, { dt }, stage) {
   e.again = stage > 2 && !e.again ? 'windup' : null; e.mode = ''; e.cool = e.again ? CHARGE.again : REST[stage];   // with two plates gone he charges twice running
 }
 
+// a fan of clods from him, its middle thrown that way
+function throwClods(st, e, base, { n, fan, speed, life }) {
+  for (let k = -n; k <= n; k++) { const a = base + k * fan; st.blobs.push({ id: st.nextId++, x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life }); }
+}
+
 function scoop(st, e, go, { dt, ship }, stage) {
   go.tx = go.ty = 0; turnTo(e, go, dt, 7); e.modeT -= dt; e.tele = clamp(1 - e.modeT / SCOOP, .05, 1); if (e.modeT > 0) return;
-  const lt = Math.min(.8, go.d / CLOD.speed * .6), base = Math.atan2(ship.y + ship.vy * lt - e.y, ship.x + ship.vx * lt - e.x), n = stage > 2 ? 2 : 1;
-  for (let k = -n; k <= n; k++) { const a = base + k * CLOD.fan; st.blobs.push({ id: st.nextId++, x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * CLOD.speed, vy: Math.sin(a) * CLOD.speed, life: CLOD.life }); }
+  const lt = Math.min(.8, go.d / CLOD.speed * .6);
+  throwClods(st, e, Math.atan2(ship.y + ship.vy * lt - e.y, ship.x + ship.vx * lt - e.x), { ...CLOD, n: stage > 2 ? 2 : 1 });
   e.mouth = .5; e.tele = 0; st.events.push({ e: 'spit', x: e.x, y: e.y }); e.mode = ''; e.cool = REST[stage];
 }
 
@@ -180,6 +187,7 @@ function digToShip(st, e, go, { dt }, stage) {
 function comeUp(st, e, go, { dt }, stage) {
   go.tx = go.ty = 0; go.lock = true; e.sink = 1; e.vx = e.vy = 0; e.modeT -= dt; if (e.modeT > 0) return;
   e.sink = 0; st.shake = Math.max(st.shake, .7); st.events.push({ e: 'erupt', x: e.x, y: e.y }); e.face = Math.atan2(go.uy, go.ux);
+  if (stage > 3 && go.d >= UNDER.reach) throwClods(st, e, e.face, SPRAY);   // a ship that got clear is not clear of these without its shield turned back, or a pillar between
   if (go.d >= UNDER.reach && e.aimed) {
     const loose = nextPlate(st, e); if (loose) e.face -= SIDE[loose.job];   // on his back, and the plate that comes loose is the one turned to the ship
     e.mode = 'stunned'; e.modeT = DAZE.miss; e.crack = DAZE.miss + LOOSE; e.dazed = true; e.again = null; st.events.push({ e: 'crack', x: e.x, y: e.y }); say(st, kindOf(e).lines.crack, true); return;
