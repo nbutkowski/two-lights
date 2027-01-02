@@ -87,6 +87,10 @@
   #toast { position: absolute; left: 50%; top: 18px; transform: translateX(-50%) translateY(-8px); color: var(--text); padding: 9px 18px; font-family: var(--display); font-size: 15px; font-weight: 600; opacity: 0; transition: opacity .35s, transform .35s, top .25s; pointer-events: none; backdrop-filter: blur(6px); white-space: nowrap; }
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   #toast { z-index: 9; max-width: calc(100% - 28px); white-space: normal; text-align: center; }
+  /* what a gem just fitted does. On the refit screen each station says it itself */
+  #toast.gem { background: rgba(6,10,14,.9); border-left: 4px solid var(--g); border-radius: 4px; font-size: 17px; line-height: 1.25; }
+  #toast.gem span { display: block; margin-top: 3px; font-family: var(--sans); font-weight: 400; }
+  body.screen-refit #toast.gem { opacity: 0; transition: none; }
   body.screen-open #dlg { opacity: 0; pointer-events: none; }
   #dlg.show ~ #toast { top: 150px; }
   #sub.show ~ #toast { top: 96px; }
@@ -95,7 +99,7 @@
   /* a conversation: the sea holds still behind a veil until the line is tapped on */
   #veil { position: absolute; inset: 0; z-index: 7; opacity: 0; pointer-events: none; transition: opacity .3s; background: radial-gradient(ellipse at 50% 58%, rgba(3,6,10,.2) 0%, rgba(3,6,10,.62) 85%); }
   #stage.talking #veil { opacity: 1; pointer-events: auto; }
-  body.screen-open #veil { opacity: 0; pointer-events: none; }
+  body.screen-open #stage #veil { opacity: 0; pointer-events: none; }
   #dlg { position: absolute; left: 10px; right: 10px; top: 16px; padding: 13px 16px 22px 13px; display: flex; gap: 12px; align-items: flex-start; opacity: 0; transform: translateY(-6px); transition: opacity .25s, transform .25s; pointer-events: none; z-index: 8; font-size: 14px; line-height: 1.35; color: var(--text); max-width: 560px; margin: 0 auto; }
   #dlg.show { opacity: 1; transform: none; pointer-events: auto; }
   #dlg .who { flex: none; width: 56px; height: 56px; margin-top: -2px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.6)); }
@@ -113,22 +117,31 @@
   #sub.show { opacity: 1; transform: none; }
   #sub .who { flex: none; width: 26px; height: 26px; margin-top: 1px; } #sub .who svg { width: 100%; height: 100%; display: block; }
   #sub .nm { font-weight: 700; font-size: 10px; letter-spacing: 2px; text-transform: uppercase; margin-right: 6px; }
-  #stage:has(#mini.on) #sub { right: 170px; }
+  #stage:has(#mini.on:where(:not(.away))) #sub { right: 170px; }
   body.screen-open #sub { opacity: 0; }
-  #mini { position: absolute; left: auto; bottom: auto; right: 10px; top: 10px; transition: opacity .25s; opacity: .92; pointer-events: none; display: none; box-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 6px 16px rgba(0,0,0,.4); }
+  #mini { position: absolute; left: auto; bottom: auto; right: 10px; top: 10px; transition: opacity .25s, transform .25s; opacity: .92; touch-action: none; display: none; box-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 6px 16px rgba(0,0,0,.4); }
   #mini.on { display: block; }
-  #stage.talking #mini, #stage.talking #btn-dash { opacity: 0; }
+  /* slid off to the side, with a tab left to bring it back */
+  #mini.held { transition: opacity .25s; }
+  #mini.away { transform: translateX(calc(100% + 14px)); }
+  #btn-map { position: absolute; right: 0; top: 10px; width: 44px; height: 56px; padding: 0 5px 0 0; border: 0; background: none; display: none; place-items: center end; touch-action: none; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+  #btn-map svg { width: 12px; height: 20px; padding: 14px 7px; box-sizing: content-box; fill: none; stroke: var(--brass); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; background: rgba(12,8,5,.85); border: 1px solid rgba(var(--brass-rgb), .6); border-right: 0; border-radius: 8px 0 0 8px; margin-right: -5px; }
+  #mini.on.away ~ #btn-map { display: grid; }
+  #stage.talking #mini, #stage.talking #btn-map, #stage.talking #btn-dash { opacity: 0; }
   /* with the map in the top corner, word from the ship sits beside it instead of under it */
-  body:not(.tv) #stage:has(#mini.on) #toast { left: 10px; max-width: calc(100% - 178px); text-align: left; transform: translateY(-8px); }
-  body:not(.tv) #stage:has(#mini.on) #toast.show { transform: translateY(0); }
+  body:not(.tv) #stage:has(#mini.on:where(:not(.away))) #toast { left: 10px; max-width: calc(100% - 178px); text-align: left; transform: translateY(-8px); }
+  body:not(.tv) #stage:has(#mini.on:where(:not(.away))) #toast.show { transform: translateY(0); }
   /* Dash: a round brass button on the side the steering thumb is not. Its rim drains and refills with the cooldown */
   #btn-dash { position: absolute; right: 14px; bottom: 16px; width: 76px; height: 76px; border-radius: 50%; border: 0; padding: 0; z-index: 5; touch-action: none; -webkit-tap-highlight-color: transparent; cursor: pointer;
     background: conic-gradient(var(--g, #ffb347) var(--f, 100%), rgba(255,255,255,.12) 0); opacity: .55; transition: opacity .15s, transform .08s; }
-  #btn-dash[hidden] { display: none; }
+  #btn-dash[hidden], .st[hidden], #s-refit .rrow[hidden] { display: none; }
   #btn-dash.left { right: auto; left: 14px; }
   #btn-dash.ready { opacity: .95; box-shadow: 0 0 22px color-mix(in srgb, var(--g, #ffb347) 55%, transparent); }
   #btn-dash:active { transform: scale(.93); }
   #btn-dash span { position: absolute; inset: 4px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 50% 35%, rgba(44,31,18,.98), rgba(12,8,5,.98)); color: var(--text); font-family: var(--display); font-size: 12px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; pointer-events: none; }
+  /* a gem's notice takes the whole width, over the map: a few lines there, and the ship stays in sight */
+  body:not(.tv) #stage:has(#mini) #toast.gem { left: 10px; right: 10px; top: 10px; max-width: none; text-align: left; }
+  body:not(.tv) #stage:has(#mini) #sub.show ~ #toast.gem { top: 72px; }
   #hold { z-index: 6; }
   #btn-dash.left ~ #hold, #hold.up { bottom: 104px; }
   .opts { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 4px; }
@@ -154,10 +167,14 @@
   .slots .slot .d { flex: 1; min-width: 0; font-family: var(--display); font-size: 15px; }
   .slots .slot small { display: block; font-family: var(--sans); font-weight: 400; font-size: 11px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .slots .slot small.log { color: var(--gold); white-space: normal; line-height: 1.3; margin-top: 2px; }
+  #news-list .slot { cursor: default; align-items: flex-start; } #news-list small { white-space: normal; margin-top: 3px; line-height: 1.35; }
+  .btn[hidden] { display: none; }
   .slots .slot .x { flex: none; font-size: 11px; font-weight: 600; color: var(--muted); padding: 4px 7px; border-radius: 2px; border: 1px solid rgba(var(--brass-rgb), .35); background: transparent; cursor: pointer; }
   .slots .slot .x.sure { color: #ff9ac0; border-color: #ff9ac0; }
-  #s-refit .rrow { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 340px; padding: 9px 12px; cursor: pointer; text-align: left; }
+  #s-refit .rrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; max-width: 340px; padding: 9px 12px; cursor: pointer; text-align: left; }
   #s-refit .rrow.fit { border-color: var(--gold); animation: pulse .8s ease-in-out infinite alternate; }
+  #s-refit .rsays { flex: 0 0 100%; font-size: 13.5px; line-height: 1.3; color: var(--text); }
+  #s-refit .rrow.fit .rsays { color: var(--gold); }
   #s-refit .rname { width: 84px; flex: none; font-family: var(--display); font-size: 14px; font-weight: 600; color: var(--text); }
   #s-refit .rname small { display: block; font-family: var(--sans); font-weight: 400; font-size: 10px; color: var(--muted); }
   #s-refit .rchips { flex: 1; display: flex; flex-wrap: wrap; gap: 5px; min-height: 26px; align-items: center; }
@@ -238,6 +255,7 @@
   #rate button { appearance: none; background: none; border: 0; font-size: 26px; line-height: 1; padding: 6px 4px; color: rgba(var(--brass-rgb), .35); text-shadow: 0 1px 0 rgba(0,0,0,.7); cursor: pointer; transition: color .15s, transform .15s; }
   #rate button.on { color: var(--gold); text-shadow: 0 0 12px rgba(233,198,124,.6), 0 1px 0 rgba(0,0,0,.7); transform: scale(1.12); }
   #rate.done .rq { color: var(--gold); }
+  body.screen-open #rate { visibility: hidden; }
 
   /* a scene */
   #s-cut { gap: 12px; }
@@ -258,7 +276,7 @@
   body.tv .pip { width: 14px; height: 14px; }
   body.tv #hud button, body.tv #stations, body.tv #btn-wait-leave, body.tv #btn-end-leave, body.tv #btn-again, body.tv #btn-refit-done, body.tv #btn-refit-drop, body.tv #refit-hint { display: none !important; }
   body.tv #hold { pointer-events: none; transform: scale(1.5); transform-origin: left bottom; left: 20px; bottom: 20px; }
-  body.tv #mini { right: 20px; top: auto; bottom: 20px; }
+  body.tv #mini { pointer-events: none; right: 20px; top: auto; bottom: 20px; }
   body.tv #dlg.show ~ #toast, body.tv #sub.show ~ #toast { top: 18px; }
   body.tv #sub, body.tv #stage:has(#mini.on) #sub { left: 50%; right: auto; top: auto; bottom: 28px; width: max-content; max-width: min(1100px, 60%); transform: translate(-50%, 6px); font-size: 26px; gap: 14px; padding: 10px 20px 12px 14px; border-radius: 16px; background: rgba(4,7,10,.6); }
   body.tv #sub.show { transform: translate(-50%, 0); }
@@ -272,7 +290,7 @@
   body.tv #toast { font-size: 24px; padding: 14px 26px; }
   body.tv #intro .n { font-size: 20px; } body.tv #intro .t { font-size: 68px; } body.tv #intro .h { font-size: 26px; }
   body.tv .screen h2 { font-size: 44px; } body.tv .sub { font-size: 22px; max-width: 760px; } body.tv .status { font-size: 20px; max-width: 760px; } body.tv .tiny { font-size: 18px; max-width: 520px; }
-  body.tv #s-refit .rrow { max-width: 720px; padding: 14px 18px; } body.tv #s-refit .rname { width: 160px; font-size: 22px; } body.tv .chip { font-size: 18px; padding: 8px 14px; } body.tv #refit-hold { max-width: 720px; }
+  body.tv #s-refit .rrow { max-width: 720px; padding: 14px 18px; } body.tv #s-refit .rname { width: 160px; font-size: 22px; } body.tv #s-refit .rsays { font-size: 21px; } body.tv #toast.gem { font-size: 28px; max-width: 900px; } body.tv .chip { font-size: 18px; padding: 8px 14px; } body.tv #refit-hold { max-width: 720px; }
   body.tv .code { font-size: 96px; letter-spacing: 24px; padding: 18px 20px 18px 44px; }
   body.tv .btn { font-size: 26px; padding: 22px 40px; }
   body.tv .btn.ghost.small { font-size: 16px; }
@@ -294,8 +312,14 @@
   #tv-qr { width: 300px; height: 300px; padding: 14px; box-sizing: content-box; background: #f6efe0; border-radius: 2px; }
   #tv-qr svg { width: 100%; height: 100%; display: block; }
 
+  /* with ?debug: pictures a second and the trip to the other phone. While a screen is open, a tap copies the log */
+  #debug-line { position: fixed; left: 0; top: 50%; z-index: 30; padding: 5px 7px; border: 0; background: rgba(0,0,0,.6); color: #cfe; font: 11px/1.3 ui-monospace, Menlo, monospace; text-align: left; white-space: pre; pointer-events: none; }
+  #debug-line[hidden] { display: none; }
+  body.screen-open #debug-line { pointer-events: auto; }
+  body.tv #debug-line { font-size: 20px; }
+
   /* the controller */
-  body.ctrl #mini, body.ctrl #sub, body.ctrl #btn-voice, body.ctrl #btn-sound { display: none !important; }
+  body.ctrl #mini, body.ctrl #btn-map, body.ctrl #sub, body.ctrl #btn-voice, body.ctrl #btn-sound { display: none !important; }
   @media (orientation: landscape) and (max-height: 560px) {
     body.ctrl #app { display: grid; grid-template-columns: 1fr 132px; grid-template-rows: auto 1fr; }
     body.ctrl #hud { grid-column: 1 / 3; height: 34px; min-height: 0; }
@@ -307,6 +331,151 @@
   }
   .badge { font-size: 11px; color: var(--c, var(--gold)); border-color: color-mix(in srgb, var(--c, var(--gold)) 70%, transparent); padding: 7px 16px; }
 </style>
+<!-- every module, so they load together: node acceptance/check-modules.js --write -->
+<link rel="modulepreload" href="../engine/clock.js">
+<link rel="modulepreload" href="../engine/device.js">
+<link rel="modulepreload" href="../engine/dom.js">
+<link rel="modulepreload" href="../engine/link-report.js">
+<link rel="modulepreload" href="../engine/log.js">
+<link rel="modulepreload" href="../engine/math.js">
+<link rel="modulepreload" href="../engine/music.js">
+<link rel="modulepreload" href="../engine/net.js">
+<link rel="modulepreload" href="../engine/screen.js">
+<link rel="modulepreload" href="../engine/seats.js">
+<link rel="modulepreload" href="../engine/sound.js">
+<link rel="modulepreload" href="../engine/stats.js">
+<link rel="modulepreload" href="../engine/stick.js">
+<link rel="modulepreload" href="../engine/voice.js">
+<link rel="modulepreload" href="app/ahead.js">
+<link rel="modulepreload" href="app/audio.js">
+<link rel="modulepreload" href="app/counts.js">
+<link rel="modulepreload" href="app/debug-log.js">
+<link rel="modulepreload" href="app/endings.js">
+<link rel="modulepreload" href="app/events.js">
+<link rel="modulepreload" href="app/flow.js">
+<link rel="modulepreload" href="app/frame.js">
+<link rel="modulepreload" href="app/gem-words.js">
+<link rel="modulepreload" href="app/howto.js">
+<link rel="modulepreload" href="app/hud.js">
+<link rel="modulepreload" href="app/input.js">
+<link rel="modulepreload" href="app/leave.js">
+<link rel="modulepreload" href="app/log-words.js">
+<link rel="modulepreload" href="app/messages.js">
+<link rel="modulepreload" href="app/mood.js">
+<link rel="modulepreload" href="app/parts.js">
+<link rel="modulepreload" href="app/playout.js">
+<link rel="modulepreload" href="app/push.js">
+<link rel="modulepreload" href="app/rating.js">
+<link rel="modulepreload" href="app/refit.js">
+<link rel="modulepreload" href="app/save-data.js">
+<link rel="modulepreload" href="app/saves.js">
+<link rel="modulepreload" href="app/scenes.js">
+<link rel="modulepreload" href="app/screens.js">
+<link rel="modulepreload" href="app/session.js">
+<link rel="modulepreload" href="app/slide-map.js">
+<link rel="modulepreload" href="app/talk.js">
+<link rel="modulepreload" href="app/test-hook.js">
+<link rel="modulepreload" href="app/title.js">
+<link rel="modulepreload" href="app/tv.js">
+<link rel="modulepreload" href="app/waiting.js">
+<link rel="modulepreload" href="content/actions.js">
+<link rel="modulepreload" href="content/cast.js">
+<link rel="modulepreload" href="content/caves.js">
+<link rel="modulepreload" href="content/climb.js">
+<link rel="modulepreload" href="content/compose.js">
+<link rel="modulepreload" href="content/gems.js">
+<link rel="modulepreload" href="content/gyres.js">
+<link rel="modulepreload" href="content/honeycomb.js">
+<link rel="modulepreload" href="content/islands.js">
+<link rel="modulepreload" href="content/journey.js">
+<link rel="modulepreload" href="content/lairs.js">
+<link rel="modulepreload" href="content/mere.js">
+<link rel="modulepreload" href="content/picture.js">
+<link rel="modulepreload" href="content/pillars.js">
+<link rel="modulepreload" href="content/pools.js">
+<link rel="modulepreload" href="content/releases.js">
+<link rel="modulepreload" href="content/rivermouth.js">
+<link rel="modulepreload" href="content/script.js">
+<link rel="modulepreload" href="content/seas/frozen-mere/map.js">
+<link rel="modulepreload" href="content/seas/frozen-mere/palette.js">
+<link rel="modulepreload" href="content/seas/frozen-mere/sea.js">
+<link rel="modulepreload" href="content/seas/frozen-mere/story.js">
+<link rel="modulepreload" href="content/seas/frozen-mere/tune.js">
+<link rel="modulepreload" href="content/seas/heartwood/map.js">
+<link rel="modulepreload" href="content/seas/heartwood/palette.js">
+<link rel="modulepreload" href="content/seas/heartwood/sea.js">
+<link rel="modulepreload" href="content/seas/heartwood/story.js">
+<link rel="modulepreload" href="content/seas/heartwood/tune.js">
+<link rel="modulepreload" href="content/seas/night-sea/map.js">
+<link rel="modulepreload" href="content/seas/night-sea/palette.js">
+<link rel="modulepreload" href="content/seas/night-sea/sea.js">
+<link rel="modulepreload" href="content/seas/night-sea/story.js">
+<link rel="modulepreload" href="content/seas/night-sea/tune.js">
+<link rel="modulepreload" href="content/seas/shallows/map.js">
+<link rel="modulepreload" href="content/seas/shallows/palette.js">
+<link rel="modulepreload" href="content/seas/shallows/sea.js">
+<link rel="modulepreload" href="content/seas/shallows/story.js">
+<link rel="modulepreload" href="content/seas/shallows/tune.js">
+<link rel="modulepreload" href="content/seas/undertow/map.js">
+<link rel="modulepreload" href="content/seas/undertow/palette.js">
+<link rel="modulepreload" href="content/seas/undertow/sea.js">
+<link rel="modulepreload" href="content/seas/undertow/story.js">
+<link rel="modulepreload" href="content/seas/undertow/tune.js">
+<link rel="modulepreload" href="content/seas/warrens/map.js">
+<link rel="modulepreload" href="content/seas/warrens/palette.js">
+<link rel="modulepreload" href="content/seas/warrens/sea.js">
+<link rel="modulepreload" href="content/seas/warrens/story.js">
+<link rel="modulepreload" href="content/seas/warrens/tune.js">
+<link rel="modulepreload" href="content/shadows.js">
+<link rel="modulepreload" href="content/tunes.js">
+<link rel="modulepreload" href="content/tuning.js">
+<link rel="modulepreload" href="content/winter.js">
+<link rel="modulepreload" href="graphics/brushes.js">
+<link rel="modulepreload" href="graphics/controller.js">
+<link rel="modulepreload" href="graphics/forest.js">
+<link rel="modulepreload" href="graphics/guide.js">
+<link rel="modulepreload" href="graphics/hollow-mother.js">
+<link rel="modulepreload" href="graphics/last-dark.js">
+<link rel="modulepreload" href="graphics/map.js">
+<link rel="modulepreload" href="graphics/mere.js">
+<link rel="modulepreload" href="graphics/overlay.js">
+<link rel="modulepreload" href="graphics/render.js">
+<link rel="modulepreload" href="graphics/sea.js">
+<link rel="modulepreload" href="graphics/shadows.js">
+<link rel="modulepreload" href="graphics/shell-king.js">
+<link rel="modulepreload" href="graphics/ship.js">
+<link rel="modulepreload" href="graphics/siren-mother.js">
+<link rel="modulepreload" href="graphics/small-map.js">
+<link rel="modulepreload" href="graphics/terrain.js">
+<link rel="modulepreload" href="main.js">
+<link rel="modulepreload" href="rules/actions.js">
+<link rel="modulepreload" href="rules/climb.js">
+<link rel="modulepreload" href="rules/combat.js">
+<link rel="modulepreload" href="rules/copilot.js">
+<link rel="modulepreload" href="rules/gems.js">
+<link rel="modulepreload" href="rules/guardians.js">
+<link rel="modulepreload" href="rules/hollow-mother.js">
+<link rel="modulepreload" href="rules/last-dark.js">
+<link rel="modulepreload" href="rules/lighthouses.js">
+<link rel="modulepreload" href="rules/log.js">
+<link rel="modulepreload" href="rules/minds.js">
+<link rel="modulepreload" href="rules/night-dark.js">
+<link rel="modulepreload" href="rules/pillars.js">
+<link rel="modulepreload" href="rules/sea.js">
+<link rel="modulepreload" href="rules/shadows.js">
+<link rel="modulepreload" href="rules/shell-king.js">
+<link rel="modulepreload" href="rules/shellback.js">
+<link rel="modulepreload" href="rules/ship.js">
+<link rel="modulepreload" href="rules/shots.js">
+<link rel="modulepreload" href="rules/siren-mother.js">
+<link rel="modulepreload" href="rules/snapshot.js">
+<link rel="modulepreload" href="rules/state.js">
+<link rel="modulepreload" href="rules/stations.js">
+<link rel="modulepreload" href="rules/step.js">
+<link rel="modulepreload" href="rules/story.js">
+<link rel="modulepreload" href="rules/winter-mother.js">
+<link rel="modulepreload" href="rules/world.js">
+<!-- end of modules -->
 </head>
 <body>
 <div id="app">
@@ -330,6 +499,7 @@
     <div id="toast"></div>
     <audio id="voice-out" autoplay playsinline></audio>
     <canvas id="mini"></canvas>
+    <button id="btn-map" aria-label="Show the small map"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M9 3L3 10l6 7"/></svg></button>
     <div id="rate" hidden><div class="rq">How was that sea?</div><div class="rd"><button data-r="1" aria-label="1 of 5">◆</button><button data-r="2" aria-label="2 of 5">◆</button><button data-r="3" aria-label="3 of 5">◆</button><button data-r="4" aria-label="4 of 5">◆</button><button data-r="5" aria-label="5 of 5">◆</button></div></div>
     <div id="hold"><span class="lbl">Hold</span></div>
     <button id="btn-dash" hidden aria-label="Dash"><span>Dash</span></button>
@@ -350,6 +520,8 @@
       <span>Shield</span></button>
   </nav>
 
+  <button id="debug-line" aria-label="Copy the debug log" hidden></button>
+
   <!-- Title -->
   <section id="s-title" class="screen">
     <svg class="logo" viewBox="0 0 170 120" aria-hidden="true">
@@ -368,8 +540,27 @@
     <button class="btn" id="btn-host">Start a game</button>
     <button class="btn teal" id="btn-join">Join with a code</button>
     <button class="btn ghost" id="btn-solo">Practice alone</button>
+    <button class="btn ghost" id="btn-seas">Choose a sea</button>
     <p class="tiny">One of you starts and reads out the 4-letter code; the other joins with it. Phones connect to each other directly. Also at this address: <a href="../">Two Lights</a>.</p>
     <p class="tiny">Got a TV with a browser? Open <b id="tv-url">ccstair.github.io/two-lights/ship/tv</b> on it and both phones become controllers.</p>
+    <button class="btn ghost small" id="btn-news">What’s new</button>
+  </section>
+
+  <!-- Any sea that is out -->
+  <section id="s-seas" class="screen" hidden>
+    <h2>Choose a sea</h2>
+    <p class="sub">Each one starts with gems of its own. Your journey stays where you left it.</p>
+    <div id="sea-list" class="slots"></div>
+    <button class="btn" id="btn-seas-host">Sail it together</button>
+    <button class="btn ghost" id="btn-seas-solo">Sail it alone</button>
+    <button class="btn" id="btn-seas-ctrl" hidden>Set sail</button>
+    <button class="btn ghost small" id="btn-seas-back">Back</button>
+  </section>
+
+  <section id="s-news" class="screen" hidden>
+    <h2>What’s new</h2>
+    <div id="news-list" class="slots"></div>
+    <button class="btn ghost small" id="btn-news-back">Back</button>
   </section>
 
   <!-- TV: one press wakes the sound, then the lobby -->
@@ -407,6 +598,7 @@
     <div id="ctrl-slots" class="slots"></div>
     <div class="status" id="ctrl-partner"></div>
     <button class="btn" id="btn-ctrl-start">Set sail</button>
+    <button class="btn ghost" id="btn-ctrl-seas">Choose a sea</button>
     <button class="btn ghost small" id="btn-ctrl-leave">Leave</button>
   </section>
 
@@ -448,7 +640,7 @@
     <button class="btn ghost" id="btn-refit">Refit gems</button>
     <button class="btn ghost" id="btn-restart">Restart this cave</button>
     <button class="btn ghost" id="btn-skip">Skip this cave</button>
-    <div class="opts"><button class="btn ghost small" id="btn-music">Music: on</button><button class="btn ghost small" id="btn-steer">Steering: thumbstick</button><button class="btn ghost small" id="btn-cool">Picture: smooth</button></div>
+    <div class="opts"><button class="btn ghost small" id="btn-music">Music: on</button><button class="btn ghost small" id="btn-steer">Steering: thumbstick</button><button class="btn ghost small" id="btn-cool">Picture: smooth</button><button class="btn ghost small" id="btn-log" hidden>Copy log</button></div>
     <div class="spacer"></div>
     <button class="btn ghost small" id="btn-leave">Leave game</button>
   </section>
@@ -457,10 +649,10 @@
   <section id="s-refit" class="screen translucent" hidden>
     <h2>Refit the ship</h2>
     <p class="sub" style="margin:0">Tap a gem on a station to take it out. Tap a gem in the hold, then a station, to fit it.</p>
-    <div class="rrow" data-s="0"><div class="rname">Helm<small></small></div><div class="rchips"></div></div>
-    <div class="rrow" data-s="1"><div class="rname">Front light<small></small></div><div class="rchips"></div></div>
-    <div class="rrow" data-s="2"><div class="rname">Back light<small></small></div><div class="rchips"></div></div>
-    <div class="rrow" data-s="3"><div class="rname">Shield<small></small></div><div class="rchips"></div></div>
+    <div class="rrow" data-s="0"><div class="rname">Helm<small></small></div><div class="rchips"></div><div class="rsays" hidden></div></div>
+    <div class="rrow" data-s="1"><div class="rname">Front light<small></small></div><div class="rchips"></div><div class="rsays" hidden></div></div>
+    <div class="rrow" data-s="2"><div class="rname">Back light<small></small></div><div class="rchips"></div><div class="rsays" hidden></div></div>
+    <div class="rrow" data-s="3"><div class="rname">Shield<small></small></div><div class="rchips"></div><div class="rsays" hidden></div></div>
     <div class="sub" style="margin:4px 0 0;font-size:12px">Hold</div>
     <div id="refit-hold"></div>
     <div id="refit-hint"></div>
@@ -473,6 +665,7 @@
     <h2 id="wait-title">Waiting for your partner…</h2>
     <p class="sub" id="wait-sub">The game pauses until you are both here.</p>
     <div class="code" id="wait-code" style="font-size:36px"></div>
+    <button class="btn" id="btn-wait-reload" hidden>Reload</button>
     <button class="btn ghost small" id="btn-wait-leave">Leave game</button>
   </section>
 
@@ -487,19 +680,16 @@
 
   <!-- End -->
   <section id="s-end" class="screen translucent" hidden>
-    <h2>The forest remembers</h2>
-    <p class="sub">Five seas, one lantern, two of you. Every firefly is home, every shrine is lit, and two old keepers are on the dock arguing about the kettle. That is how every light starts.</p>
+    <h2 id="end-title"></h2>
+    <p class="sub" id="end-sub"></p>
     <p class="sub" id="end-log" style="color:var(--gold)"></p>
     <button class="btn" id="btn-again">Sail again from the start</button>
     <button class="btn ghost small" id="btn-end-leave">Back to title</button>
   </section>
 </div>
 <script src="../cf.js"></script>
-<script src="peerjs.min.js"></script>
-<script src="qrcode.js"></script>
-<script src="levels.js?v=26"></script>
-<script src="music.js?v=26"></script>
-<script src="cast.js?v=26"></script>
-<script src="game.js?v=26"></script>
+<script src="../vendor/peerjs.min.js"></script>
+<script src="../vendor/qrcode.js"></script>
+<script type="module" src="main.js"></script>
 </body>
 </html>

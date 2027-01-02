@@ -14,7 +14,6 @@ const PLATE_R = 17, LANTERN_R = 15, DUAL_R = 44;
 const SNAP_MS = 50, INPUT_MS = 33;
 const PEER_PREFIX = 'two-lights-v1-';
 const ORB_COLORS = ['#ffb347', '#5fe3d9'];
-const ORB_NAMES = ['Sun', 'Moon'];
 const GROUP_COLORS = ['#b79cff', '#ff8fc8'];
 const LEVELS = window.LEVELS;
 

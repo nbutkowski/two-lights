@@ -1,0 +1,14 @@
+{
+  "name": "lantern-ship-deploy",
+  "private": true,
+  "description": "The one tool deploy-cf.sh needs, pinned. Not part of the game.",
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "overrides": {
+    "ws": "8.23.4"
+  }
+}

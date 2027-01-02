@@ -1,0 +1,104 @@
+# Every pull request is linted and played as Android. The iPhone tests are not run here yet: run them by hand. Only main is published, and only after the same checks pass on it.
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+# a newer push to a pull request replaces the run before it; runs on main are never cut short
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+defaults:
+  run:
+    working-directory: acceptance
+env:
+  NODE_VERSION: 24.24.0   # comes with npm 11.21.3, the first that .npmrc's rules all work in
+
+jobs:
+  lint:
+    name: Lint and unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: '${{ env.NODE_VERSION }}', package-manager-cache: false }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run test:unit
+      - run: npm run test:rules
+
+  play:
+    name: android ${{ matrix.part }}
+    # iPhone needs a Mac: WebKit on Linux draws under a frame a second, and the tests fail. GitHub had no Mac free when this was tried
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/2, 2/2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: '${{ env.NODE_VERSION }}', package-manager-cache: false }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # two at a time on 4 processors: more, and frames starve. The seed plays a failed run's dice again
+      - run: |
+          export ACCEPTANCE_SEED=$RANDOM$RANDOM
+          echo "ACCEPTANCE_SEED=$ACCEPTANCE_SEED" | tee -a "$GITHUB_STEP_SUMMARY"
+          npx playwright test --project=android --shard=${{ matrix.part }} --workers=2
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-android-${{ strategy.job-index }}
+          path: acceptance/results
+          retention-days: 7
+
+  # the one check that main's rule asks for, so jobs can be added or renamed without touching the rule
+  passed:
+    name: Checks passed
+    needs: [lint, play]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - working-directory: .
+        env:
+          OK: ${{ needs.lint.result == 'success' && needs.play.result == 'success' }}
+        run: test "$OK" = true
+
+  deploy:
+    name: Publish to players
+    needs: passed
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'ccstair/two-lights'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: https://lantern-ship.pages.dev
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: '${{ env.NODE_VERSION }}', package-manager-cache: false }
+      # two merges close together: the slower run must not put the older game back
+      - id: newest
+        run: |
+          main=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$main" = "$GITHUB_SHA" ]; then echo "yes=true" >> "$GITHUB_OUTPUT"; else echo "main has moved on; its own run publishes it" | tee -a "$GITHUB_STEP_SUMMARY"; fi
+      - if: steps.newest.outputs.yes == 'true'
+        run: ./deploy-cf.sh
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

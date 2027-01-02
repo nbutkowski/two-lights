@@ -1,0 +1,39 @@
+{
+  "name": "lantern-ship-acceptance",
+  "private": true,
+  "description": "Acceptance tests for Lantern Ship. The game itself has no build and no dependencies; these are only for testing.",
+  "scripts": {
+    "test": "npm run test:unit && npm run test:rules && playwright test",
+    "check": "npm run lint && npm run test:unit && npm run test:rules",
+    "loop": "node loop.js",
+    "bench": "playwright test --config=bench/playwright.config.js",
+    "headed": "playwright test --headed --workers=1 --project=android",
+    "lint": "npm run lint:code && npm run lint:modules && npm run lint:seas && npm run lint:docs && npm run lint:vendor",
+    "lint:code": "cd .. && acceptance/node_modules/.bin/eslint --config acceptance/eslint.config.js .",
+    "lint:docs": "node check-docs.js",
+    "same": "node same/run.js",
+    "lint:modules": "node check-modules.js",
+    "lint:seas": "node check-seas.mjs",
+    "lint:vendor": "cd ../vendor && shasum -a 256 -c --quiet SHA256SUMS && echo vendor ok",
+    "security": "npm audit && npm audit signatures && npm --prefix ../deploy audit",
+    "test:rules": "node --test rules.test.mjs",
+    "test:unit": "node --test \"unit/*.test.mjs\""
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.59.1",
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
+    "peer": "1.0.2"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "npm",
+      "version": ">=11.21.3",
+      "onFail": "warn"
+    }
+  }
+}

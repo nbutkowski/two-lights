@@ -1,2 +1,5 @@
 /.wrangler/
 .DS_Store
+# secrets stay on this computer
+.env*
+.dev.vars*
