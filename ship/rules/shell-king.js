@@ -65,6 +65,7 @@ export function platesRide(st) {
   for (const p of st.enemies) if (ETYPES[p.type].loosens && p.hp > 0 && !kings.some(e => e.id === p.of)) { p.hp = 0; p.faded = true; st.events.push({ e: 'plate', x: p.x, y: p.y }); }   // he has fallen: his shell falls off him
   for (const e of kings) {
     const left = limbsOf(st, e); if (e.plates === undefined) e.plates = left.length;
+    e.faded = true;   // when he falls he does not burst like a shadow: the Dark goes out of him, and he is left there
     if (left.length < e.plates) plateFalls(st, e, left);
     e.hp = Math.max(e.hp, floorOf(st, e));
     const loose = e.crack > 0 ? nextPlate(st, e) : null;

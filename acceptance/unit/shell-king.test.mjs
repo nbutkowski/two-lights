@@ -391,7 +391,8 @@ test('in a fight played to the end the lamps light again when he falls, one afte
 test('when he falls he is not gone: the Dark is out of him and he is left where he fell, every shadow and clod about goes with it, and the lantern is full', () => {
   const { st, king } = bare(); const at = { x: king.x, y: king.y }; st.ship.light = 2;
   spawnEnemy(st, 'hunter', king.x + 200, king.y); spawnEnemy(st, 'hunter', king.x - 260, king.y + 40); st.blobs.push({ id: st.nextId++, x: king.x, y: king.y - 300, vx: 0, vy: 10, life: 3 });
-  king.hp = 0; run(st, .3);
+  const kills = st.stats.kills; king.hp = 0; const heard = run(st, .3);
+  assert.ok(!heard.some(e => e.e === 'pop' && from(e, at) < 5), 'he burst like any shadow'); assert.equal(st.stats.kills, kills + 2, 'he is counted among the shadows burst');
   assert.equal(st.bossDead, true); assert.deepEqual(st.enemies.map(e => e.type), [], 'something he called outlived him'); assert.equal(st.blobs.length, 0); assert.equal(st.ship.light, LIGHT_MAX);
   assert.ok(st.woken && from(st.woken, at) < 1, 'nothing of him is left where he fell');
   const guest = guestView({ lv: st.lv, snaps: [{ s: JSON.parse(JSON.stringify(snapshot(st))), at: 0, t: 0 }] }, 0);
