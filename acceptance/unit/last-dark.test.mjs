@@ -83,6 +83,15 @@ test('a charge met with the shield cracks the shell: for three seconds shots bit
   assert.ok(open > 2.5 && open < 4, `it stayed cracked for ${open.toFixed(1)}s`); assert.deepEqual(shoot(st, dark), ['clank']);
 });
 
+test('one crack is worth half the shell and no more: half of it shot away, it is whole again and the Big Dark is up, and it takes a second charge met to have it off', () => {
+  const { st, dark } = crown(), shell = cold(st, 'shell');
+  run(st, 14, { each: () => { facing(st, dark); return shell.mode !== OPEN; } }); assert.equal(shell.mode, OPEN);
+  for (let k = 0; k < 9 && shell.mode === OPEN; k++) shoot(st, dark);
+  assert.equal(shell.hp, 7); run(st, .1); assert.notEqual(dark.mode, 'stun', 'it lay there with its shell shut'); assert.deepEqual(shoot(st, dark), ['clank']);
+  run(st, 14, { each: () => { facing(st, dark); return shell.mode !== OPEN; } }); assert.equal(shell.mode, OPEN, 'no second charge was met'); for (let k = 0; k < 9 && cold(st, 'shell'); k++) shoot(st, dark);
+  assert.equal(cold(st, 'shell'), undefined); assert.ok(dark.reel > 0);
+});
+
 test('a ship that steps aside leaves it head first in the bark, and that cracks the shell too', () => {
   const { st, dark } = crown(), row = st.lv.boss.y - 96;   // the row of the nest, which runs clear between the stumps from wall to wall
   sail(st, { x: dark.x - 5.5 * 96, y: row }); Object.assign(dark, { x: dark.x - 3 * 96, y: row, mode: 'windup', modeT: .05, cool: 9 });
@@ -174,22 +183,22 @@ test('a share not burnt while it reels is not lost: it can be burnt the next tim
 
 // the maw is at it: dragging the ship to it, whether or not it has opened yet
 const pulls = maw => maw.mode === 'drag' || maw.mode === OPEN;
-// the crown with the maw outermost and dragging, and the ship so far below it, held there
+// the crown with the maw outermost and dragging, and the ship so far below it, held there against the drag for a little more than half a second
 function dragging(below) {
   const made = crown({ off: ['shell'] }), maw = cold(made.st, 'maw'); run(made.st, 12, { each: () => !pulls(maw) }); assert.ok(pulls(maw), 'it never dragged');
-  sail(made.st, { x: made.dark.x, y: made.dark.y + below }); run(made.st, .1); return { ...made, maw };
+  sail(made.st, { x: made.dark.x, y: made.dark.y + below }); run(made.st, .6); return { ...made, maw };
 }
 
-test('with its maw outermost it swells for a second, then drags the ship to it, and sows mines in the way', () => {
+test('with its maw outermost it swells for a second, fattening with no ring round it and sowing mines in the way, and then drags the ship to it', () => {
   const { st, dark } = crown({ off: ['shell'] }), maw = cold(st, 'maw'); let swelled = 0, from = 0;
-  run(st, 12, { drift: true, each: () => { if (maw.mode === 'swell') { swelled += DT; assert.ok(maw.tele > 0, 'it swells and nothing shows'); from = apart(st.ship, dark); } if (pulls(maw)) return false; } });
+  const first = run(st, 12, { drift: true, each: () => { if (maw.mode === 'swell') { swelled += DT; assert.ok(maw.mouth > 0, 'it swells and nothing shows'); assert.ok(!(maw.tele > 0) && !(dark.tele > 0), 'the ring that closes on other shadows closes on it too'); from = apart(st.ship, dark); } if (pulls(maw)) return false; } });
   assert.ok(pulls(maw), 'it never dragged'); assert.ok(swelled >= 1 && swelled < 1.5, `it swelled for ${swelled.toFixed(2)}s`); assert.ok(Math.abs(apart(st.ship, dark) - from) < 12, 'it dragged before it had swelled');
-  const sown = run(st, 2.2, { drift: true, each: () => assert.ok(of(st, 'mine').length <= 4) }).filter(e => e.e === 'seed');
+  const sown = first.concat(run(st, 2.2, { drift: true, each: () => assert.ok(of(st, 'mine').length <= 4) })).filter(e => e.e === 'seed');
   assert.ok(apart(st.ship, dark) < from - 90, `the ship was ${from.toFixed(0)} away and is ${apart(st.ship, dark).toFixed(0)}`);
   assert.ok(sown.length >= 1, 'no mine was sown'); for (const m of sown) { assert.ok(!solidAt(st, m.x, m.y)); assert.ok(apart(m, dark) > dark.r + 30); }
 });
 
-test('the maw opens only for a ship it has nearly got: from far off it drags with its lips shut, and shots glance off it', () => {
+test('the maw does not part for a ship that keeps away: from far off it drags with its lips shut, and shots glance off it', () => {
   const { st, dark, maw } = dragging(430); let opened = false;
   const away = () => { const d = apart(st.ship, dark); return { x: (st.ship.x - dark.x) / d, y: (st.ship.y - dark.y) / d, h: 1, d: 0 }; };
   assert.equal(maw.mode, 'drag'); assert.deepEqual(shoot(st, dark), ['clank']); assert.equal(maw.hp, 14);
@@ -197,25 +206,58 @@ test('the maw opens only for a ship it has nearly got: from far off it drags wit
   assert.equal(opened, false, 'it opened for a ship that kept away'); assert.equal(maw.hp, 14);
 });
 
-test('a ship that lets itself be dragged near finds the maw open: it can be shot off, and then nothing drags and its mines are gone', () => {
+test('a ship held near it against the drag finds the maw open: it can be shot off, and then nothing drags and its mines are gone', () => {
   const { st, dark, maw } = dragging(250);
   assert.equal(maw.mode, OPEN); assert.deepEqual(shoot(st, dark), ['spark']); assert.equal(maw.hp, 13);
   run(st, 1.4); assert.ok(of(st, 'mine').length >= 1); maw.hp = 0; const heard = run(st, .05); assert.deepEqual(heard.filter(e => e.e === 'phase').map(e => e.p), [3]); assert.equal(of(st, 'mine').length, 0);
   dark.hp = floorOf(st, dark); const at = { x: st.ship.x, y: st.ship.y }; run(st, 14, { drift: true }); assert.ok(apart(st.ship, at) < 5, 'the ship was dragged');
 });
 
-test('a ship held at the edge of its bite keeps the maw open for three seconds and more, and is not bitten', () => {
+test('a ship held at the edge of its bite keeps the maw open for three seconds and more, and neither it nor its mines touch the lantern', () => {
   const { st, dark, maw } = dragging(250); let open = 0, nearest = 1e9; st.ship.inv = 0; const had = st.ship.light;
   const hold = () => { const d = apart(st.ship, dark), push = d < 230 ? 1 : 0; return { x: (st.ship.x - dark.x) / d * push, y: (st.ship.y - dark.y) / d * push, h: 1, d: 0 }; };
-  run(st, 6, { drift: true, helm: hold, each: () => { for (const m of of(st, 'mine')) m.hp = 0; if (!pulls(maw)) return false; if (maw.mode === OPEN) open += DT; nearest = Math.min(nearest, apart(st.ship, dark)); } });
+  run(st, 6, { drift: true, helm: hold, each: () => { if (!pulls(maw)) return false; if (maw.mode === OPEN) open += DT; nearest = Math.min(nearest, apart(st.ship, dark)); } });
   assert.ok(open >= 3, `it was open for ${open.toFixed(1)}s`); assert.ok(nearest > 150, `held, the ship still came within ${nearest.toFixed(0)}`); assert.equal(st.ship.light, had);
 });
 
+test('the maw parts only for a ship that holds against the drag: carried in with nobody at the helm, a ship finds its lips shut all the way to the bite', () => {
+  for (const seed of [1, 2, 3]) {
+    const { st, dark } = crown({ off: ['shell'], seed }), maw = cold(st, 'maw'); st.ship.inv = 0; st.crew[0].station = -1; let bites = 0, was = false;
+    const heard = names(run(st, 40, { drift: true, each: () => { st.ship.light = 5; assert.notEqual(maw.mode, OPEN, 'it opened for a ship nobody steered'); if (was && !pulls(maw) && apart(st.ship, dark) < dark.r + 90) bites++; was = pulls(maw); } }));
+    assert.ok(!heard.includes('gape')); assert.ok(heard.filter(e => e === 'bossmaw').length >= 4, 'it hardly dragged'); assert.ok(bites >= 3, `it bit ${bites} times`);
+  }
+});
+
 test('a ship dragged all the way in is bitten, and the maw snaps shut', () => {
-  const { st, dark, maw } = dragging(250);
-  st.ship.inv = 0; st.ship.shieldA = Math.atan2(st.ship.y - dark.y, st.ship.x - dark.x); const had = st.ship.light;
-  run(st, 4, { drift: true, each: () => { for (const m of of(st, 'mine')) m.hp = 0; return st.ship.light === had; } });   // no mine in the way this time
-  assert.equal(st.ship.light, had - 1); run(st, .1, { drift: true }); assert.ok(!pulls(maw), 'it bit and went on dragging');
+  const { st, dark, maw } = dragging(330); st.ship.inv = 0; st.crew[0].station = -1; st.ship.shieldA = Math.atan2(st.ship.y - dark.y, st.ship.x - dark.x);   // the shield turned away from it
+  run(st, 4, { drift: true, each: () => { st.ship.light = 5; return apart(st.ship, dark) > dark.r + 30 + 4; } }); assert.ok(apart(st.ship, dark) <= dark.r + 30 + 4, 'it never got the ship');
+  const heard = names(run(st, .1, { drift: true })); assert.ok(heard.includes('hurt') || st.ship.inv > 0, 'it did not bite'); assert.ok(!pulls(maw), 'it bit and went on dragging');
+});
+
+test('the drag does not reach round the bark: a ship behind a stump is not moved, and the maw does not part for it', () => {
+  const { st, dark } = crown({ off: ['shell'] }), maw = cold(st, 'maw'); Object.assign(dark, { x: 13 * 96, y: 3.2 * 96, vx: 0, vy: 0 }); st.crew[0].station = -1;
+  const at = { x: 10 * 96, y: 7.6 * 96 }; sail(st, at); assert.ok(solidAt(st, 10 * 96, 6.5 * 96), 'the stump is not where this test thinks');
+  let dragged = 0; run(st, 14, { drift: true, each: () => { Object.assign(dark, { x: 13 * 96, y: 3.2 * 96, vx: 0, vy: 0 }); if (pulls(maw)) dragged += DT; assert.notEqual(maw.mode, OPEN); } });
+  assert.ok(dragged > 3, 'it never dragged'); assert.ok(apart(st.ship, at) < 6, `the ship was moved ${apart(st.ship, at).toFixed(0)} from behind the stump`);
+});
+
+test('one hold is worth half the maw and no more: half of it shot away, it snaps shut, and it takes a second hold to have it off', () => {
+  const { st, dark, maw } = dragging(250); assert.equal(maw.mode, OPEN);
+  for (let k = 0; k < 9 && maw.mode === OPEN; k++) shoot(st, dark);
+  assert.equal(maw.hp, 7); assert.ok(!pulls(maw), 'it went on dragging with half of it gone'); assert.deepEqual(shoot(st, dark), ['clank']);
+  run(st, 8, { each: () => maw.mode !== OPEN }); assert.equal(maw.mode, OPEN, 'it never dragged again'); for (let k = 0; k < 9 && cold(st, 'maw'); k++) shoot(st, dark);
+  assert.equal(cold(st, 'maw'), undefined); assert.ok(dark.reel > 0);
+});
+
+test('a mine is never sown where a ship being carried in would be on it within a second', () => {
+  for (const seed of [1, 2, 3, 4]) {
+    const { st } = crown({ off: ['shell'], seed }); st.ship.inv = 0; st.crew[0].station = -1; const sown = new Map(); let clock = 0, soonest = 9, count = 0;
+    run(st, 40, { drift: true, each: events => {
+      clock += DT; st.ship.light = 5; for (const e of events) if (e.e === 'seed') { count++; sown.set(of(st, 'mine').find(m => apart(m, e) < 1), clock); }
+      for (const [m, at] of sown) if (apart(m, st.ship) < 30 + m.r + 2) { soonest = Math.min(soonest, clock - at); sown.delete(m); }
+    } });
+    assert.ok(count >= 3, `seed ${seed}: only ${count} mines were sown`); assert.ok(soonest >= 1, `seed ${seed}: the ship was on a mine ${soonest.toFixed(2)}s after it was sown`);
+  }
 });
 
 test('with only the bars left it rattles them for a second and two hunters come out; the bars are shut while either flies', () => {
@@ -457,9 +499,9 @@ test('a copilot at a light shoots into the maw when it opens, though a mine is n
   const aim = withCopilot(st, STATION.FRONT_LIGHT, .8); assert.ok(towards(st, aim, dark) > .97, 'not at the open maw');
 });
 
-test('a copilot at the helm lets the maw drag the ship near enough to open it, and holds it there out of the bite', () => {
+test('a copilot at the helm lets the maw drag the ship near, holds it there against the drag so that the maw parts, and keeps it out of the bite and off the mines', () => {
   const { st } = crown({ off: ['shell'] }), maw = cold(st, 'maw'); st.ship.inv = 0; st.crew[0].station = STATION.FRONT_LIGHT; st.crew[1].station = STATION.HELM; st.crew[1].travel = 0; copilot.reset();
   let open = 0; const had = st.ship.light;
-  for (let i = 0; i < 16 * 60; i++) { const two = copilot.update(st, DT); step(st, [still, two], DT); st.scene.length = 0; st.events.length = 0; for (const m of of(st, 'mine')) m.hp = 0; if (maw.mode === OPEN) open += DT; }
+  for (let i = 0; i < 16 * 60; i++) { const two = copilot.update(st, DT); step(st, [still, two], DT); st.scene.length = 0; st.events.length = 0; if (maw.mode === OPEN) open += DT; }
   assert.ok(open > 3, `in sixteen seconds the maw was open for ${open.toFixed(1)}s`); assert.equal(st.ship.light, had, 'it let the ship be bitten');
 });

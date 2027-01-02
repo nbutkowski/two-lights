@@ -1,7 +1,7 @@
 /* The last Big Dark, in the crown at the top of the Heart's climb, and the three cold things it wears: bars round its ember, a maw over the bars, a shell over all.
    Shots strike the outermost, and that is shut to them until the crew does what its stretch of the climb taught:
-     the shell   it rears, and charges. Met with the shield, or left to end head first in the bark, the shell is cracked for a while
-     the maw     it swells, then drags the ship in and sows mines in the way. Its lips part only for a ship it has nearly got, and then it can be shot
+     the shell   it goes round to the side the shield is not on, rears, and charges. Met with a shield turned to it in time, or left to end head first in the bark, the shell is cracked for a while
+     the maw     it swells, then drags the ship in and sows mines in the way. Its lips part only while the ship is held near it against the drag, and then it can be shot
      the bars    it rattles them and two guards fly out, and spits from behind them. Both guards down, the bars hang open until half of them is shot away
    Each one shot off takes its trick with it, gives the lantern a light back, and leaves the Big Dark reeling and bare for as long as it takes to burn a share of its strength, or a few seconds.
    With nothing left to wear it has only what was always its own: fans of five, wisps, and the dark to step through. */
@@ -15,11 +15,15 @@ import { cue, say } from './story.js';
 
 const OPEN = 'sing';                                  // a cold thing that can be hurt: the word the `shut` trait waits for
 const REEL = 4.5;                                     // how long it reels, bare, when a cold thing is shot off
-// the shell: how long before the first charge, how long it rears, how late in that it stops watching the ship, how long and how fast it charges, from how far, how long between, and how long a crack lasts;
+// the shell: how long before the first charge, how long it rears, how late in that it stops watching the ship, how long and how fast it charges, from how far, how long between, how long a crack lasts
+// and how much of the shell one crack lets be shot away (half);
 // how far clear of the shield's edge it has to be before it will rear, and how squarely it has to meet the bark for that to count as head first (1 is dead square)
-const SHELL = { first: 1.6, rear: 1.05, aim: .3, charge: .75, speed: 500, from: 440, every: 2, crack: 3.2, clear: .3, nose: .6 };
-// the maw: how long it swells, drags and stays shut, how hard it drags and from how far, how near the ship has to be for it to open and how far for it to shut again, how often it sows a mine and how many at most
-const MAW = { first: 2, swell: 1.1, drag: 4.2, shut: 2.6, pull: 330, reach: 700, near: 300, far: 340, seed: .9, mines: 4 };
+const SHELL = { first: 1.6, rear: 1.05, aim: .3, charge: .75, speed: 500, from: 440, every: 2, crack: 3.2, share: 7, clear: .3, nose: .6 };
+// the maw: how long it swells, drags and stays shut, how hard it drags and from how far, how near the ship has to be for it to open and how far for it to shut again, how often it sows a mine, how many at most
+// and how many as it begins to swell;
+// how fast a ship is going in when it is being carried and not held, how long it has to be held before the lips part, how much of the maw one drag lets be shot away (half),
+// and how long a ship that is being carried in has to see a mine before it can be on it
+const MAW = { first: 2, swell: 1.1, drag: 4.2, shut: 2.6, pull: 330, reach: 700, near: 300, far: 340, seed: .9, mines: 4, first2: 2, carried: 45, hold: .4, share: 7, ahead: 1.1 };
 // the bars: how long it rattles them, how many guards, how long they hang open, how much of them can be shot away each time (half), and how often it spits while its guards fly
 const BARS = { first: 1, rattle: 1.05, guards: 2, open: 5.5, share: 7, spit: 4 };
 // bare: how often it throws a fan and of how many, how many wisps it keeps, and how much it takes in a breath before it steps into the dark, and how long before it will again
@@ -53,18 +57,19 @@ function stillWorn(st, dark) {
   return left;
 }
 
-// a mine in the ship's way to the maw
-function sow(st, dark, ship, d, ox, oy) {
-  if (st.enemies.filter(z => z.type === 'mine').length >= MAW.mines) return;
+// a mine in the ship's way to the maw, and never so close in front of a ship being carried in that it is on the mine before it has had a second to see it
+function sow(st, dark, ship, d, ox, oy, inward) {
+  const clear = Math.max(90, SHIP_R + 30 + Math.max(0, inward) * MAW.ahead);
+  if (st.enemies.filter(z => z.type === 'mine').length >= MAW.mines || d - clear < dark.r + 70) return;
   for (let k = 0; k < 6; k++) {
-    const out = rnd(dark.r + 70, Math.max(dark.r + 80, d - 80)), side = rnd(-70, 70), x = dark.x + ox * out - oy * side, y = dark.y + oy * out + ox * side;
-    if (solidAt(st, x, y) || dist(x, y, dark.x, dark.y) < dark.r + 40 || dist(x, y, ship.x, ship.y) < 90) continue;
+    const out = rnd(dark.r + 70, d - clear), side = rnd(-70, 70), x = dark.x + ox * out - oy * side, y = dark.y + oy * out + ox * side;
+    if (solidAt(st, x, y) || dist(x, y, dark.x, dark.y) < dark.r + 40 || dist(x, y, ship.x, ship.y) < clear) continue;
     spawnEnemy(st, 'mine', x, y); st.events.push({ e: 'seed', x, y }); return;
   }
 }
 
 function shutMaw(e, dark) {
-  Object.assign(e, { mode: '', cool: MAW.shut, tele: 0, drags: false });
+  Object.assign(e, { mode: '', cool: MAW.shut, mouth: 0, drags: false });
   if (dark.mode === 'gape') { dark.mode = ''; dark.cool = Math.max(dark.cool, .8); }
 }
 
@@ -86,7 +91,7 @@ const WORN = {
   shell(st, e, dark, { dt, ship }) {
     if (dark.mode === 'windup') { e.mouth = clamp(1 - dark.modeT / SHELL.rear, .05, 1); e.face = Math.atan2(dark.dvy, dark.dvx); } else e.mouth = 0;   // reared, the shell points the way it will go
     if (e.mode === OPEN) {
-      e.modeT -= dt; if (e.modeT > 0) return;
+      e.modeT -= dt; if (e.modeT > 0 && e.hp > e.from - SHELL.share) return;   // one crack is worth half the shell
       e.mode = ''; if (dark.mode === 'stun' && !(dark.reel > 0)) { dark.mode = ''; dark.cool = SHELL.every; }
       return;
     }
@@ -96,30 +101,37 @@ const WORN = {
     const bark = !home && !!wall && wall.nx * dark.dvx + wall.ny * dark.dvy < -SHELL.nose;   // head first: the bark is in front of its nose, not at its side
     dark.charged = false; dark.exposed = 0;
     if (!met && !bark) return;
-    e.mode = OPEN; e.modeT = dark.modeT = SHELL.crack; st.shake = Math.max(st.shake, .6); st.events.push({ e: 'crack', x: dark.x, y: dark.y });
+    e.mode = OPEN; e.from = e.hp; e.modeT = dark.modeT = SHELL.crack; st.shake = Math.max(st.shake, .6); st.events.push({ e: 'crack', x: dark.x, y: dark.y });
   },
-  // the maw keeps its own time: shut, swelling, dragging. It drags the ship to it and sows mines in the way, and its lips part only for a ship it has nearly got:
-  // that is when it can be shot. A ship that comes all the way is bitten
+  // the maw keeps its own time: shut, swelling, dragging. Swelling, it sows mines in the ship's way; then it drags the ship to it, as far as it can see it, and sows more. Its lips part only while the ship is held near it
+  // against the drag: that is when it can be shot, and one drag is worth half of it. A ship that is carried in finds it shut all the way, and is bitten
   maw(st, e, dark, { dt, ship, arc }) {
     const d = dist(dark.x, dark.y, ship.x, ship.y) || 1, ox = (ship.x - dark.x) / d, oy = (ship.y - dark.y) / d, pulls = e.mode === 'drag' || e.mode === OPEN;
     e.drags = e.mode === 'swell' || pulls; e.mawOpen = clamp((e.mawOpen || 0) + (e.mode === OPEN ? dt * 4 : -dt * 3), pulls ? .3 : 0, 1);   // `drags`: it is about to drag the ship in, or it is at it
     if (e.mode === 'swell') {
-      e.modeT -= dt; e.tele = clamp(1 - e.modeT / MAW.swell, .05, 1);
-      if (e.modeT <= 0) { Object.assign(e, { mode: 'drag', modeT: MAW.drag, cool: MAW.seed * .5, tele: 0 }); st.events.push({ e: 'bossmaw', x: e.x, y: e.y }); }
+      e.modeT -= dt; e.mouth = clamp(1 - e.modeT / MAW.swell, .05, 1);   // it fattens: `mouth` is how far
+      if (e.modeT <= 0) { Object.assign(e, { mode: 'drag', modeT: MAW.drag, cool: MAW.seed, mouth: 0, from: e.hp, heldT: 0 }); st.events.push({ e: 'bossmaw', x: e.x, y: e.y }); }
     } else if (pulls) {
       e.modeT -= dt; e.cool -= dt;
-      if (e.mode === 'drag' && d < MAW.near) { e.mode = OPEN; st.events.push({ e: 'gape', x: e.x, y: e.y }); } else if (e.mode === OPEN && d > MAW.far) e.mode = 'drag';
-      if (d < MAW.reach) { ship.vx -= ox * MAW.pull * dt; ship.vy -= oy * MAW.pull * dt; }
-      if (e.cool <= 0) { e.cool = MAW.seed; sow(st, dark, ship, d, ox, oy); }
+      const sees = los(st, dark.x, dark.y, ship.x, ship.y), inward = -(ship.vx * ox + ship.vy * oy), way = Math.atan2(-oy, -ox);
+      // held: near it and in its sight, not going in, and kept there by the helm and not by bark the ship has been dragged against
+      const held = d < MAW.near && sees && inward < MAW.carried && ![0, .8, -.8].some(off => solidAt(st, ship.x + Math.cos(way + off) * (SHIP_R + 8), ship.y + Math.sin(way + off) * (SHIP_R + 8)));
+      e.heldT = held ? e.heldT + dt : 0;
+      if (e.mode === 'drag' && e.heldT >= MAW.hold) { e.mode = OPEN; st.events.push({ e: 'gape', x: e.x, y: e.y }); } else if (e.mode === OPEN && (d > MAW.far || !sees || inward > MAW.carried * 2)) e.mode = 'drag';
+      if (d < MAW.reach && sees) { ship.vx -= ox * MAW.pull * dt; ship.vy -= oy * MAW.pull * dt; }
+      if (e.cool <= 0) { e.cool = MAW.seed; sow(st, dark, ship, d, ox, oy, inward); }
       const bitten = d < dark.r + SHIP_R + 4;
       if (bitten) {
-        if (Math.abs(adiff(Math.atan2(-oy, -ox), ship.shieldA)) < arc / 2) st.events.push({ e: 'block', x: ship.x - ox * SHIP_R, y: ship.y - oy * SHIP_R }); else hurtShip(st, -ox, -oy, 0);
+        if (Math.abs(adiff(way, ship.shieldA)) < arc / 2) st.events.push({ e: 'block', x: ship.x - ox * SHIP_R, y: ship.y - oy * SHIP_R }); else hurtShip(st, -ox, -oy, 0);
         ship.vx = ox * 300; ship.vy = oy * 300;   // and spat out again
       }
-      if (bitten || e.modeT <= 0) shutMaw(e, dark);
+      if (bitten || e.modeT <= 0 || e.hp <= e.from - MAW.share) shutMaw(e, dark);
     } else {
       e.cool -= dt;
-      if (e.cool <= 0 && !dark.mode && d < MAW.reach) { e.mode = 'swell'; e.modeT = MAW.swell; e.tele = .05; dark.mode = 'gape'; st.events.push({ e: 'swell', x: e.x, y: e.y, job: e.job }); }
+      if (e.cool <= 0 && !dark.mode && d < MAW.reach) {
+        e.mode = 'swell'; e.modeT = MAW.swell; e.mouth = .05; dark.mode = 'gape'; st.events.push({ e: 'swell', x: e.x, y: e.y, job: e.job });
+        for (let k = 0; k < MAW.first2; k++) sow(st, dark, ship, d, ox, oy, 0);   // the first of its mines are down before it drags: a ship that is carried in has had the whole of the swell to see them
+      }
     }
   },
   // the bars are shut while a guard flies. With none left they hang open, until half of them is shot away or the Big Dark has had enough

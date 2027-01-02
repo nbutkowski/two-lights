@@ -49,7 +49,7 @@ function drawShell(g, e, t, r) {
 
 // the maw: a pitcher plant's mouth round its middle, lips folded shut over it. It fattens before it drags; dragging, the water streams in; for a ship it has nearly got the lips part
 function drawMaw(g, e, t, r) {
-  const open = clamp(e.mawOpen || 0, 0, 1), swell = clamp(e.tele || 0, 0, 1), drags = e.mode === 'drag' || e.mode === 'sing', fat = 1 + .16 * swell + .08 * open;
+  const open = clamp(e.mawOpen || 0, 0, 1), swell = e.mode === 'swell' ? clamp(e.mouth || 0, 0, 1) : 0, drags = e.mode === 'drag' || e.mode === 'sing', fat = 1 + .16 * swell + .08 * open;
   const cy = r * .3, rx = r * .9 * fat, ry = r * .5 * fat;
   if (drags) {
     // the water going in
