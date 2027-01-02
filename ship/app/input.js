@@ -1,11 +1,12 @@
 /* What this player is asking for. */
-import { device, isRemote } from '../../engine/device.js';
+import { device } from '../../engine/device.js';
 import { $ } from '../../engine/dom.js';
 import { net } from '../../engine/net.js';
 import { canvas, screen, shipScreen } from '../../engine/screen.js';
 import { keys, readPush, requestDash, steering, watchThumb } from '../../engine/stick.js';
 import { copilot } from '../rules/copilot.js';
 import { fitGem, setStation } from '../rules/stations.js';
+import { askOrDo } from './ask.js';
 import { audio } from './audio.js';
 import { session } from './session.js';
 import { talk, talkSkip, talkTap } from './talk.js';
@@ -22,6 +23,6 @@ export const forced = [null, null];
 
 export function requestStation(s) {
   if (!session.running) return; audio.ensure();
-  if (session.armed) { const k = session.armed; session.armed = null; session.hudCache = ''; if (isRemote()) net.send({ t: 'cmd', c: 'fit', k, s }); else fitGem(session.state, k, s); return; }
-  if (isRemote()) net.send({ t: 'cmd', c: 'st', s }); else { if ((device.mode === 'solo' || (device.mode === 'tv' && !net.has(1))) && session.state && session.state.crew[1].station === s) { session.state.crew[1].station = -1; copilot.think = .6; } setStation(session.state, device.me, s); }
+  if (session.armed) { const k = session.armed; session.armed = null; session.hudCache = ''; askOrDo('fit', { k, s }, () => fitGem(session.state, k, s)); return; }
+  askOrDo('st', { s }, () => { if ((device.mode === 'solo' || (device.mode === 'tv' && !net.has(1))) && session.state && session.state.crew[1].station === s) { session.state.crew[1].station = -1; copilot.think = .6; } setStation(session.state, device.me, s); });
 }

@@ -68,6 +68,8 @@ Everything is a native ES module, so there is still no build step. The page list
 | the debug log | `engine/log.js` keeps it, `engine/link-report.js` asks the browser about a link, `ship/app/debug-log.js` says what goes in |
 | the TV | `ship/app/tv.js`: `tvStart()`, `tvSync()` |
 | saves | `saveData()`, `persistSave()` |
+| what a device remembers | `keep()` and `readKept()` in `engine/kept.js` |
+| what a button asks for | `askOrDo()` in `ship/app/ask.js`: done here, or asked of the device that runs the sea |
 | starting a journey or a visit | `setSail()`; what a slot holds, `savedJourney()` |
 | releases, and phones that differ | `ship/content/releases.js`, `meet()` |
 | what happens between seas | `loadLevel()`, `openCut()`; the scenes are in each sea's `story.js` |

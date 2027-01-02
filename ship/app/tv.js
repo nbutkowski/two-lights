@@ -6,6 +6,7 @@ import { seaDef, seaNumber } from '../content/journey.js';
 import { RELEASE } from '../content/releases.js';
 import { CREW_COLORS, SLOTS } from '../content/tuning.js';
 import { copilot } from '../rules/copilot.js';
+import { ask } from './ask.js';
 import { MUSIC, audio } from './audio.js';
 import { DEBUG } from './debug-log.js';
 import { setSail, startGame, teardown } from './flow.js';
@@ -87,7 +88,7 @@ export function ctrlLobbyRender(d) {
   d.slots.forEach((sv, i) => {
     const el = document.createElement('div'); el.className = 'slot' + (i === d.slot ? ' sel' : '');
     el.innerHTML = slotHtml(i, sv, { sure: ctrlClear === i, empty: 'New journey', now: Date.now() });
-    el.addEventListener('click', e => { const x = e.target.closest('.x'); if (x) { e.stopPropagation(); if (ctrlClear === i) { ctrlClear = -1; net.send({ t: 'cmd', c: 'clear', i }); } else { ctrlClear = i; ctrlLobbyRender(ctrlLobby); } return; } ctrlClear = -1; net.send({ t: 'cmd', c: 'slot', i }); });
+    el.addEventListener('click', e => { const x = e.target.closest('.x'); if (x) { e.stopPropagation(); if (ctrlClear === i) { ctrlClear = -1; ask('clear', { i }); } else { ctrlClear = i; ctrlLobbyRender(ctrlLobby); } return; } ctrlClear = -1; ask('slot', { i }); });
     box.appendChild(el);
   });
 }

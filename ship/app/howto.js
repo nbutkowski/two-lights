@@ -1,13 +1,13 @@
 /* How to play: a swipeable deck of cards. Next steps through them; the last one (or Skip) starts the game. */
 import { device, isRemote } from '../../engine/device.js';
 import { $ } from '../../engine/dom.js';
-import { net } from '../../engine/net.js';
+import { ask } from './ask.js';
 import { audio } from './audio.js';
 import { openCut } from './scenes.js';
 import { hideScreens, screenChanged, toast } from './screens.js';
 import { session } from './session.js';
 
-function howtoClosed() { if (device.mode === 'ctrl') net.send({ t: 'cmd', c: 'ready' }); if (!isRemote() && session.opening) { const scene = session.opening; session.opening = ''; setTimeout(() => { if (session.running && session.state) openCut(scene); }, 0); } }
+function howtoClosed() { if (device.mode === 'ctrl') ask('ready'); if (!isRemote() && session.opening) { const scene = session.opening; session.opening = ''; setTimeout(() => { if (session.running && session.state) openCut(scene); }, 0); } }
 
 // the how-to: a swipeable deck of cards; Next steps through them, the last one (or Skip) starts the game
 export const howto = { el: $('howto-cards'), dots: $('howto-dots'), n: 0, i: 0,
