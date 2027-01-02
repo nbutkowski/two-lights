@@ -197,6 +197,21 @@ test('the three lamps lit, the door opens on him: he is caught dazed, his brow p
   const whole = plate(st, 'brow').hp; shoot(st, stand, king, 2); assert.equal(plate(st, 'brow').hp, whole - 2, 'the shots from the hall do not reach his brow');
 });
 
+test('a crew that lights the farthest lamp last still has time to cross the hall and shoot his brow plate off before he is up', () => {
+  const { st, king } = shutIn(), door = doorMiddle(st.lv, 'z'), A = st.arena, byFar = lamps(st).sort((p, q) => from(q, door) - from(p, door));
+  const clear = () => { st.enemies = st.enemies.filter(e => e.type !== 'hunter'); st.queue.length = 0; };
+  clear(); light(st, byFar[2]); light(st, byFar[1]); sail(st, { x: byFar[0].x + (A.x - byFar[0].x) * .15, y: byFar[0].y + (A.y - byFar[0].y) * .15 }); light(st, byFar[0]);
+  assert.equal(st.doorOpen.z, true); assert.ok(from(st.ship, door) > 1200, 'the ship is not at the far lamp');
+  st.crew[0].station = STATION.HELM; st.crew[1].station = STATION.FRONT_LIGHT; st.crew[1].travel = 0; let took = null, there = false;
+  for (let i = 0; i < 60 * 14 && took === null; i++) {
+    clear(); const to = { x: A.x + (door.x - A.x) * .62, y: A.y + (door.y - A.y) * .62 }, d = from(to, st.ship), aim = Math.atan2(king.y - st.ship.y, king.x - st.ship.x);
+    there = there || d < 50;   // and once across, the helm lets go: the bow stays on him
+    step(st, [there ? still : { x: (to.x - st.ship.x) / d, y: (to.y - st.ship.y) / d, h: 0, d: 0 }, { x: Math.cos(aim), y: Math.sin(aim), h: 1, d: 0 }], DT); st.scene.length = 0; st.events.length = 0;
+    if (!plate(st, 'brow')) took = i / 60; else if (king.mode !== 'stunned') break;
+  }
+  assert.ok(took !== null, `he was up again (${king.mode}) with his brow plate still on, ${plate(st, 'brow') ? plate(st, 'brow').hp : 0} of it left`);
+});
+
 test('he comes out of his den with a charge, and after that charges twice running', () => {
   const { st, king } = shutIn(); Math.random = dice(9); lamps(st).forEach(b => light(st, b)); st.enemies = st.enemies.filter(e => e.type !== 'hunter');
   const heard = []; run(st, 30, { each: ev => { for (const e of ev) if (e.e === 'rear' || e.e === 'lunge') heard.push([e.e, st.time]); } });

@@ -15,7 +15,7 @@ import { doorMiddle } from './world.js';
 const SIDE = { brow: 0, left: -TAU / 3, right: TAU / 3 };    // where each plate sits, round from the way he faces: each covers a third of him
 const RIDE = 34;                                             // how far from his middle a plate rides
 const REAR = 1, SCOOP = 1, RUMBLE = 1;                       // how long each move warns: rearing before a charge, scooping before clods, the ground shaking before he comes up
-const DAZE = { block: 3.2, rock: 4.2, miss: 3, caught: 3.8 };   // how long he lies dazed: his charge blocked, run into the bark, come up under nothing, caught in his den
+const DAZE = { block: 3.2, rock: 4.2, miss: 3, caught: 10 };    // how long he lies dazed: his charge blocked, run into the bark, come up under nothing, caught in his den
 const LOOSE = .8, BARE = 2;                                  // a plate stays loose this long after he is up again; dazed, he is hurt this many times over where he is bare
 const REEL = 2.2, CAP = [.4, .55, .85];                      // a plate gone: he does nothing for this long, and has at most this share of his strength, by plates left
 const TURN = 2.4;                                            // how fast he turns to face the ship: slowly enough to get behind him when a charge has missed
