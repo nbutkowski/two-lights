@@ -240,7 +240,7 @@ export const copilot = {
       let want = -1;
       // water that moves the ship needs a hand on the helm: with a crewmate at a light or the shield, the copilot keeps it
       const adrift = !!flowIn(st)(ship.x, ship.y) || st.enemies.some(e => e.type === 'boss' && !e.lurk && !!kindOf(e).turns);
-      const held = st.arenaClosed && st.enemies.some(e => e.type === 'boss' && kindOf(e).rime);   // a fight that is all held ground: the helm is not left empty
+      const held = st.arenaClosed && st.enemies.some(e => e.type === 'boss' && (kindOf(e).rime || kindOf(e).cloak));   // a fight that is all held ground, or one where the ship must go from light to light: the helm is not left empty
       if (needed >= 0 && free(needed)) want = needed;
       else if (worn && !combat && free(STATION.SHIELD)) want = STATION.SHIELD;
       else if ((held || this.idleT > 2.5) && free(STATION.HELM)) want = STATION.HELM;    // nothing to shoot from here: get the ship moving instead

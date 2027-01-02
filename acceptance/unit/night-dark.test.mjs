@@ -411,6 +411,13 @@ test('a copilot at the helm stands where the ship’s lights can reach the cage:
   }
 });
 
+test('a player who only works a light in its lair has a copilot that takes the helm and keeps it: the ship is not left where it lies', () => {
+  const { st } = lair(); st.ship.inv = 0; st.crew[0].station = STATION.FRONT_LIGHT; st.crew[1].station = STATION.BACK_LIGHT; st.crew[1].travel = 0; copilot.reset();
+  let atHelm = 0; const from = { x: st.ship.x, y: st.ship.y };
+  for (let i = 0; i < 60 * 12; i++) { step(st, [still, copilot.update(st, DT)], DT); st.scene.length = 0; st.events.length = 0; st.ship.light = 5; if (i >= 60 * 4 && st.crew[1].station === STATION.HELM) atHelm++; }
+  assert.ok(atHelm > 60 * 7, `at the helm for ${(atHelm / 60).toFixed(1)} of the last 8 s`); assert.ok(Math.hypot(st.ship.x - from.x, st.ship.y - from.y) > 60, 'the ship never moved');
+});
+
 test('a crew with Stone in its lights and a copilot at the helm gets a cage open: the ship is brought close enough', () => {
   const { st } = lair(); st.gems[STATION.FRONT_LIGHT] = st.gems[STATION.BACK_LIGHT] = { k: 'metal', tier: 1 }; st.crew[0].station = STATION.FRONT_LIGHT; st.crew[1].station = STATION.HELM; st.crew[1].travel = 0; copilot.reset();
   let freed = false;
