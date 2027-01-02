@@ -2,7 +2,7 @@
 import { TAU, clamp, hash } from '../../engine/math.js';
 import { ctx, glow } from '../../engine/screen.js';
 import { BOSS_DEF } from '../content/shadows.js';
-import { FLURRIES, ringPlaces } from '../content/winter.js';
+import { FLURRIES, lampBearing, ringPlaces } from '../content/winter.js';
 
 const ICE = '214,238,255', WARM = '255,214,140';
 
@@ -85,7 +85,7 @@ export function drawFlurry(g, e, t) {
    Marking a line she mantles; gliding she sweeps her wings back and scores the ice behind her; drawing breath for shards her beak opens on a cold light.
    At the last she is in the ice herself, wings folded, and the ice goes clear and gold from the inside as it thaws. */
 const JOBS = BOSS_DEF.winter.limbs.jobs, NIGHT = '#141a33', LAMP_HUE = { call: '150,200,255', shard: '206,196,255', snow: '236,248,255' };
-const bearing = job => Math.PI / 2 + Math.max(0, JOBS.indexOf(job)) * TAU / JOBS.length;
+const bearing = job => lampBearing(JOBS, job);
 
 export function drawWinterMother(g, e, t, { r }) {
   const x = e.x, y = e.y, kept = e.mode === 'hide', reel = !kept && (e.crack > 0 || e.mode === 'reel'), glide = e.mode === 'glide', mark = e.mode === 'mark', tele = e.tele || 0;

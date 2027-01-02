@@ -12,12 +12,13 @@
    islets   rock in the lake: [east, south, how big]
    race     a current across the lake: the rows it fills, from where to where, and which way it runs
    put      what stands where: [the letter (caves.js has the legend), east, south]
-   The hall is always the same: the guardian two cells short of its middle, the three stands for its limbs round that, and the Door in its north wall. */
+   The hall is always the same: the guardian a cell south of its middle, the three stands for its limbs round that, and the Door in its north wall. */
 import { valueNoise } from './compose.js';
 
 const PAD = 3, CHANNEL = 3, SOUND = 2;   // rock round the edge of the map; how far either side of the middle the cove's channel and the Sound reach
-// where in the hall things stand, from its middle: the guardian, and the stands '1' '2' '3', a triangle round the middle with its point to the south
-const HALL = [['B', 0, 1], ['1', 0, 4], ['2', -4, -2], ['3', 4, -2]];
+/* where in the hall things stand, from its middle: the guardian, and the stands '1' '2' '3', a triangle round the middle with its point to the north,
+   before the Door. None is near the mouth of the hall: a ship that has only just come in is in reach of nothing */
+const HALL = [['B', 0, 1], ['1', 0, -4], ['2', 4, 2], ['3', -4, 2]];
 
 export function composeMere(W) {
   const R = W.lake, H = W.hall, hallV = -(R + W.sound + H), north = hallV - H - 2 - PAD, south = R + W.cove + PAD, west = -R - PAD;

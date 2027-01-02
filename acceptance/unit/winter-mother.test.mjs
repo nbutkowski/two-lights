@@ -6,10 +6,11 @@ import { GREAT, LAST, PILLAR } from '../../ship/content/pillars.js';
 import { BOSS_DEF, ETYPES } from '../../ship/content/shadows.js';
 import { SCRIPT } from '../../ship/content/script.js';
 import { seaDef } from '../../ship/content/journey.js';
-import { FIREFLY, LIGHT_MAX, STATION } from '../../ship/content/tuning.js';
+import { FIREFLY, LIGHT_MAX, SHIP_R, STATION } from '../../ship/content/tuning.js';
 import { FLURRIES, WINTER, LAMP_AT, ringPlaces } from '../../ship/content/winter.js';
 import { damageEnemy, floorOf, riseBoss } from '../../ship/rules/combat.js';
 import { copilot } from '../../ship/rules/copilot.js';
+import { solidAt } from '../../ship/rules/sea.js';
 import { guestView, hostView, snapshot } from '../../ship/rules/snapshot.js';
 import { newState } from '../../ship/rules/state.js';
 import { step } from '../../ship/rules/step.js';
@@ -247,4 +248,19 @@ test('flurries come up on the rings drawn for them and nowhere nearer, wherever 
     for (const rings of drawn) for (const f of fl) assert.ok(rings.some(([rx, ry]) => Math.hypot(f.sx - rx, f.sy - ry) < 6), `place ${k}: a flurry came up ${Math.round(Math.min(...rings.map(([rx, ry]) => Math.hypot(f.sx - rx, f.sy - ry))))} from the nearest ring drawn`);
     for (const f of fl) { assert.ok(Math.abs(Math.hypot(f.sx - x, f.sy - y) - WINTER.snowR) < 2, `place ${k}: a flurry came up ${Math.round(Math.hypot(f.sx - x, f.sy - y))} from the ship`); assert.ok(Math.hypot(f.sx - st.arena.x, f.sy - st.arena.y) < st.arena.r - 30, 'inside the ring'); }
   }
+});
+
+test('the ring closes on a ship that is outside every great pillar\'s warmth, and a crew that stops there thaws nothing: no lamp comes for nothing', () => {
+  const { st, mother } = hall({ closed: false });
+  for (let i = 0; i < 20 * 60 && !st.arenaClosed; i++) { step(st, [{ x: 0, y: -1, h: 1, d: 0 }, still], DT); st.events.length = 0; }
+  assert.equal(st.arenaClosed, true, 'flown in from the Sound, the ring closes');
+  for (const p of greats(st)) assert.ok(Math.hypot(p.x - st.ship.x, p.y - st.ship.y) > p.warmth + 60, `the ${p.job} pillar's warmth is ${Math.round(Math.hypot(p.x - st.ship.x, p.y - st.ship.y))} away, and reaches ${p.warmth}`);
+  // nobody at the helm from here on, and a hand at the front light that wakes the nearest pillar: it is awake, and it does not thaw
+  const near = greats(st).reduce((a, p) => Math.hypot(p.x - st.ship.x, p.y - st.ship.y) < Math.hypot(a.x - st.ship.x, a.y - st.ship.y) ? p : a); shootAt(st, near, PILLAR.wake);
+  run(st, 30); assert.equal(greats(st).filter(p => p.free).length, 0); assert.equal(lamps(st).filter(l => l.mode === 'soft').length, 0); assert.equal(mother.hp, D.hp);
+});
+
+test('the edge of her ring is open water all the way round, so a ship the ring holds is never held in rock', () => {
+  const { st } = hall(), A = st.arena;
+  for (let k = 0; k < 360; k++) { const a = k * Math.PI / 180, x = A.x + Math.cos(a) * (A.r - SHIP_R), y = A.y + Math.sin(a) * (A.r - SHIP_R); for (let j = 0; j < 8; j++) assert.equal(solidAt(st, x + Math.cos(j * Math.PI / 4) * SHIP_R, y + Math.sin(j * Math.PI / 4) * SHIP_R), false, `rock at the ring's edge, bearing ${k}`); }
 });

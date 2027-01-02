@@ -9,7 +9,7 @@
 import { TAU, adiff, clamp, dist } from '../../engine/math.js';
 import { GREAT, LAST, LAST_SIEGE } from '../content/pillars.js';
 import { BOSS_DEF, kindOf } from '../content/shadows.js';
-import { FLURRIES, LAMP_AT, WINTER, ringPlaces } from '../content/winter.js';
+import { FLURRIES, LAMP_AT, WINTER, lampBearing as bearing, ringPlaces } from '../content/winter.js';
 import { floorOf, limbsOf, spawnEnemy } from './combat.js';
 import { newPillar } from './pillars.js';
 import { solidAt } from './sea.js';
@@ -20,8 +20,6 @@ const FOREVER = 1e9;   // how long she reels, as floorOf() asks it: her last sha
 
 const mother = st => st.enemies.find(e => e.type === 'boss' && kindOf(e).rime);
 const hallOf = (st, e) => st.arena || { x: e.sx, y: e.sy, r: 720 };
-// the bearing of each lamp from her middle, and of its great pillar from the middle of the hall: the first due south, the others a third of the way round each
-const bearing = (jobs, job) => Math.PI / 2 + jobs.indexOf(job) * TAU / jobs.length;
 const herLast = (st, e) => st.pillars.find(p => p.great === 2 && p.of === e.id);
 
 // a flurry: straight at the ship, with nothing clever in it. They come in a circle, so the cleverness is in the circle

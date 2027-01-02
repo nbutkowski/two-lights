@@ -20,5 +20,7 @@ export const WINTER = {
 };
 export const FLURRIES = 7;   // how many come up in a snow circle
 export const LAMP_AT = 78;   // how far from her middle a cold lamp hangs
+// the bearing of each lamp from her middle, and of its great pillar from the middle of the hall: the first due north, the others a third of the way round each
+export const lampBearing = (jobs, job) => -Math.PI / 2 + Math.max(0, jobs.indexOf(job)) * TAU / jobs.length;
 // where the things a mark promises will come up: n places `len` out from its middle, from bearing `a` through a sweep of `sw`. The rules put them there and the picture draws them there
 export const ringPlaces = (m, n = FLURRIES) => Array.from({ length: n }, (_, k) => { const a = m.a + k * (m.sw || TAU * (n - 1) / n) / (n - 1); return [m.x + Math.cos(a) * m.len, m.y + Math.sin(a) * m.len]; });

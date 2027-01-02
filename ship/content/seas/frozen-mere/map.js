@@ -2,7 +2,7 @@
    The way across, from the cove at the bottom: west to the first pillars out on the ice, back through the middle along the Race, east to the twins,
    then north to the last pillar and the Sound. A pillar ('P') is a firefly frozen in ice: ship/rules/pillars.js. */
 export const MAP = {
-  plan: 'mere', layout: 3, seed: 6606, caves: [],
+  plan: 'mere', layout: 4, seed: 6606, caves: [],
   lake: 24, cove: 7, sound: 4, hall: 9,
   islets: [[-6, 9, 1.2], [6, 14, 1.1], [-18, -7, 1.3], [8, -7, 1.3], [-5, -14, 1.1], [17, 0, 1.2], [-2, 7, 1]],
   race: { rows: [-1, 0, 1], from: -9, to: 9, way: '>' },
