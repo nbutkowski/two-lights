@@ -166,7 +166,10 @@ export function handleEvents(evs) {
       case 'sing': audio.trumpet(ev.job, true); ring(ev.x, ev.y, 20, 160, .6, 'rgba(230,200,255,.7)', 3); break;
       case 'seed': ring(ev.x, ev.y, 40, 8, .35, 'rgba(255,190,120,.8)', 2); break;
       case 'lit': audio.stump(ev.job); ring(ev.x, ev.y, 10, 120, .6, 'rgba(255,224,150,.9)', 3); spawnParticles(ev.x, ev.y, '#ffe9a8', 18, 120, 2, .8); break;
-      case 'gasp': audio.gasp(); ring(ev.x, ev.y, 320, 60, 1, 'rgba(255,150,200,.8)', 4); break;
+      case 'gasp': audio.gasp(); break;
+      case 'cry': audio.cry(); screen.kick = .06; break;
+      case 'thrown': ring(ev.x, ev.y, 170, 50, .35, 'rgba(201,255,250,.9)', 4); spawnParticles(ev.x, ev.y, '#c9fffa', 18, 170, 2, .6); break;
+      case 'dim': audio.trumpet(ev.job, false); ring(ev.x, ev.y, 90, 12, .5, 'rgba(150,140,170,.7)', 2); break;
       case 'hush': ring(ev.x, ev.y, 140, 40, .45, 'rgba(196,150,255,.7)', 3); break;
       case 'brood': audio.dive(); ring(ev.x, ev.y, 30, 150, .5, 'rgba(196,150,255,.8)', 3); break;
       case 'motherfall': audio.wail(); screen.hitStop = Math.max(screen.hitStop, .2); screen.kick = .12; spawnParticles(ev.x, ev.y, '#ff96c8', 50, 240, 3, 1.6); [300, 520, 720].forEach((far, k) => ring(ev.x, ev.y, 40, far, 1 + k * .6, 'rgba(255,200,230,.85)', 4)); break;

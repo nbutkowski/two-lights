@@ -8,6 +8,7 @@ import { drawColdLamp, drawFlurry, drawWinterMother } from './mere.js';
 import { drawHollowMother, drawSac, drawWoken } from './hollow-mother.js';
 import { drawBared, drawCold } from './last-dark.js';
 import { drawHorace } from './shell-king.js';
+import { drawSirenMarks, drawSirenMother, drawStump, drawTrumpet } from './siren-mother.js';
 
 export function eyes(g, x, y, dx, dy, r, col = '#efe6ff') { g.fillStyle = col; g.beginPath(); g.arc(x - dx, y + dy, r, 0, TAU); g.fill(); g.beginPath(); g.arc(x + dx, y + dy, r, 0, TAU); g.fill(); }
 
@@ -165,67 +166,6 @@ function drawSiphon(g, e, t, { r }) {
   if (open > 0.02) { g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y - r * .3, r * 1.6 * open, '255,150,200', .9 * open); g.globalCompositeOperation = 'source-over'; g.fillStyle = `rgba(255,170,210,${.6 + .4 * open})`; g.beginPath(); g.ellipse(e.x, e.y - r * .3, r * .5 * open, r * .36 * open, 0, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,220,240,.8)'; g.lineWidth = 1.5; for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i - 2) * .5; g.beginPath(); g.moveTo(e.x + Math.cos(a) * r * .2 * open, e.y - r * .3 + Math.sin(a) * r * .15 * open); g.lineTo(e.x + Math.cos(a) * r * .5 * open, e.y - r * .3 + Math.sin(a) * r * .36 * open); g.stroke(); } }
   g.fillStyle = '#0d0419'; g.beginPath(); g.ellipse(e.x, e.y - r * .62 - open * 16, r * .7, r * .28, -open * .25, 0, TAU); g.fill(); g.strokeStyle = 'rgba(196,150,255,0.8)'; g.lineWidth = 2; g.stroke();
   eyes(g, e.x, e.y + r * .3, 11, 0, 3, PALE);
-}
-
-const TRUMPET_HUE = { pull: '159,243,236', seed: '255,190,120', spit: '255,150,200' };   // the colour of each trumpet's voice: the current's, a mine's, her own
-
-function drawTrumpet(g, e, t, { r, shipx, shipy }) {
-  /* one of the Siren Mother's trumpets: a stalk out of the water and a bell on it, and each of the three has its own bell and its own way of swelling.
-     The one that pulls is a wide horn, and rings of water close in on it. The one that seeds is a round pod, and its seeds light one after another.
-     The one that spits is a long pipe that turns to the ship, with a bead growing at its lip. Shut, each is dim; singing, it glows and rings */
-  const hue = TRUMPET_HUE[e.job] || TRUMPET_HUE.spit, sings = e.mode === 'sing', tele = sings ? 1 : e.tele || 0, wide = sings ? 1 : tele * .6, sway = Math.sin(t * 2 + e.id) * 3;
-  g.save(); if (e.lurk) g.globalAlpha *= .45;
-  const dim = g.globalAlpha;
-  g.strokeStyle = 'rgba(90,160,90,0.8)'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(e.x, e.y + r); g.quadraticCurveTo(e.x + sway * 2, e.y + r * .4, e.x + sway, e.y - r * .1); g.stroke(); g.lineCap = 'butt';
-  g.fillStyle = 'rgba(70,140,80,0.8)'; leafPath(g, e.x - r * .7, e.y + r * .8, 14, 5, Math.PI + .4); g.fill(); leafPath(g, e.x + r * .7, e.y + r * .8, 14, 5, -.4); g.fill();
-  const bx = e.x + sway, by = e.y - r * .2;
-  if (e.job === 'seed') {
-    // the pod, and five seeds in it
-    const pr = r * (.62 + .16 * wide), py = by - r * .3, lit = sings ? 5 : Math.ceil(tele * 5 - .001);
-    g.beginPath(); g.arc(bx, py, pr, 0, TAU); g.fillStyle = '#241040'; g.fill(); g.strokeStyle = `rgba(${hue},${sings ? 1 : .55})`; g.lineWidth = 2.5; g.stroke();
-    for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i - 2) * .95, on = i < lit; g.fillStyle = `rgba(${hue},${on ? (sings ? .75 + .25 * Math.sin(t * 16 + i) : 1) : .16})`; g.beginPath(); g.arc(bx + Math.cos(a) * pr * .52, py + Math.sin(a) * pr * .52, on ? 3.6 : 2.6, 0, TAU); g.fill(); }
-    if (sings) { g.globalCompositeOperation = 'lighter'; glow(g, bx, py, r * 2.2, hue, .45 + .2 * Math.sin(t * 14)); g.globalCompositeOperation = 'source-over'; }
-  } else {
-    // the horn, and the pipe: one bell, drawn wide and low or narrow and long. The pipe leans to where the ship is
-    const pipe = e.job === 'spit', w = pipe ? r * (.3 + .16 * wide) : r * (.8 + .55 * wide), h = pipe ? r * (1.15 + .1 * wide) : r * (.7 + .1 * wide);
-    const lean = pipe && Number.isFinite(shipx) && Number.isFinite(shipy) ? Math.atan2(shipy - by, shipx - bx) + Math.PI / 2 : 0;
-    g.translate(bx, by); g.rotate(lean);
-    g.beginPath(); g.moveTo(-r * .22, h * .6); g.quadraticCurveTo(-w * .6, 0, -w, -h * .7); g.quadraticCurveTo(0, -h * (1 - .45 * wide), w, -h * .7); g.quadraticCurveTo(w * .6, 0, r * .22, h * .6); g.closePath();
-    g.fillStyle = '#241040'; g.fill(); g.strokeStyle = `rgba(${hue},${sings ? 1 : .55})`; g.lineWidth = 2.5; g.stroke();
-    g.fillStyle = `rgba(${hue},${.25 + .65 * wide})`; g.beginPath(); g.ellipse(0, -h * .62, w * .72, pipe ? w * .5 : h * (.1 + .2 * wide), 0, 0, TAU); g.fill();
-    if (sings) { g.globalCompositeOperation = 'lighter'; glow(g, 0, -h * .6, r * 2.2, hue, .5 + .2 * Math.sin(t * 14)); g.globalCompositeOperation = 'source-over'; }
-    if (pipe && tele > 0) {
-      // the bead at its lip, and the line it sights along
-      g.fillStyle = `rgba(255,230,240,${.5 + .5 * tele})`; g.beginPath(); g.arc(0, -h * .78, 2.5 + 6 * tele, 0, TAU); g.fill();
-      if (!sings) { g.strokeStyle = `rgba(${hue},${.55 * tele})`; g.lineWidth = 2; g.setLineDash([6, 8]); g.beginPath(); g.moveTo(0, -h * .9); g.lineTo(0, -h * .9 - 40 - 90 * tele); g.stroke(); g.setLineDash([]); }
-    }
-    if (tele > 0) {
-      // the rings: into the horn, closing; out of the pipe, opening
-      g.strokeStyle = `rgba(${hue},.7)`; g.lineWidth = 2;
-      for (let k = 0; k < 3; k++) { const u = (t * 1.4 + k / 3) % 1, rr = pipe ? r * (.8 + u * 2.2) : r * (3 - u * 2.2); if (pipe && !sings) continue; g.globalAlpha = dim * tele * (pipe ? 1 - u : u); g.beginPath(); g.arc(0, -h * .6, rr, -Math.PI * .85, -Math.PI * .15); g.stroke(); }
-      g.globalAlpha = dim;
-    }
-  }
-  g.restore();
-}
-
-function drawStump(g, e, t, { r }) {
-  /* what a trumpet leaves where it stood: its stalk, cut short, and the cup of it. Dark while she has a voice left. When it hums, a ring round the cup fills
-     as light is shot into it. Lit, it burns steady */
-  const hue = TRUMPET_HUE[e.job] || TRUMPET_HUE.spit, hums = e.mode === 'sing', lit = e.mode === 'lit', full = lit ? 1 : hums ? clamp(1 - (e.hpf ?? 1), 0, 1) : 0;
-  g.save();
-  g.strokeStyle = 'rgba(90,160,90,0.7)'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(e.x, e.y + r); g.lineTo(e.x, e.y + r * .2); g.stroke(); g.lineCap = 'butt';
-  g.fillStyle = 'rgba(70,140,80,0.7)'; leafPath(g, e.x - r * .8, e.y + r * .9, 12, 4, Math.PI + .4); g.fill(); leafPath(g, e.x + r * .8, e.y + r * .9, 12, 4, -.4); g.fill();
-  g.beginPath(); g.ellipse(e.x, e.y, r * .8, r * .5, 0, 0, TAU); g.fillStyle = lit ? 'rgba(255,224,150,.9)' : '#1a0b2e'; g.fill();
-  g.strokeStyle = lit ? 'rgba(255,243,207,1)' : hums ? `rgba(${hue},${(.55 + .3 * Math.sin(t * 5 + e.id)).toFixed(3)})` : 'rgba(150,140,170,.4)'; g.lineWidth = 2.5; g.stroke();
-  // the torn rim
-  g.lineWidth = 2; g.beginPath(); g.moveTo(e.x - r * .55, e.y - r * .3); g.lineTo(e.x - r * .35, e.y - r * .75); g.lineTo(e.x - r * .1, e.y - r * .4); g.lineTo(e.x + r * .2, e.y - r * .8); g.lineTo(e.x + r * .5, e.y - r * .32); g.stroke();
-  if (hums) {
-    g.strokeStyle = `rgba(${hue},.45)`; g.lineWidth = 2; g.setLineDash([5, 7]); g.lineDashOffset = -t * 18; g.beginPath(); g.arc(e.x, e.y, r + 8, 0, TAU); g.stroke(); g.setLineDash([]);
-    if (full > 0) { g.strokeStyle = '#fff3cf'; g.lineWidth = 4; g.beginPath(); g.arc(e.x, e.y, r + 8, -Math.PI / 2, -Math.PI / 2 + TAU * full); g.stroke(); }
-  }
-  if (lit) { g.globalCompositeOperation = 'lighter'; glow(g, e.x, e.y, r * 2.6, '255,224,150', .55 + .15 * Math.sin(t * 9 + e.id)); g.globalCompositeOperation = 'source-over'; }
-  g.restore();
 }
 
 function drawLightCage(g, e, t, { r }) {
@@ -415,7 +355,7 @@ function drawSkater(g, e, t) {
 }
 
 // how each shadow looks, by type
-const PORTRAITS = { plate: drawPlate, wisp: drawWisp, skater: drawSkater, flurry: drawFlurry, hunter: drawHunter, shade: drawShade, magpie: drawMagpie, barnacle: drawBarnacle, husk: drawBarnacle, carapace: drawCarapace, shellback: drawCarapace, siphon: drawSiphon, lightcage: drawLightCage, trumpet: drawTrumpet, stump: drawStump, brood: drawBrood, whirl: drawWhirl, spore: drawSpore, mine: drawMine, lurker: drawLurker, spitter: drawSpitter, coldlamp: drawColdLamp, winter: drawWinterMother, sac: drawSac, queen: drawHollowMother, cold: drawCold };   // a guardian with a look of its own goes by its name
+const PORTRAITS = { plate: drawPlate, wisp: drawWisp, skater: drawSkater, flurry: drawFlurry, hunter: drawHunter, shade: drawShade, magpie: drawMagpie, barnacle: drawBarnacle, husk: drawBarnacle, carapace: drawCarapace, shellback: drawCarapace, siphon: drawSiphon, lightcage: drawLightCage, trumpet: drawTrumpet, stump: drawStump, brood: drawBrood, whirl: drawWhirl, spore: drawSpore, mine: drawMine, lurker: drawLurker, spitter: drawSpitter, coldlamp: drawColdLamp, winter: drawWinterMother, sac: drawSac, queen: drawHollowMother, cold: drawCold, mother: drawSirenMother };   // a guardian with a look of its own goes by its name
 
 function drawEnemy(g, e, t, shipx, shipy) {
   const r = e.r;
@@ -483,19 +423,6 @@ function drawRoots(v, t) {
   ctx.setLineDash([]); ctx.lineDashOffset = 0; ctx.lineCap = 'butt';
 }
 
-// what the Siren Mother has lost shows on her: a wound in her side for each trumpet shot off, on the side it stood, and the wound burns when its stump is lit
-function drawWounds(v, t) {
-  const m = v.enemies.find(e => e.type === 'boss' && kindOf(e).limbs && kindOf(e).turns && !e.lurk); if (!m || m.sink > .3) return;
-  v.enemies.forEach(e => {
-    if (!ETYPES[e.type].lit) return;
-    const a = Math.atan2(e.y - m.y, e.x - m.x), x = m.x + Math.cos(a) * m.r * .8, y = m.y + Math.sin(a) * m.r * .8, lit = e.mode === 'lit';
-    ctx.save(); ctx.translate(x, y); ctx.rotate(a + Math.PI / 2);
-    ctx.beginPath(); ctx.ellipse(0, 0, 11, 6.5, 0, 0, TAU); ctx.fillStyle = lit ? 'rgba(255,224,150,.95)' : '#0d0419'; ctx.fill(); ctx.strokeStyle = lit ? '#fff3cf' : 'rgba(255,150,200,.75)'; ctx.lineWidth = 2; ctx.stroke();
-    ctx.restore();
-    if (lit) { ctx.globalCompositeOperation = 'lighter'; glow(ctx, x, y, 34, '255,224,150', .5 + .2 * Math.sin(t * 9 + e.id)); ctx.globalCompositeOperation = 'source-over'; }
-  });
-}
-
 // the weak point is open: a turning reticle and a word
 function drawReticle(x, y, size, t) {
   const rr = size + 3 * Math.sin(t * 8); ctx.strokeStyle = `rgba(255,154,192,${.6 + .3 * Math.sin(t * 8)})`; ctx.lineWidth = 2.5; ctx.setLineDash([14, 10]); ctx.lineDashOffset = -t * 60; ctx.beginPath(); ctx.arc(x, y, rr, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
@@ -539,5 +466,5 @@ export function drawShadows({ v, s, t, seen }) {
     if (e.barb) { ctx.strokeStyle = '#d6dcea'; ctx.lineWidth = 2; for (let k = 0; k < 3; k++) { const an = k * 2.1 + e.id; ctx.beginPath(); ctx.moveTo(e.x + Math.cos(an) * e.r * .6, e.y + Math.sin(an) * e.r * .6); ctx.lineTo(e.x + Math.cos(an) * (e.r + 7), e.y + Math.sin(an) * (e.r + 7)); ctx.stroke(); } }
     if (e.stuck) { ctx.strokeStyle = 'rgba(200,255,225,0.6)'; ctx.lineWidth = 1; for (let k = 0; k < 5; k++) { const an = k / 5 * TAU + t * .5; ctx.beginPath(); ctx.moveTo(e.x + Math.cos(an) * e.r * .8, e.y + Math.sin(an) * e.r * .8); ctx.lineTo(e.x + Math.cos(an + .4) * (e.r + 16), e.y + Math.sin(an + .4) * (e.r + 16)); ctx.stroke(); } }
   });
-  drawWounds(v, t);
+  drawSirenMarks(ctx, v, t);
 }

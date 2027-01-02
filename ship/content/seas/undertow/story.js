@@ -1,13 +1,16 @@
 /* What is said in Undertow, and when. How a cue is written: ship/content/script.js. */
 export const LINES = {
-  w3a: ['keeper', "Undertow. The currents carry you where they like. Lean into them. Don't fight them."],
+  w3a: ['keeper', "Undertow. The currents here carry a ship where they like, and they have never once asked."],
   w3b: ['pip', "There's a hum in the water. Like something singing under us. Badly."],
   w3c: ['dark', "The Siren Mother keeps my gate. Sing with her, little lights."],
   f3: ['pip', "One more aboard. She won't stop staring at the deep water."],
-  all3: ['keeper', "Every firefly. The Siren Mother waits at the nest. Don't let her sing you to sleep."],
+  all3: ['keeper', "Every firefly. The Siren Mother waits at the nest. She has sung better ships than ours to sleep there."],
   boss_mother: ['pip', "She's pulling us in! And she's still singing! Still badly!"],
-  mother_voice: ['pip', "One voice less in the choir! She did not like that."],
-  motherp2: ['keeper', "No voices left, loves. Mind the water. She's turning it."],
+  mother_who: ['keeper', "That is the forest's choirmistress, loves. The Dark sewed her mouth shut and gave her three horns to sing through."],
+  mother_pull: ['pip', "The horn that dragged us is off! She did not like that. And she can't pull any more!"],
+  mother_seed: ['pip', "Her seed pod's gone! Every mine she sowed just burst!"],
+  mother_spit: ['pip', "That's her spitter down! One voice less in the choir, and nothing left to spit with!"],
+  motherp2: ['keeper', "No voices left, loves. She has nothing to sing with now. And still the stumps are humming."],
   theft1: ['pip', "She's down! Keeper, we did it, the gate's open—"],
   theft2: ['dark', "Thank you. You gathered them so neatly."],
   theft3: ['pip', "It's got me. Keeper, it's got all of us—"],
@@ -19,7 +22,7 @@ export const LINES = {
 export const STORY = {
   after: 'theft',
   start: [[3.7, ['w3a', 'w3b', 'w3c']]], first: 'f3', all: 'all3',
-  guardian: [[1.2, 'boss_mother']],
+  guardian: [[1.2, 'boss_mother'], [4.5, 'mother_who']],   // asides: the fight does not wait for them
   theft: [[.6, ['theft1', 'theft2']], [4.2, ['theft3', 'theft4']], [4.4, ['theft5', 'theft6']]],
 };
 

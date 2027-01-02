@@ -32,7 +32,7 @@ export const ETYPES = {
   skater:  { r: 17, hp: 3,  speed: 60,  lured: true, webbed: true, eatenAt: 2 },
   flurry:  { r: 12, hp: .5, speed: 165, lured: true, webbed: true, agile: true, eatenAt: 1, frail: true, brittle: true },   // comes straight at the ship, one of a circle of them
   mine:    { r: 11, hp: 1,  speed: 0,   big: true },
-  trumpet: { r: 26, hp: 18, speed: 0,   big: true, stays: true, rooted: true, shut: .2, leaves: 'stump', rests: { mode: '', tele: 0 } },   // a limb of the Siren Mother: tough until it sings. Shot off, it leaves its stump
+  trumpet: { r: 26, hp: 24, speed: 0,   big: true, stays: true, rooted: true, shut: .02, leaves: 'stump', rests: { mode: '', mouth: 0 } },   // a limb of the Siren Mother: next to nothing gets through it until it sings. Shot off, it leaves its stump
   stump:   { r: 20, hp: 10, speed: 0,   big: true, stays: true, rooted: true, shut: 0, lit: true },   // what is left of a trumpet: nothing marks it until it hums, and then shots light it
   coldlamp: { r: 20, hp: 9,  speed: 0,   big: true, stays: true, rooted: true, shut: 0, opens: 'soft', worn: true, rests: { mode: '', mouth: 0 } },   // a limb of the Winter Mother, hung at her side: nothing hurts it until it goes soft
   lightcage: { r: 24, hp: 8, speed: 0,  big: true, stays: true, rooted: true, cage: true },   // a limb of the Big Dark in the Night Sea: one of the lantern's lights, caged
@@ -67,8 +67,8 @@ export const BOSS_DEF = {
   king:   { name: 'the Shell King',    r: 50, hp: 100, look: 'carapace', ep: 'A shell like a mountain',           ph: { 2: 'One plate gone.', 3: 'Two plates gone. He wants his den.', 4: 'No shell left.' },
     unstuck: 'burrow', blinkTo: 230, shell: true, wakes: true, limbs: { type: 'plate', jobs: ['left', 'right', 'brow'], out: 34 }, floor: .5, den: 'z', fell: 'The dark is out of the Shell King \u2726',
     lines: { plate: 'king_plate', den: 'kingp2', bare: 'king_bare', burrow: 'king_burrow', crack: 'king_crack' } },
-  mother: { name: 'the Siren Mother',  r: 62, hp: 100,  look: 'siphon',   ep: 'Keeper of the Dark\u2019s gate',    ph: { 2: 'One voice gone.', 3: 'Two voices gone.', 4: 'No voice left. She turns the sea itself.' },
-    rooted: true, limbs: { type: 'trumpet', jobs: ['pull', 'seed', 'spit'], out: 230 }, floor: .3, turns: 130, maw: { pull: 390, reach: 760, shut: 0, soft: 2 }, rests: { mawOpen: 0 }, falls: 2.8, ending: { phase: 'theft', lasts: 16 }, lines: { first: 'mother_voice', last: 'motherp2' } },
+  mother: { name: 'the Siren Mother',  r: 62, hp: 100,  look: 'boss',     ep: 'Keeper of the Dark\u2019s gate',    ph: { 2: 'One voice gone.', 3: 'Two voices gone.', 4: 'No voice left. Her stumps hum.' },
+    rooted: true, limbs: { type: 'trumpet', jobs: ['pull', 'seed', 'spit'], out: 230 }, floor: .45, turns: 130, maw: { pull: 0, reach: 760, shut: 0, soft: 2 }, rests: { mawOpen: 0 }, falls: 2.8, ending: { phase: 'theft', lasts: 16 }, lines: { pull: 'mother_pull', seed: 'mother_seed', spit: 'mother_spit', last: 'motherp2' } },
   dark:   { name: 'the Big Dark',      r: 72, hp: 90,  look: 'boss',     ep: 'Everything the lights left behind', ph: { 2: 'One light freed.', 3: 'Two lights freed.', 4: 'The last light. It has nowhere to hide.' },
     cloak: true, limbs: { type: 'lightcage', jobs: ['west', 'east', 'north'], out: 560 }, thief: { type: 'magpie', first: 5, every: 14, heals: 3 }, floor: .5, flees: .5, unstuck: 'blink', blinkTo: 230, lines: { first: 'darkp2', last: 'dark_bare' } },
   dark2:  { name: 'the Big Dark',      r: 78, hp: 150, look: 'boss',     ep: 'Where it all began',                ph: { 2: 'Its shell is off.', 3: 'Its maw is gone.', 4: 'Nothing is left but the Dark.' },

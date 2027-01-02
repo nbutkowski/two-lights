@@ -62,7 +62,7 @@ export const copilot = {
     st.pillars.forEach(p => { if (!p.free && !p.great) consider(besidePillar(st, p), 'beacon', p.lit ? -400 : 200); });   // beside a pillar, and there it stays while the pillar thaws
     lv.moss.forEach((m, i) => { if (st.moss[i] <= 0 && ship.light <= 2) consider(m, 'firefly', -100); });
     if (best) return best;
-    if (b && kindOf(b).turns) return { ...byHerSide(st, b), why: 'boss' };   // where what can be shot now can be shot from
+    if (b && kindOf(b).turns) return { ...byHerSide(st, b, true), why: 'boss' };   // where what can be shot now can be shot from
     if (lv.boss && !st.bossDead && BOSS_DEF[lv.bossKind].rooted) return { x: lv.boss.x, y: lv.boss.y + 400, why: 'boss' };   // clear of anything that stands round it
     if (b) return { x: ship.x, y: ship.y, why: 'wait' };
     return { x: lv.nestC.x, y: lv.nestC.y + 120, why: 'wait' };
