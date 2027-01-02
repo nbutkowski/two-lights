@@ -246,13 +246,15 @@ test('a ship inside his den keeps him out of it only while it is there: he goes 
   assert.equal(king.mode, 'den', 'with the ship out of his den he still did not go in'); assert.equal(st.doorOpen.z, false);
 });
 
-test('the three lamps lit, the door opens on him: he is caught dazed, his brow plate loose, and can be shot from the hall', () => {
-  const { st, king } = shutIn(), [a, b, c] = lamps(st);
-  light(st, a); light(st, b); assert.equal(st.doorOpen.z, false); assert.equal(king.mode, 'den');
-  light(st, c); assert.equal(st.doorOpen.z, true); run(st, .2);
+test('the three lamps lit, the door opens on him and the light drives him out: he lies dazed in the hall in front of his door, his brow plate loose', () => {
+  const { st, king } = shutIn(), [a, b, c] = lamps(st), A = st.arena, door = doorMiddle(st.lv, 'z');
+  run(st, 5); light(st, a); light(st, b); assert.equal(st.doorOpen.z, false); assert.equal(king.mode, 'den'); assert.ok(hunters(st).length > 0, 'he sent no hunters');
+  const heard = names(light(st, c)); assert.equal(st.doorOpen.z, true); run(st, 1.2); assert.ok(heard.includes('crack'));
+  assert.equal(hunters(st).length, 0, 'the hunters he called are still about, with all the lamps lit');
   assert.equal(king.mode, 'stunned'); assert.ok(plate(st, 'brow').crack > 0, 'his brow plate is not loose');
-  const A = st.arena, stand = { x: A.x + (king.x - A.x) * .55, y: A.y + (king.y - A.y) * .55 }; sail(st, stand); st.enemies = st.enemies.filter(e => e.type !== 'hunter');
-  const whole = plate(st, 'brow').hp; shoot(st, stand, king, 2); assert.equal(plate(st, 'brow').hp, whole - 2, 'the shots from the hall do not reach his brow');
+  assert.ok(from(king, A) < from(door, A) - CELL, 'he is still in his den'); assert.ok(from(king, A) < A.r - 220, 'he lies where a ship in the ring cannot get round him'); assert.ok(!solidAt(st, king.x, king.y));
+  const stand = beside(king, 'brow', 190); assert.ok(from(stand, A) < A.r - 40 && !solidAt(st, stand.x, stand.y), 'there is no room in the ring to stand before his brow'); sail(st, stand); st.enemies = st.enemies.filter(e => e.type !== 'hunter');
+  const whole = plate(st, 'brow').hp; shoot(st, stand, king, 2); assert.equal(plate(st, 'brow').hp, whole - 2, 'shots at his brow do not reach it');
 });
 
 test('a crew that lights the farthest lamp last still has time to cross the hall and shoot his brow plate off before he is up', () => {
@@ -270,12 +272,15 @@ test('a crew that lights the farthest lamp last still has time to cross the hall
   assert.ok(took !== null, `he was up again (${king.mode}) with his brow plate still on, ${plate(st, 'brow') ? plate(st, 'brow').hp : 0} of it left`);
 });
 
-test('he comes out of his den with a charge, and after that charges twice running', () => {
+test('driven out of his den he does not go back to it, and from then on a charge that misses is followed by another', () => {
   const { st, king } = shutIn(); Math.random = dice(9); lamps(st).forEach(b => light(st, b)); st.enemies = st.enemies.filter(e => e.type !== 'hunter');
-  const heard = []; run(st, 30, { each: ev => { for (const e of ev) if (e.e === 'rear' || e.e === 'lunge') heard.push([e.e, st.time]); } });
-  assert.deepEqual(heard.slice(0, 2).map(h => h[0]), ['rear', 'lunge'], 'he did not come out with a charge');
-  const lunges = heard.filter(h => h[0] === 'lunge').map(h => h[1]), gaps = lunges.slice(1).map((t, i) => t - lunges[i]);
-  assert.ok(gaps.some(g => g < 2.6), 'he never charged twice running'); assert.ok(from(king, st.arena) < st.arena.r, 'he never left his den');
+  const heard = []; let denAgain = false;
+  for (let k = 0; k < 500; k++) {   // the ship stands in the open floor, and steps out of the way of each charge
+    sail(st, king.mode === 'charge' ? { x: king.x - king.dvy * 220, y: king.y + king.dvx * 220 } : middle(st));
+    run(st, .1, { each: ev => { for (const e of ev) if (e.e === 'lunge') heard.push(st.time); denAgain = denAgain || king.mode === 'den' || king.mode === 'bolt'; } });
+  }
+  assert.ok(!denAgain, 'he went back to his den'); assert.equal(st.doorOpen.z, true);
+  assert.ok(heard.slice(1).some((t, i) => t - heard[i] < 3.2), 'he never charged twice running');
 });
 
 test('with no plate left every side of him is bare', () => {

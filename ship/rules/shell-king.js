@@ -22,7 +22,7 @@ const TURN = 2.4;                                            // how fast he turn
 const REST = [0, 1.8, 1.6, 1.4, 1.1];                        // between two moves, by how far the fight has gone: whole, one plate gone, two, none left
 const CHARGE = { speed: 540, lasts: .85, lead: .22, again: .45 }, CLOD = { speed: 240, life: 3.6, fan: .22 };
 const UNDER = { speed: 300, faster: 340, lasts: 2.3, reach: 112 };
-const DEN = { after: 2, deep: 2, speed: 430, first: 3, every: 7, pack: 1, most: 2, sill: 40, wide: 2 };   // after: how many plates gone sends him there. deep: cells behind its door. sill, wide: how far in front of the door, and how many cells to each side of its middle, a ship is in the doorway
+const DEN = { after: 2, deep: 2, speed: 430, first: 3, every: 7, pack: 1, most: 2, sill: 40, wide: 2, flung: 3.5, tumble: 760 };   // after: how many plates gone sends him there. deep: cells behind its door. sill, wide: how far in front of the door, and how many cells to each side of its middle, a ship is in the doorway. flung, tumble: how many cells in front of the door the light drives him, and how fast he goes
 const LAMP = { first: .7, every: .55 };                      // after he falls: until the first lamp lights, and from one to the next
 
 // how far round from the way he faces a plate sits
@@ -130,11 +130,12 @@ function prowl(st, e, go, { dt, ship }, stage) {
 
 // dazed: the shield and the bark say that he is, and how long for is his own affair
 function lieDazed(st, e, go, { dt }, stage) {
-  go.tx = go.ty = 0; if (e.out) e.farT = e.blind = e.jam = 0;
+  go.tx = go.ty = 0;
+  if (e.flung) { const d = dist(e.x, e.y, e.flung.x, e.flung.y), sp = Math.min(d, DEN.tumble * dt); go.lock = true; e.vx = e.vy = 0; e.farT = e.blind = e.jam = 0; if (d > 1) { e.x += (e.flung.x - e.x) / d * sp; e.y += (e.flung.y - e.y) / d * sp; } else e.flung = null; }   // driven out of his den, head over heels
   if (!e.dazed) { e.dazed = true; if (e.crack > 0) { e.modeT = e.crack > 4 ? DAZE.block : DAZE.rock; e.crack = e.modeT + LOOSE; } }
   e.modeT -= dt; if (e.modeT > 0) return;
   e.dazed = false; e.again = null;
-  if (e.out) startRear(st, e); else { e.mode = ''; e.cool = stage > 3 ? .8 : 1.2; }
+  e.mode = ''; e.cool = stage > 3 ? .8 : 1.2;
 }
 
 // a plate has just come off. When he has his breath back he fights on, or with enough of them gone makes for his den, once
@@ -145,10 +146,9 @@ function reel(st, e, go, { dt }, stage) {
 
 function rear(st, e, go, { dt, ship }) {
   go.tx = go.ty = 0; turnTo(e, go, dt, 7); e.modeT -= dt; if (e.modeT > 0) return;
-  if (!e.out && !los(st, e.x, e.y, ship.x, ship.y)) { e.mode = ''; e.cool = .5; e.again = null; return; }   // the ship is behind the bark now: he lets it be, and does not run into what he can see is there
-  // out of his den he comes straight; anywhere else, at where the ship will be
-  const den = e.out && denOf(st, e), lx = den ? Math.cos(den.out) : ship.x + ship.vx * CHARGE.lead - e.x, ly = den ? Math.sin(den.out) : ship.y + ship.vy * CHARGE.lead - e.y, lm = Math.hypot(lx, ly) || 1;
-  e.out = false; e.mode = 'charge'; e.modeT = CHARGE.lasts; e.dvx = lx / lm; e.dvy = ly / lm; st.events.push({ e: 'lunge', x: e.x, y: e.y });
+  if (!los(st, e.x, e.y, ship.x, ship.y)) { e.mode = ''; e.cool = .5; e.again = null; return; }   // the ship is behind the bark now: he lets it be, and does not run into what he can see is there
+  const lx = ship.x + ship.vx * CHARGE.lead - e.x, ly = ship.y + ship.vy * CHARGE.lead - e.y, lm = Math.hypot(lx, ly) || 1;   // at where the ship will be
+  e.mode = 'charge'; e.modeT = CHARGE.lasts; e.dvx = lx / lm; e.dvy = ly / lm; st.events.push({ e: 'lunge', x: e.x, y: e.y });
 }
 
 function charge(st, e, go, { dt }, stage) {
@@ -209,12 +209,14 @@ function sendHunters(st) {
   }
 }
 
-// shut in his den. Nothing reaches him, and he sends hunters, until the lamps are lit and the door opens on him: then he is caught, dazed
+// shut in his den. Nothing reaches him, and he sends hunters, until the lamps are lit and the door opens on him: then the light drives him out, dazed
 function sitInDen(st, e, go, { dt }) {
   const den = denOf(st, e); go.tx = go.ty = 0; go.lock = true; e.vx = e.vy = 0; e.sink = Math.max(0, (e.sink || 0) - dt * 2.6);
   if (!den) { e.mode = ''; e.cool = .9; return; }
   if (st.doorOpen[den.g]) {
-    e.mode = 'stunned'; e.modeT = DAZE.caught; e.crack = DAZE.caught + LOOSE; e.dazed = true; e.sink = 0; e.out = true;
+    e.mode = 'stunned'; e.modeT = DAZE.caught; e.crack = DAZE.caught + LOOSE; e.dazed = true; e.sink = 0; e.face = den.out;
+    e.flung = { x: den.door.x - den.ux * DEN.flung * CELL, y: den.door.y - den.uy * DEN.flung * CELL };   // the light drives him out of it: he lies in the hall, in front of his door
+    st.enemies.forEach(z => { if (z.type === 'hunter') { z.hp = 0; z.faded = true; st.events.push({ e: 'pop', x: z.x, y: z.y }); } }); st.queue.length = 0;   // and the hunters he called go with the dark
     st.shake = Math.max(st.shake, .5); st.events.push({ e: 'crack', x: e.x, y: e.y }); say(st, kindOf(e).lines.crack, true); return;
   }
   e.face = den.out; e.farT = e.blind = e.jam = 0;   // he is not looking for a way to the ship
