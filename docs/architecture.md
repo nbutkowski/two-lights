@@ -88,6 +88,7 @@ Most of `ship/app/` works the page, the link or the sound, and only a browser ca
 | `ship/app/parts.js` | which parts of a snapshot are sent, and how the others make it whole | `sendSnapshot()`, `NEWS` |
 | `ship/app/waiting.js` | why the sea is held, and what the card says | `frame()`, `tvSync()`, `setPartnerPaused()` |
 | `ship/app/gem-words.js` | what a player is told a gem does, or would do | `renderRefit()`, `gemNotice()` |
+| `ship/app/effects.js` | what each event sounds and looks like | `handleEvents()` |
 | `ship/app/save-data.js` | what a save holds, whether it can be played, how it reads in a list | `persistSave()`, `loadSave()`, the TV's lobby |
 
 A message goes to `onMessage()`. A device that runs the sea looks a request up in `COMMANDS`, or in `TV_COMMANDS` when it is a TV; a guest or a controller looks up what it is told in `NEWS`. A new request is one line in a table.

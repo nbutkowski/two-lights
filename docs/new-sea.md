@@ -41,7 +41,7 @@ Start with a test in `acceptance/unit/`. Each of these is an added entry; nothin
 | action | `ACTIONS` in `ship/content/actions.js` | `ACTS` in `ship/rules/actions.js` | the button follows by itself |
 | shadow | `ETYPES` and `WAVES` in `ship/content/shadows.js` | `MINDS` in `ship/rules/minds.js` | `PORTRAITS` in `ship/graphics/shadows.js` |
 | guardian | `BOSS_DEF` in `ship/content/shadows.js` | `GUARDIAN_MINDS` in `ship/rules/guardians.js`, from a file of its own such as `ship/rules/winter-mother.js` | its `look`, or a portrait under its name in `PORTRAITS` |
-| event | sent from the rules | | a `case` in `ship/app/events.js` |
+| event | sent from the rules | | an entry in `ship/app/effects.js` |
 
 Two kinds of gem with no combo between them do not go in one station, and the player is told so.
 If guests have to see something new about a shadow or the ship, it also goes in the three places in `ship/rules/snapshot.js`.
