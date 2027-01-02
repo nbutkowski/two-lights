@@ -66,7 +66,7 @@ export const BOSS_DEF = {
   king:   { name: 'the Shell King',    r: 50, hp: 80,  look: 'carapace', ep: 'A shell like a mountain',           ph: { 2: 'One plate gone.', 3: 'Two plates gone. He wants his den.', 4: 'No shell left.' },
     unstuck: 'burrow', blinkTo: 230, shell: true, limbs: { type: 'plate', jobs: ['left', 'right', 'brow'], out: 34 }, floor: .1, den: 'z', fell: 'The dark is out of the Shell King \u2726',
     lines: { plate: 'king_plate', den: 'kingp2', bare: 'king_bare', burrow: 'king_burrow', crack: 'king_crack' } },
-  mother: { name: 'the Siren Mother',  r: 62, hp: 100,  look: 'siphon',   ep: 'Keeper of the Dark\u2019s gate',    ph: { 2: 'One voice gone.', 3: 'Two voices gone.', 4: 'No voice left. Her stumps hum.' },
+  mother: { name: 'the Siren Mother',  r: 62, hp: 100,  look: 'boss',     ep: 'Keeper of the Dark\u2019s gate',    ph: { 2: 'One voice gone.', 3: 'Two voices gone.', 4: 'No voice left. Her stumps hum.' },
     rooted: true, limbs: { type: 'trumpet', jobs: ['pull', 'seed', 'spit'], out: 230 }, floor: .45, turns: 130, maw: { pull: 0, reach: 760, shut: 0, soft: 2 }, rests: { mawOpen: 0 }, falls: 2.8, ending: { phase: 'theft', lasts: 16 }, lines: { pull: 'mother_pull', seed: 'mother_seed', spit: 'mother_spit', last: 'motherp2' } },
   dark:   { name: 'the Big Dark',      r: 72, hp: 90,  look: 'boss',     ep: 'Everything the lights left behind', ph: { 2: 'One light freed.', 3: 'Two lights freed.', 4: 'The last light. It has nowhere to hide.' },
     cloak: true, limbs: { type: 'lightcage', jobs: ['west', 'east', 'north'], out: 560 }, thief: { type: 'magpie', first: 5, every: 14, heals: 3 }, floor: .5, flees: .5, unstuck: 'blink', blinkTo: 230, lines: { first: 'darkp2', last: 'dark_bare' } },

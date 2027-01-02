@@ -368,6 +368,19 @@ test('the other phone sees her stumps: which hums, how far one is lit, which bur
   mother.hp = 0; run(st, 1.5); for (const view of views()) { const m = view.enemies.find(e => e.type === 'boss'); assert.equal(m.mode, 'fall'); assert.ok(m.sink > .3 && m.sink < 1); assert.equal(eyeTurn(view.enemies), 0); }
 });
 
+test('the other phone sees her draw breath, and where the ring of her scream is and which way it is going, and no swell or breath of hers wears the ring every shadow wears before it strikes', () => {
+  const { st, mother } = voiceless(); run(st, .2, { hold: true }); st.ship.inv = 1e6;
+  const views = () => [guestView({ lv: st.lv, snaps: [{ s: JSON.parse(JSON.stringify(snapshot(st, 0, 0))), at: 0, t: 0 }] }, 0), hostView(st)], her = view => view.enemies.find(e => e.type === 'boss');
+  for (const job of JOBS) light(st, stump(st, job));
+  run(st, CRY.gasp * .6, { hold: true }); for (const view of views()) { const m = her(view); assert.equal(m.mode, 'closed'); assert.ok(m.mouth > .4 && m.mouth < .8, `her breath shows as ${m.mouth}`); assert.ok(!(m.tele > 0)); assert.ok(!(m.mawOpen > .5), 'she looks open before she is'); }
+  run(st, CRY.gasp * .4 + .1, { hold: true }); const lasts = screamLasts(mother.r); let told = 0;
+  for (let k = 0; k < 30 && mother.cry >= 0; k++) {
+    run(st, .25, { hold: true }); const ring = mother.cry >= 0 && screamRing(mother.cry / lasts, mother.r); if (!ring) continue;
+    for (const view of views()) { const m = her(view), shown = screamRing(m.mouth, m.r); if (!shown) continue; assert.equal(m.mode, 'open'); assert.equal(shown.back, ring.back, 'it is shown going the other way'); assert.ok(Math.abs(shown.r - ring.r) < 25, `the ring is at ${ring.r.toFixed(0)} and shown at ${shown.r.toFixed(0)}`); told++; }
+  }
+  assert.ok(told > 40, `the ring was shown ${told} times`);
+});
+
 // the copilot, alone at the front light of a ship that points at her, a second from now: where it is aiming
 function copilotAims(st, mother) {
   st.ship.a = Math.atan2(mother.y - st.ship.y, mother.x - st.ship.x); st.crew[1].station = STATION.FRONT_LIGHT; st.crew[1].travel = 0; copilot.reset(); copilot.think = 1e6;
