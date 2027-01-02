@@ -12,7 +12,7 @@ import { fitGem } from './rules/stations.js';
 import { render } from './graphics/render.js';
 import { ask, askOrDo } from './app/ask.js';
 import { audio } from './app/audio.js';
-import { askTvLog, startLog } from './app/debug-log.js';
+import { askTvLog, startLog, switchLog } from './app/debug-log.js';
 import { applyCommand, setSail } from './app/flow.js';
 import { howto, leaveHowto } from './app/howto.js';
 import { setConn } from './app/hud.js';
@@ -72,6 +72,7 @@ $('btn-steer').onclick = () => { steering.mode = steering.mode === 'stick' ? 'po
 $('btn-cool').onclick = () => { quality.cool = !quality.cool; keep('ls-cool', quality.cool ? '1' : '0'); optLabels(); toast(quality.cool ? 'Cool running: half the pictures, a cooler phone' : 'Smooth: every picture', 2600); };
 quality.cool = readKept('ls-cool') === '1'; if (readKept('ls-steer') === 'point') steering.mode = 'point';
 optLabels();
+$('btn-debug').onclick = switchLog;
 $('btn-music').onclick = () => { if (device.mode === 'ctrl') { ask('music'); toast('Music switched on the TV', 1600); } else audio.toggleMusic(); };
 $('btn-voice').onclick = () => { if (!voice.on) stats.send('/voice/on', '', true); voice.toggle(); };
 $('btn-menu').onclick = () => { if (!session.running) return; show('s-menu'); askTvLog(); if (isRemote()) ask('pause'); };

@@ -7,7 +7,24 @@ const copied = d => d.page.evaluate(() => window.__copied || '');
 const copyFromMenu = async d => { await watchClipboard(d); await d.tap('#btn-menu'); await d.page.waitForTimeout(300); await d.tap('#btn-log'); await expect(d.$('#btn-log')).toHaveText('Log copied'); return copied(d); };
 
 test('a player who did not ask for a log sees nothing of it', async ({ crew }) => {
-  const p = await crew.solo(); await expect(p.$('#debug-line')).toBeHidden(); await p.tap('#btn-menu'); await expect(p.$('#s-menu')).toBeVisible(); await expect(p.$('#btn-log')).toBeHidden();
+  const p = await crew.solo(); await expect(p.$('#debug-line')).toBeHidden(); await p.tap('#btn-menu'); await expect(p.$('#s-menu')).toBeVisible(); await expect(p.$('#btn-log')).toBeHidden(); await expect(p.$('#btn-debug')).toHaveText('Debug log: off');
+});
+
+test('a player switches the log on in the menu, in the middle of a game, and it is still on after a reload', async ({ crew }) => {
+  const p = await crew.solo(); await p.calmSea(); await p.tap('#btn-menu'); await p.page.waitForTimeout(300); await p.tap('#btn-debug'); await expect(p.$('#btn-debug')).toHaveText('Debug log: on'); await expect(p.$('#btn-log')).toBeVisible();
+  await p.tap('#btn-resume'); await expect(p.$('#debug-line')).toHaveText(/^\d+ fps$/); await p.page.waitForTimeout(1200); expect(await copyFromMenu(p)).toMatch(/mode: solo[^]*\d fps, slowest/);
+  await p.page.reload(); await expect(p.$('#debug-line')).toBeVisible();
+});
+
+test('switched off again, the log is gone, and what comes after is not in the next one', async ({ crew }) => {
+  const p = await crew.phone('Solo', '?debug'); await p.tap('#btn-solo'); await p.readHowto(); await p.skipScene(); await p.calmSea(); const cry = what => p.page.evaluate(message => window.dispatchEvent(new ErrorEvent('error', { message })), what);
+  await cry('before'); await p.tap('#btn-menu'); await p.page.waitForTimeout(300); await p.tap('#btn-debug'); await expect(p.$('#debug-line')).toBeHidden(); await expect(p.$('#btn-log')).toBeHidden(); await cry('between');
+  await p.tap('#btn-debug'); await cry('after'); await watchClipboard(p); await p.tap('#btn-log'); await expect.poll(() => copied(p)).toContain('error: after'); const text = await copied(p); expect(text).not.toContain('before'); expect(text.match(/error: after/g)).toHaveLength(1); expect(text).not.toContain('between');
+});
+
+test('a phone at a TV that switches its log on gets the TV’s as well', async ({ crew }) => {
+  const { tv, pads: [p1] } = await crew.tvSail(1); await p1.tap('#btn-menu'); await p1.page.waitForTimeout(300); await p1.tap('#btn-debug'); await expect(tv.$('#debug-line')).toBeVisible(); await p1.tap('#btn-resume'); await p1.page.waitForTimeout(1500);
+  expect(await copyFromMenu(p1)).toMatch(/\nLantern Ship log, release \d+, TV, /);
 });
 
 test('with ?debug, a line in the corner says how fast it goes, and the menu gives a log to paste', async ({ crew }) => {

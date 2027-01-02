@@ -216,9 +216,9 @@ A phone that died is back sooner than its dead link is noticed. So a call carrie
 
 ## 6. Part: when it is slow on somebody's phone
 
-Open the game with `?debug` behind its address (`/ship/?debug`, `/ship/tv?debug`). A small line shows pictures a second and the trip to the other phone, and **Copy log** in the menu gives the last few minutes as text. While a screen is open, a tap on the line does too, for a phone that cannot get aboard. Phones that scan a TV's code get `?debug` from it, and copy the TV's log with their own.
+Switch **Debug log** on in the menu, or open the game with `?debug` behind its address (`/ship/?debug`, `/ship/tv?debug`) to have it from the title on. The switch is remembered on that device until it is switched off. A small line shows pictures a second and the trip to the other phone, and **Copy log** in the menu gives the last few minutes as text. While a screen is open, a tap on the line does too, for a phone that cannot get aboard. Phones that scan a TV's code get `?debug` from it, and copy the TV's log with their own; a phone that switches its log on starts the TV's too.
 
-To read two logs side by side, line them up on "link opened": each log counts seconds from its own start. Codes and addresses are left out, and nothing is sent anywhere by itself. Without `?debug` nothing is recorded.
+To read two logs side by side, line them up on "link opened": each log counts seconds from its own start. Codes and addresses are left out, and nothing is sent anywhere by itself. While it is off nothing is recorded.
 
 ## 7. Part: the acceptance tests
 
