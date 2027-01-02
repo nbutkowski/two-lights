@@ -223,21 +223,21 @@ test('lighting all three stumps is what opens her maw: she draws breath where th
   for (let i = 0; i < 14 * 60; i++) {
     const was = mother.mode, mouth = mother.mouth; step(st, [still], DT); heard.push(...st.events.map(e => e.e)); st.events.length = 0;
     if (mother.mode === 'closed' && was === 'closed' && !open) { breath += DT; assert.ok(mother.mouth > 0 && mother.mouth <= 1 && !(mother.tele > 0), 'she gave no sign of her breath, or the sign every shadow gives'); if (mother.mouth > mouth) grew++; assert.ok(stumps(st).every(s => s.mode === 'lit'), 'a stump went out as she drew breath'); }
-    if (mother.mode === 'open') { open += DT; assert.ok(mother.exposed > 0); assert.equal(st.blobs.length, 0, 'she spits'); assert.equal(mines(st).length, 0, 'she sows'); }
+    if (mother.mode === 'open') { open += DT; assert.ok(mother.mouth > 0, 'nothing tells her scream from a reel'); assert.equal(st.blobs.length, 0, 'she spits'); assert.equal(mines(st).length, 0, 'she sows'); }
     if (open && mother.mode === 'closed') break;
     Object.assign(st.ship, { x: mother.x, y: mother.y + 420, vx: 0, vy: 0 });
   }
   assert.ok(breath >= 1 && breath < 1.6, `she drew breath for ${breath.toFixed(2)}s`); assert.ok(grew > 50, 'her breath does not grow'); assert.ok(heard.includes('gasp') && heard.includes('bossmaw'));
   assert.ok(Math.abs(open - screamLasts(mother.r)) < .1 && open > 6 && open < 9, `her maw was open for ${open.toFixed(1)}s`);
-  assert.equal(mother.mode, 'closed'); assert.ok(!(mother.exposed > 0)); run(st, .2, { hold: true }); assert.deepEqual(stumps(st).map(e => e.mode), ['sing', 'sing', 'sing'], 'the stumps did not go dark when she shut');
+  assert.equal(mother.mode, 'closed'); assert.equal(mother.mouth, 0); run(st, .2, { hold: true }); assert.deepEqual(stumps(st).map(e => e.mode), ['sing', 'sing', 'sing'], 'the stumps did not go dark when she shut');
   for (const job of JOBS) light(st, stump(st, job)); run(st, 1.6, { hold: true }); assert.equal(mother.mode, 'open');
-  const had = mother.hp; damageEnemy(st, mother, 5, mother.x, mother.y); assert.equal(mother.hp, had - 15, 'her bare throat is no softer than her maw');
+  const had = mother.hp; damageEnemy(st, mother, 5, mother.x, mother.y); run(st, .05, { hold: true }); assert.equal(mother.hp, had - 5 * D.maw.soft, 'her throat is not as soft as when she reels');
 });
 
-test('her scream pays better than a reel: a light that is on her for three seconds of it takes all she has left', () => {
-  const { st, mother } = screaming(); st.ship.inv = 1e6; assert.equal(mother.hp, D.hp * D.floor);
-  for (let i = 0; i < 3 * 60 && !mother.fell; i++) { if (i % 10 === 0) damageEnemy(st, mother, 1, mother.x, mother.y); step(st, [still], DT); Object.assign(st.ship, { vx: 0, vy: 0 }); st.events.length = 0; }
-  assert.ok(mother.fell, `after three seconds she has ${mother.hp.toFixed(0)}`);
+test('her scream pays as a reel does, shot for shot, and lasts longer: a light that is on her all through it takes all she has left', () => {
+  const { st, mother } = screaming({ x: 6 * 96, y: 2.1 * 96 }); assert.equal(mother.hp, D.hp * D.floor); let shots = 0;   // from behind a pillar, so that this is the lights' work alone
+  for (let i = 0; i < screamLasts(mother.r) * 60 && !mother.fell; i++) { if (i % 10 === 0) { damageEnemy(st, mother, 1, mother.x, mother.y); shots++; } step(st, [still], DT); Object.assign(st.ship, { vx: 0, vy: 0 }); st.events.length = 0; }
+  assert.ok(mother.fell, `after her whole scream she has ${mother.hp.toFixed(0)}`); assert.ok(Math.abs(shots - D.hp * D.floor / D.maw.soft) <= 1, `it took ${shots} shots`);
 });
 
 test('her scream goes out from her as a ring, the choir throws it back, and it goes out again', () => {
@@ -264,8 +264,8 @@ test('the ring of her scream hurts a ship it passes and throws it the way the ri
 test('a shield turned to her stops the ring as it goes out, and one turned away from her stops it as it comes back: left where it was, it stops only the one', () => {
   const felt = turn => {
     const { st, mother } = screaming(), got = [];
-    for (let i = 0; i < screamLasts(mother.r) * 60; i++) {
-      const next = screamRing(Math.min(1, mother.mouth + .02), mother.r); st.ship.shieldA = turn(next); step(st, [still], DT);
+    for (let i = 0; i < screamLasts(mother.r) * 60 && !mother.fell; i++) {
+      const next = screamRing(Math.min(1, mother.mouth + .02), mother.r); st.ship.shieldA = turn(next); mother.hp = D.hp * D.floor; mother.had = mother.hp; step(st, [still], DT);
       for (const e of st.events) if (e.e === 'hurt' || e.e === 'block') got.push(e.e);
       st.events.length = 0; Object.assign(st.ship, { x: mother.x, y: mother.y + 300, vx: 0, vy: 0, inv: 0, light: 5 });
     }
@@ -276,10 +276,19 @@ test('a shield turned to her stops the ring as it goes out, and one turned away 
   assert.equal(felt(ring => ring && ring.back ? away : toHer), 'block,block,block,block', 'a shield turned each time in time does not stop them all');
 });
 
+test('a ring met on the shield is thrown back at her and takes a share of her strength: a shield that meets all four finishes her with no shot fired', () => {
+  const { st, mother } = screaming(), had = mother.hp; let thrown = 0;
+  for (let i = 0; i < screamLasts(mother.r) * 60 && !mother.fell; i++) {
+    const next = screamRing(Math.min(1, mother.mouth + .02), mother.r); st.ship.shieldA = next && next.back ? Math.PI / 2 : -Math.PI / 2; const was = mother.hp; step(st, [still], DT);
+    const now = st.events.filter(e => e.e === 'thrown').length; thrown += now; if (now && !mother.fell) assert.equal(was - mother.hp, CRY.thrown); st.events.length = 0; Object.assign(st.ship, { x: mother.x, y: mother.y + 300, vx: 0, vy: 0 });
+  }
+  assert.equal(thrown, 2 * CRY.rings); assert.ok(3 * CRY.thrown < had && 4 * CRY.thrown >= had, 'three are enough, or four are not'); assert.ok(mother.fell, `she has ${mother.hp} of ${had}`); assert.equal(st.ship.light, 5);
+});
+
 test('when her strength is gone she goes under slowly: her scream dies in the air, her stumps wither, the eye comes to rest, and only then does the Dark come', () => {
   const { st, mother } = screaming(); st.ship.inv = 1e6; run(st, .5, { hold: true }); assert.ok(screamRing(mother.mouth, mother.r), 'no ring is in the air');
   damageEnemy(st, mother, 500, mother.x, mother.y); const heard = run(st, .1);
-  assert.equal(st.bossDead, false, 'she was gone at once'); assert.equal(st.phase, 'play'); assert.ok(heard.some(e => e.e === 'motherfall')); assert.equal(screamRing(mother.mouth, mother.r), null); assert.ok(!(mother.exposed > 0));
+  assert.equal(st.bossDead, false, 'she was gone at once'); assert.equal(st.phase, 'play'); assert.ok(heard.some(e => e.e === 'motherfall')); assert.equal(screamRing(mother.mouth, mother.r), null);
   st.ship.inv = 0; const lights = st.ship.light; damageEnemy(st, mother, 500, mother.x, mother.y); mother.hp = 0; const more = run(st, 1.6); assert.equal(st.bossDead, false, 'a second blow hurried her'); assert.equal(st.ship.light, lights, 'her dead scream hurt the ship');
   assert.equal(stumps(st).length, 0); assert.ok([...heard, ...more].filter(e => e.e === 'pop').length >= 3, 'nothing burst');
   assert.ok(mother.sink > .3, 'she is not going under'); assert.equal(eyeTurns(st.enemies), false);
@@ -380,14 +389,19 @@ test('a copilot at the helm waits for her well clear of her trumpets', () => {
   assert.ok(Math.hypot(goal.x - mother.x, goal.y - mother.y) < 500);
 });
 
-// the ship put a little way out beyond one of her trumpets or stumps, on the side away from her
-const beyond = (st, mother, what, out = 200) => { const d = Math.hypot(what.x - mother.x, what.y - mother.y); Object.assign(st.ship, { x: what.x + (what.x - mother.x) / d * out, y: what.y + (what.y - mother.y) / d * out, vx: 0, vy: 0 }); };
+// the ship put a little way out beyond one of her trumpets or stumps, on the side away from her, with no choice made yet of where to wait
+const beyond = (st, mother, what, out = 200) => { const d = Math.hypot(what.x - mother.x, what.y - mother.y); Object.assign(st.ship, { x: what.x + (what.x - mother.x) / d * out, y: what.y + (what.y - mother.y) / d * out, vx: 0, vy: 0 }); mother.camp = mother.stand = undefined; };
 
-test('a copilot at the helm waits by the trumpet nearest the ship and does not chase the song round her; then by her open maw; then by the nearest stump that hums', () => {
+test('a copilot at the helm waits by the trumpet nearest the ship, leaving the one that pulls for last, and does not chase the song round her; then by her open maw; then by the nearest stump that hums', () => {
   const { st, mother } = nest(); run(st, 1.5); st.ff.forEach(f => { f.status = FIREFLY.ABOARD; }); st.gemTaken.fill(true); st.beacon.fill(1); copilot.reset();
   const goalFor = what => { const goal = copilot.objective(st), d = Math.hypot(goal.x - what.x, goal.y - what.y); assert.ok(d < 380, `it stands ${d.toFixed(0)} from what is to be shot`); assert.ok(los(st, goal.x, goal.y, what.x, what.y), 'rock is in its way'); assert.ok(Math.hypot(goal.x - mother.x, goal.y - mother.y) >= 250, 'it stands in her mouth'); };
-  for (const job of JOBS) { beyond(st, mother, trumpet(st, job)); trumpets(st).forEach(t => { t.mode = t.job === job ? '' : 'swell'; }); goalFor(trumpet(st, job)); }
-  for (const job of JOBS) fell(st, trumpet(st, job)); goalFor(mother);
+  for (const job of ['seed', 'spit']) { beyond(st, mother, trumpet(st, job)); trumpets(st).forEach(t => { t.mode = t.job === job ? '' : 'swell'; }); goalFor(trumpet(st, job)); }
+  beyond(st, mother, trumpet(st, 'pull')); const notYet = copilot.objective(st); assert.ok(Math.hypot(notYet.x - trumpet(st, 'pull').x, notYet.y - trumpet(st, 'pull').y) > 380, 'it went for the one that pulls while it had another to go for');
+  // it keeps to the one it chose, and to its place there, though the ship is dragged nearer another and a mine falls somewhere else
+  beyond(st, mother, trumpet(st, 'seed')); const chosen = copilot.objective(st); Object.assign(st.ship, { x: trumpet(st, 'spit').x, y: trumpet(st, 'spit').y - 150 }); Object.assign(trumpet(st, 'spit'), { mode: 'sing', modeT: 2 });
+  const still = copilot.objective(st); assert.deepEqual([still.x, still.y], [chosen.x, chosen.y], 'it chased the song');
+  for (const job of ['seed', 'spit']) fell(st, trumpet(st, job)); mother.reel = 0; run(st, .3, { hold: true }); st.enemies = st.enemies.filter(e => e.type !== 'hunter'); beyond(st, mother, trumpet(st, 'pull')); goalFor(trumpet(st, 'pull'));
+  fell(st, trumpet(st, 'pull')); goalFor(mother);
   mother.reel = 0; run(st, .3, { hold: true }); assert.equal(mother.mode, 'closed');
   for (const job of JOBS) { beyond(st, mother, stump(st, job)); goalFor(stump(st, job)); }
   const lit = stump(st, 'pull'); beyond(st, mother, lit); light(st, lit); const goal = copilot.objective(st); assert.ok(Math.hypot(goal.x - lit.x, goal.y - lit.y) > 380, 'it waits by a stump that is already lit');
@@ -401,8 +415,9 @@ test('a copilot at the helm of a ship with short lights stands where those light
     const { speed, life } = lightOf('metal'), reach = speed * upTo(life, n);
     // from the middle of the ship to the edge of what is shot, with room for the light that sits at the far end of the deck
     const inReach = what => { const goal = copilot.objective(st), d = Math.hypot(goal.x - what.x, goal.y - what.y) - what.r; assert.ok(d < reach - 25, `with ${n} Stone it stands ${d.toFixed(0)} from the edge of a ${what.type}, and its lights throw ${reach.toFixed(0)}`); assert.ok(d > 60, `it stands ${d.toFixed(0)} from the edge of a ${what.type}`); assert.ok(los(st, goal.x, goal.y, what.x, what.y), 'rock is in its way'); };
-    for (const job of JOBS) { beyond(st, mother, trumpet(st, job)); inReach(trumpet(st, job)); }
-    for (const job of JOBS) fell(st, trumpet(st, job)); inReach(mother);
+    for (const job of ['seed', 'spit']) { beyond(st, mother, trumpet(st, job)); inReach(trumpet(st, job)); }
+    for (const job of ['seed', 'spit']) fell(st, trumpet(st, job)); mother.reel = 0; run(st, .3, { hold: true }); st.enemies = st.enemies.filter(e => e.type !== 'hunter'); beyond(st, mother, trumpet(st, 'pull')); inReach(trumpet(st, 'pull'));
+    fell(st, trumpet(st, 'pull')); inReach(mother);
     mother.reel = 0; run(st, .3, { hold: true }); assert.equal(mother.mode, 'closed');
     for (const job of JOBS) { beyond(st, mother, stump(st, job)); inReach(stump(st, job)); }
   }

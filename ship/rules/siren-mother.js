@@ -5,12 +5,12 @@
    until she has her breath back; the others draw breath with her and are whole again; and its stump is left standing.
    Two sing together, and the water of the eye begins to stir. With one left the eye turns in earnest and she calls her brood. With none she has
    nothing to sing with. Her stumps hum then, and shots light one as they light a beacon, for a while: with all three alight at once she has to
-   draw breath and scream. Her scream goes out from her as a ring, the choir throws it back, and it goes out again; her throat is bare until it
-   is spent, and that is the only time she can be finished. Her strength gone, she goes under slowly, and everything of hers goes with her. */
+   draw breath and scream. Her scream goes out from her as a ring, the choir throws it back, and it goes out again: it hurts a ship it
+   passes, and met on the shield it is thrown back at her. Her throat is bare until the scream is spent, and that is the only time she can be finished. Her strength gone, she goes under slowly, and everything of hers goes with her. */
 import { adiff, clamp, dist, rnd } from '../../engine/math.js';
 import { gTier, lightOf, upTo } from '../content/gems.js';
 import { ETYPES, kindOf } from '../content/shadows.js';
-import { CUR_SPEED, HOLD_MAX, SHIELD_R, SHIP_R, STATION } from '../content/tuning.js';
+import { CUR_SPEED, HOLD_MAX, SHIELD_R, SHIP_MAX, SHIP_R, SHIP_RESP, STATION } from '../content/tuning.js';
 import { floorOf, hurtShip, limbsOf, spawnEnemy } from './combat.js';
 import { los, solidAt } from './sea.js';
 import { say } from './story.js';
@@ -21,7 +21,7 @@ const EVERY = { 3: 5.3, 2: 6.4, 1: 5.3 };            // from the start of one so
 const STIR = { 2: .45, 1: 1, 0: 1 }, UP_TO = 4;      // how hard the eye turns by how many trumpets are left, as a share of its full speed, and how long it takes to get there
 const SOWS = { most: 6, ahead: 1.15, least: 260, lasts: 10 };   // mines: at most so many; each is sown where the ship will be in so many seconds, and no nearer than this; and how long one lasts
 const SPIT = { every: .8, speed: 230, life: 3.6 };   // the trumpet that spits: how often, how fast and how far
-export const CRY = { burns: 18, gasp: 1.1, first: .3, speed: 260, wall: 560, rings: 2, knock: 260 };   // her last stand: how long a stump stays alight; her breath before a scream; then so many rings, each out from her to the wall of the choir and back
+export const CRY = { burns: 18, gasp: 1.1, first: .3, speed: 260, wall: 560, rings: 2, knock: 260, thrown: 12 };   // her last stand: how long a stump stays alight; her breath before a scream; then so many rings, each out from her to the wall of the choir and back; and what a ring thrown back at her takes from her
 const HIDDEN = 5, BROOD = 3, FAR = 560;              // a ship out of her sight, or so far off, for so long is sent for, while fewer than so many hunters are about
 const FALL = { burst: .12, stills: 1.2 };            // as she goes under: what is hers bursts one thing at a time, and the eye comes to rest
 
@@ -56,11 +56,22 @@ export function sirenWater(st, dt) {
   const carry = [-oy * D.turns * m.turn, ox * D.turns * m.turn]; ship.x += carry[0] * dt; ship.y += carry[1] * dt; return carry;
 }
 
-// the turning eye as a helm has to reckon with it: a current at each place, as a share of a stream's speed. Null while the eye is still
-export function eyeFlow(st) {
+// the turning eye at each place, as a share of a stream's speed. Null while the eye is still
+function eyeAt(st) {
   const m = mother(st.enemies); if (!m || !m.turn) return null;
   const k = kindOf(m).turns * m.turn / CUR_SPEED, { reach } = kindOf(m).maw;
   return (x, y) => { const d = dist(m.x, m.y, x, y); return d > 1 && d < reach ? [-(y - m.y) / d * k, (x - m.x) / d * k] : null; };
+}
+
+/* Her water as a helm has to reckon with it: a current at each place, as a share of a stream's speed. The turning eye, and, while the trumpet that
+   pulls is singing, a stream to her as strong as a helm has to steer to stand still in its drag. Null while her water is still */
+export function eyeFlow(st) {
+  const m = mother(st.enemies); if (!m) return null;
+  const eye = eyeAt(st), horn = limbsOf(st, m).find(t => t.job === 'pull' && t.mode === 'sing'), k = DRAG / (SHIP_MAX * SHIP_RESP) * SHIP_MAX / CUR_SPEED, { reach } = kindOf(m).maw; if (!eye && !horn) return null;
+  return (x, y) => {
+    const d = dist(m.x, m.y, x, y), c = eye && eye(x, y), dragged = horn && d > 1 && d < reach && los(st, horn.x, horn.y, x, y); if (!c && !dragged) return null;
+    return [(c ? c[0] : 0) + (dragged ? (m.x - x) / d * k : 0), (c ? c[1] : 0) + (dragged ? (m.y - y) / d * k : 0)];
+  };
 }
 
 // says whether the mine was sown
@@ -73,7 +84,7 @@ function sow(st, m, x, y) {
 // a mine in the ship's way: where it will be in a little over a second as it is going and as the eye is carrying it, or anywhere round a ship that is
 // going nowhere. Never nearer than a ship at full speed needs a second to cover. Where the rock is in the way, a little to one side
 function mineAhead(st, m, ship) {
-  const flow = eyeFlow(st), c = flow && hears(st, m, ship) && flow(ship.x, ship.y), vx = ship.vx + (c ? c[0] * CUR_SPEED : 0), vy = ship.vy + (c ? c[1] * CUR_SPEED : 0), going = Math.hypot(vx, vy);
+  const flow = eyeAt(st), c = flow && hears(st, m, ship) && flow(ship.x, ship.y), vx = ship.vx + (c ? c[0] * CUR_SPEED : 0), vy = ship.vy + (c ? c[1] * CUR_SPEED : 0), going = Math.hypot(vx, vy);
   const a = going > 40 ? Math.atan2(vy, vx) + rnd(-.25, .25) : rnd(0, Math.PI * 2), far = Math.max(SOWS.least, going * SOWS.ahead);
   for (const off of [0, .5, -.5, 1, -1]) if (sow(st, m, ship.x + Math.cos(a + off) * far, ship.y + Math.sin(a + off) * far)) return;
 }
@@ -168,7 +179,7 @@ function lastStand(st, e, near) {
   if (e.cry >= 0) { scream(st, e, near, stumps); return; }
   if (e.gasp > 0) {
     e.gasp -= dt; e.mouth = clamp(1 - e.gasp / CRY.gasp, .05, 1); e.mawOpen = .45 * e.mouth;
-    if (e.gasp <= 0) { e.mode = 'open'; e.cry = 0; e.exposed = 1; e.mouth = .01; st.shake = Math.max(st.shake, .6); st.events.push({ e: 'bossmaw', x: e.x, y: e.y }); }
+    if (e.gasp <= 0) { e.mode = 'open'; e.cry = 0; e.had = e.hp; e.mouth = .01; st.shake = Math.max(st.shake, .6); st.events.push({ e: 'bossmaw', x: e.x, y: e.y }); }
     return;
   }
   e.mode = 'closed'; e.mawOpen = Math.max(0, (e.mawOpen || 0) - dt * 2);
@@ -181,22 +192,25 @@ function lastStand(st, e, near) {
   if (stumps.length && stumps.every(s => s.mode === 'lit')) { e.gasp = CRY.gasp; e.mouth = .05; for (const s of stumps) s.hp = ETYPES[s.type].hp; st.events.push({ e: 'gasp', x: e.x, y: e.y }); }
 }
 
-/* Her scream: her maw is open and her throat is bare for as long as it lasts. It goes out from her as a ring, the wall of the choir throws it back,
-   and it goes out again. The ring hurts a ship it passes and throws it the way the ring is going, unless the shield is turned to meet it: to her as
-   it goes out, away from her as it comes back. It does not reach a ship she cannot see. Spent, she shuts, and the stumps go dark */
+/* Her scream: her maw is open and her throat is as soft as when she reels, for as long as it lasts. It goes out from her as a ring, the wall of the
+   choir throws it back, and it goes out again. The ring hurts a ship it passes and throws it the way the ring is going, unless the shield is
+   turned to meet it: to her as it goes out, away from her as it comes back. Met on the shield, it is thrown back at her and takes a share of
+   her strength. It does not reach a ship she cannot see. Spent, she shuts, and the stumps go dark */
 function scream(st, e, { dt, ship, arc }, stumps) {
   const lasts = screamLasts(e.r), d = dist(e.x, e.y, ship.x, ship.y), was = screamRing(e.cry / lasts, e.r);
-  e.cry += dt; e.exposed = 1; e.mawOpen = Math.min(1, (e.mawOpen || 0) + dt * 2.5); e.mouth = clamp(e.cry / lasts, .01, 1);
+  if (e.hp < e.had) e.hp -= (e.had - e.hp) * (kindOf(e).maw.soft - 1);   // what the lights took since she last looked, taken again
+  e.cry += dt; e.mawOpen = Math.min(1, (e.mawOpen || 0) + dt * 2.5); e.mouth = clamp(e.cry / lasts, .01, 1);
   const ring = screamRing(e.cry / lasts, e.r);
   if (ring && !ring.back && (!was || was.back)) st.events.push({ e: 'cry', x: e.x, y: e.y });
   if (was && ring && was.back === ring.back && (was.r - d) * (ring.r - d) <= 0 && d > 1 && hears(st, e, ship)) {
     // where it comes from, as the ship has it
     const from = Math.atan2(e.y - ship.y, e.x - ship.x) + (ring.back ? Math.PI : 0), ux = Math.cos(from), uy = Math.sin(from);
-    if (Math.abs(adiff(from, ship.shieldA)) < arc / 2) st.events.push({ e: 'block', x: ship.x + ux * SHIELD_R, y: ship.y + uy * SHIELD_R });
+    if (Math.abs(adiff(from, ship.shieldA)) < arc / 2) { e.hp -= CRY.thrown; e.flash = .14; st.events.push({ e: 'block', x: ship.x + ux * SHIELD_R, y: ship.y + uy * SHIELD_R }); st.events.push({ e: 'thrown', x: e.x, y: e.y }); }
     else hurtShip(st, ux, uy, CRY.knock);
   }
+  e.had = e.hp;
   if (e.cry < lasts) return;
-  e.cry = -1; e.exposed = 0; e.mouth = 0; e.mode = 'closed'; for (const s of stumps) { s.mode = 'sing'; s.hp = ETYPES[s.type].hp; } st.events.push({ e: 'hush', x: e.x, y: e.y });
+  e.cry = -1; e.mouth = 0; e.mode = 'closed'; for (const s of stumps) { s.mode = 'sing'; s.hp = ETYPES[s.type].hp; } st.events.push({ e: 'hush', x: e.x, y: e.y });
 }
 
 // a ship in her mouth is bitten, and pushed back out of it whether it felt the bite or not
@@ -224,22 +238,25 @@ const throwOf = g => { const { speed, life } = lightOf(g ? g.k : ''); return spe
 const shortest = st => Math.min(throwOf(st.gems[STATION.FRONT_LIGHT]), throwOf(st.gems[STATION.BACK_LIGHT]));
 
 /* Where a helm would take the ship, for the copilot: in sight of what it means to shoot, near enough for either of its lights, out of her mouth and off
-   her mines. That is her maw while it is open or she draws breath to scream; or else the trumpet nearest the ship, where it waits for that one to
-   sing and does not chase the song round her; or else the nearest stump that hums. The nearest such place to where the ship is */
+   her mines. That is her maw while it is open or she draws breath to scream; or else one trumpet, where it waits for that one to sing and does
+   not chase the song round her: the nearest when it chose, but the one that pulls last, because a helm that is steering out of its drag has
+   its back to what it came to shoot; or else a stump that hums, the nearest when it chose. It keeps to what it
+   chose, and to the place it chose, for as long as they will do: a helm that thinks again at every mine goes nowhere */
 export function byHerSide(st, e) {
   const { ship } = st, off = p => dist(p.x, p.y, ship.x, ship.y), nearest = all => all.sort((p, q) => off(p) - off(q))[0];
-  const at = e.mode === 'open' || e.gasp > 0 ? e : nearest(limbsOf(st, e)) || nearest(stumpsOf(st, e).filter(s => s.mode === 'sing')) || e;
-  const R = Math.min(at === e ? 340 : 300, shortest(st) + at.r - 45), clearOfHer = at === e ? 0 : 250; let best = null;   // no further off than the shorter of its lights throws
+  const kept = all => all.find(z => z.id === e.camp);
+  const left = limbsOf(st, e), hum = stumpsOf(st, e).filter(s => s.mode === 'sing'), at = e.mode === 'open' || e.gasp > 0 ? e : kept(left) || nearest(left.filter(t => t.job !== 'pull')) || left[0] || kept(hum) || nearest(hum) || e;
+  const R = Math.min(at === e ? 340 : 300, shortest(st) + at.r - 45), clearOfHer = at === e ? 0 : 250;   // no further off than the shorter of its lights throws
   // her own body stops a shot: not a place from which she stands in the way
   const inTheWay = (x, y) => { if (at === e) return false; const u = clamp(((e.x - x) * (at.x - x) + (e.y - y) * (at.y - y)) / (R * R), 0, 1); return dist(x + (at.x - x) * u, y + (at.y - y) * u, e.x, e.y) < e.r + 24; };
+  const fits = (x, y, clear) => !(dist(x, y, e.x, e.y) < clearOfHer || [[0, 0], [50, 0], [-50, 0], [0, 50], [0, -50]].some(([p, q]) => solidAt(st, x + p, y + q)) || !los(st, x, y, at.x, at.y) || inTheWay(x, y) || st.enemies.some(z => z.type === 'mine' && dist(x, y, z.x, z.y) < clear));
+  const was = e.stand; e.camp = at.id;
+  if (was && was.by === at.id && Math.abs(dist(was.x, was.y, at.x, at.y) - R) < 1 && fits(was.x, was.y, 80)) return { x: was.x, y: was.y };
   // if her mines leave no such place, one among the mines will have to do
   for (const clear of [110, 0]) {
-    for (let k = 0; k < 24 && !(best && !clear); k++) {
-      const x = at.x + Math.cos(k * Math.PI / 12) * R, y = at.y + Math.sin(k * Math.PI / 12) * R;
-      if (dist(x, y, e.x, e.y) < clearOfHer || [[0, 0], [50, 0], [-50, 0], [0, 50], [0, -50]].some(([p, q]) => solidAt(st, x + p, y + q)) || !los(st, x, y, at.x, at.y) || inTheWay(x, y) || st.enemies.some(z => z.type === 'mine' && dist(x, y, z.x, z.y) < clear)) continue;
-      if (!best || off({ x, y }) < off(best)) best = { x, y };
-    }
-    if (best) return best;
+    let best = null;
+    for (let k = 0; k < 24; k++) { const x = at.x + Math.cos(k * Math.PI / 12) * R, y = at.y + Math.sin(k * Math.PI / 12) * R; if (fits(x, y, clear) && (!best || off({ x, y }) < off(best))) best = { x, y }; }
+    if (best) { e.stand = { ...best, by: at.id }; return best; }
   }
   return { x: ship.x, y: ship.y };
 }
