@@ -3,43 +3,32 @@
    changes what he does, and with two gone he shuts himself in his den until the three lamps of the hall are lit. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { dice } from '../../engine/math.js';
 import { BOSS_DEF } from '../../ship/content/shadows.js';
-import { CELL, FIREFLY, LIGHT_MAX, SHIP_MAX, STATION } from '../../ship/content/tuning.js';
+import { CELL, LIGHT_MAX, SHIP_MAX, STATION } from '../../ship/content/tuning.js';
 import { riseBoss, spawnEnemy } from '../../ship/rules/combat.js';
 import { copilot } from '../../ship/rules/copilot.js';
 import { solidAt } from '../../ship/rules/sea.js';
 import { guestView, hostView, snapshot } from '../../ship/rules/snapshot.js';
-import { newState } from '../../ship/rules/state.js';
 import { step } from '../../ship/rules/step.js';
 import { doorMiddle } from '../../ship/rules/world.js';
-import { DT, dice, still } from './sea.mjs';
+import { aimsAt, apart, copilotAims, DT, fightSea, names, run, sail, still } from './sea.mjs';
 
 const D = BOSS_DEF.king, SIDE = { brow: 0, left: -Math.PI * 2 / 3, right: Math.PI * 2 / 3 };
 const plates = st => st.enemies.filter(e => e.type === 'plate'), plate = (st, job) => plates(st).find(e => e.job === job);
 const hunters = st => st.enemies.filter(e => e.type === 'hunter');
 const lamps = st => st.lv.beacons.map((b, k) => ({ ...b, k })).filter(b => b.g === 'z');
-const from = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
-// the sea runs on with nobody at a station. `each` is called after every step; the ship is held where it is unless `drift`. Gives every event heard
-function run(st, seconds, { each, drift } = {}) {
-  const heard = [], at = { x: st.ship.x, y: st.ship.y };
-  for (let i = 0; i < seconds * 60; i++) {
-    step(st, [still], DT); if (!drift) Object.assign(st.ship, at, { vx: 0, vy: 0 }); st.scene.length = 0;   // nobody stops to talk
-    heard.push(...st.events); if (each && each(st.events) === false) break; st.events.length = 0;
-  }
-  st.events.length = 0; return heard;
-}
-const names = events => events.map(e => e.e);
 // the middle of each pillar of his hall
 function pillars(st) {
   const A = st.arena, { lv } = st, found = {};
-  for (let r = 0; r < lv.rows; r++) for (let c = 0; c < lv.cols; c++) { const p = { x: (c + .5) * CELL, y: (r + .5) * CELL }; if (lv.grid[r][c] === '#' && from(p, A) < A.r - CELL) (found[`${p.x > A.x},${p.y > A.y}`] ||= []).push(p); }
+  for (let r = 0; r < lv.rows; r++) for (let c = 0; c < lv.cols; c++) { const p = { x: (c + .5) * CELL, y: (r + .5) * CELL }; if (lv.grid[r][c] === '#' && apart(p, A) < A.r - CELL) (found[`${p.x > A.x},${p.y > A.y}`] ||= []).push(p); }
   return Object.values(found).map(cells => ({ x: cells.reduce((t, p) => t + p.x, 0) / cells.length, y: cells.reduce((t, p) => t + p.y, 0) / cells.length }));
 }
 // the sea runs on with the ship kept on the far side of a pillar from him, wherever he goes. Gives every event heard
 function hide(st, king, seconds) {
   const heard = [];
   for (let i = 0; i < seconds * 60; i++) {
-    const p = pillars(st).sort((p1, p2) => from(p1, st.ship) - from(p2, st.ship))[0], d = from(p, king) || 1;
+    const p = pillars(st).sort((p1, p2) => apart(p1, st.ship) - apart(p2, st.ship))[0], d = apart(p, king) || 1;
     if (!(king.sink > .5)) sail(st, { x: p.x + (p.x - king.x) / d * 175, y: p.y + (p.y - king.y) / d * 175 });
     step(st, [still], DT); st.scene.length = 0; heard.push(...st.events); st.events.length = 0;
   }
@@ -48,14 +37,11 @@ function hide(st, king, seconds) {
 // the Warrens with every firefly aboard and nothing in the water but the Shell King: the ship in his hall, under the nest, the ring closed and his roar over
 function hall({ closed = true } = {}) {
   Math.random = dice(17);   // the same hall every time; a test that wants other dice sets them after
-  const st = newState('warrens'); for (const k of ['enemies', 'queue', 'cues', 'scene', 'events']) st[k].length = 0;
-  st.waves.fill(true); st.ambientT = 1e6; st.introT = 0; st.ship.inv = 1e6; st.crew[0].station = STATION.HELM; st.bossSpawned = true;
-  st.ff.forEach(f => { f.status = FIREFLY.ABOARD; });
+  const st = fightSea('warrens');
   const king = riseBoss(st); Object.assign(st.ship, { x: king.x, y: king.y + (closed ? 260 : -900), vx: 0, vy: 0 });
   if (closed) { run(st, .1); assert.equal(st.arenaClosed, true); run(st, 1.3); }
   return { st, king };
 }
-const sail = (st, to) => Object.assign(st.ship, to, { vx: 0, vy: 0 });
 // he is held where he stands, looking one way, and does nothing of his own
 const hold = (king, face = 0) => Object.assign(king, { stun: 1e6, face, mode: '', vx: 0, vy: 0 });
 // a place so far from him, on the side of one of his plates
@@ -63,7 +49,7 @@ const beside = (king, job, out = 200) => ({ x: king.x + Math.cos(king.face + SID
 // shots from a place, straight at the middle of him, one after another. Gives what was heard
 function shoot(st, place, at, n = 1) {
   const heard = [];
-  for (let k = 0; k < n; k++) { const a = Math.atan2(at.y - place.y, at.x - place.x); st.bullets.push({ id: st.nextId++, x: place.x, y: place.y, vx: Math.cos(a) * 580, vy: Math.sin(a) * 580, life: 1, a, k: '', tier: 0, dmg: 1 }); heard.push(...run(st, Math.min(1, from(place, at) / 580 + .1))); }
+  for (let k = 0; k < n; k++) { const a = Math.atan2(at.y - place.y, at.x - place.x); st.bullets.push({ id: st.nextId++, x: place.x, y: place.y, vx: Math.cos(a) * 580, vy: Math.sin(a) * 580, life: 1, a, k: '', tier: 0, dmg: 1 }); heard.push(...run(st, Math.min(1, apart(place, at) / 580 + .1))); }
   return heard;
 }
 // a plate is knocked off, and he is given time to get over it
@@ -75,7 +61,7 @@ test('the Shell King wears three plates, on his left flank, his right flank and 
   const { st, king } = hall();
   assert.deepEqual(plates(st).map(p => p.job).sort(), ['brow', 'left', 'right']);
   run(st, 2, { drift: true });
-  for (const p of plates(st)) { assert.ok(from(p, king) < king.r, `his ${p.job} plate is ${from(p, king).toFixed(0)} away from him`); assert.ok(from(p, beside(king, p.job, king.r)) < 30, `his ${p.job} plate is not on his ${p.job}`); }
+  for (const p of plates(st)) { assert.ok(apart(p, king) < king.r, `his ${p.job} plate is ${apart(p, king).toFixed(0)} away from him`); assert.ok(apart(p, beside(king, p.job, king.r)) < 30, `his ${p.job} plate is not on his ${p.job}`); }
 });
 
 test('with all three plates on, a shot from any side is turned and he is not hurt', () => {
@@ -94,7 +80,7 @@ test('a charge blocked with the shield leaves him dazed for four seconds or more
 
 test('a charge led into a pillar dazes him and loosens a plate too', () => {
   const { st, king } = hall(), { lv } = st, A = st.arena;
-  const pillar = []; for (let r = 0; r < lv.rows; r++) for (let c = 0; c < lv.cols; c++) if (lv.grid[r][c] === '#' && from({ x: (c + .5) * CELL, y: (r + .5) * CELL }, A) < A.r - CELL && (c + .5) * CELL > A.x && (r + .5) * CELL > A.y) pillar.push(c, r);
+  const pillar = []; for (let r = 0; r < lv.rows; r++) for (let c = 0; c < lv.cols; c++) if (lv.grid[r][c] === '#' && apart({ x: (c + .5) * CELL, y: (r + .5) * CELL }, A) < A.r - CELL && (c + .5) * CELL > A.x && (r + .5) * CELL > A.y) pillar.push(c, r);
   const y = (Math.min(pillar[1], pillar[3], pillar[5], pillar[7]) + 1) * CELL, x = Math.min(pillar[0], pillar[2], pillar[4], pillar[6]) * CELL;
   sail(st, { x: x - 330, y: A.y - 250 }); Object.assign(king, { x: x - 170, y, mode: 'charge', modeT: .8, dvx: 1, dvy: 0, vx: 540, vy: 0, face: 0 });
   const heard = names(run(st, .6)); assert.ok(heard.includes('crack'), 'he went through it, or round it'); assert.equal(king.mode, 'stunned'); assert.ok(plate(st, 'left').crack > 0);
@@ -165,7 +151,7 @@ test('whole, he does not run at a ship he cannot see: one that hides from him be
 });
 
 test('a ship he has seen, that is behind a pillar by the time he runs, leads him into the pillar: he lies dazed with a plate loose, and the ship is not touched', () => {
-  const { st, king } = hall(); Math.random = dice(3); const A = st.arena, open = q => !solidAt(st, q.x, q.y) && from(q, A) < A.r - 110;
+  const { st, king } = hall(); Math.random = dice(3); const A = st.arena, open = q => !solidAt(st, q.x, q.y) && apart(q, A) < A.r - 110;
   let set = null;   // a pillar with open floor on both sides of it: he stands on one side, the ship beside the pillar where he can see it, and its hiding place is straight behind the pillar from him
   for (const p of pillars(st)) for (let k = 0; k < 8 && !set; k++) {
     const a = k * Math.PI / 4, u = { x: Math.cos(a), y: Math.sin(a) }, he = { x: p.x + u.x * 330, y: p.y + u.y * 330 }, seen = { x: p.x + u.x * 100 - u.y * 200, y: p.y + u.y * 100 + u.x * 200 }, hidden = { x: p.x - u.x * 175, y: p.y - u.y * 175 };
@@ -216,7 +202,7 @@ test('with two plates gone he goes under the ground to his den and shuts its doo
   const { st, king } = hall(); Math.random = dice(7); const A = st.arena, door = doorMiddle(st.lv, 'z');
   shed(st, king, 'left'); const heard = shed(st, king, 'right', { wait: 0 }); assert.deepEqual(heard.filter(e => e.e === 'phase').map(e => e.p), [3]);
   const then = names(run(st, 9, { each: () => king.mode !== 'den' }));
-  assert.equal(king.mode, 'den', 'he is not in his den'); assert.ok(from(king, A) > from(door, A), 'he is on the hall side of his door'); assert.equal(st.doorOpen.z, false);
+  assert.equal(king.mode, 'den', 'he is not in his den'); assert.ok(apart(king, A) > apart(door, A), 'he is on the hall side of his door'); assert.equal(st.doorOpen.z, false);
   assert.ok(then.includes('denshut'), 'nobody heard the door'); assert.ok(!solidAt(st, king.x, king.y));
 });
 
@@ -274,19 +260,19 @@ test('the three lamps lit, the door opens on him and the light drives him out: h
   const heard = names(light(st, c)); assert.equal(st.doorOpen.z, true); run(st, 1.2); assert.ok(heard.includes('crack'));
   assert.equal(hunters(st).length, 0, 'the hunters he called are still about, with all the lamps lit');
   assert.equal(king.mode, 'stunned'); assert.ok(plate(st, 'brow').crack > 0, 'his brow plate is not loose');
-  assert.ok(from(king, A) < from(door, A) - CELL, 'he is still in his den'); assert.ok(from(king, A) < A.r - 220, 'he lies where a ship in the ring cannot get round him'); assert.ok(!solidAt(st, king.x, king.y));
-  const stand = beside(king, 'brow', 190); assert.ok(from(stand, A) < A.r - 40 && !solidAt(st, stand.x, stand.y), 'there is no room in the ring to stand before his brow'); sail(st, stand); st.enemies = st.enemies.filter(e => e.type !== 'hunter');
+  assert.ok(apart(king, A) < apart(door, A) - CELL, 'he is still in his den'); assert.ok(apart(king, A) < A.r - 220, 'he lies where a ship in the ring cannot get round him'); assert.ok(!solidAt(st, king.x, king.y));
+  const stand = beside(king, 'brow', 190); assert.ok(apart(stand, A) < A.r - 40 && !solidAt(st, stand.x, stand.y), 'there is no room in the ring to stand before his brow'); sail(st, stand); st.enemies = st.enemies.filter(e => e.type !== 'hunter');
   const whole = plate(st, 'brow').hp; shoot(st, stand, king, 2); assert.equal(plate(st, 'brow').hp, whole - 2, 'shots at his brow do not reach it');
 });
 
 test('a crew that lights the farthest lamp last still has time to cross the hall and shoot his brow plate off before he is up', () => {
-  const { st, king } = shutIn(), door = doorMiddle(st.lv, 'z'), A = st.arena, byFar = lamps(st).sort((p, q) => from(q, door) - from(p, door));
+  const { st, king } = shutIn(), door = doorMiddle(st.lv, 'z'), A = st.arena, byFar = lamps(st).sort((p, q) => apart(q, door) - apart(p, door));
   const clear = () => { st.enemies = st.enemies.filter(e => e.type !== 'hunter'); st.queue.length = 0; };
   clear(); light(st, byFar[2]); light(st, byFar[1]); sail(st, { x: byFar[0].x + (A.x - byFar[0].x) * .15, y: byFar[0].y + (A.y - byFar[0].y) * .15 }); light(st, byFar[0]);
-  assert.equal(st.doorOpen.z, true); assert.ok(from(st.ship, door) > 1200, 'the ship is not at the far lamp');
+  assert.equal(st.doorOpen.z, true); assert.ok(apart(st.ship, door) > 1200, 'the ship is not at the far lamp');
   st.crew[0].station = STATION.HELM; st.crew[1].station = STATION.FRONT_LIGHT; st.crew[1].travel = 0; let took = null, there = false;
   for (let i = 0; i < 60 * 14 && took === null; i++) {
-    clear(); const to = { x: A.x + (door.x - A.x) * .62, y: A.y + (door.y - A.y) * .62 }, d = from(to, st.ship), aim = Math.atan2(king.y - st.ship.y, king.x - st.ship.x);
+    clear(); const to = { x: A.x + (door.x - A.x) * .62, y: A.y + (door.y - A.y) * .62 }, d = apart(to, st.ship), aim = Math.atan2(king.y - st.ship.y, king.x - st.ship.x);
     there = there || d < 50;   // and once across, the helm lets go: the bow stays on him
     step(st, [there ? still : { x: (to.x - st.ship.x) / d, y: (to.y - st.ship.y) / d, h: 0, d: 0 }, { x: Math.cos(aim), y: Math.sin(aim), h: 1, d: 0 }], DT); st.scene.length = 0; st.events.length = 0;
     if (!plate(st, 'brow')) took = i / 60; else if (king.mode !== 'stunned') break;
@@ -396,11 +382,11 @@ test('when he falls he is not gone: the Dark is out of him and he is left where 
   const { st, king } = bare(); const at = { x: king.x, y: king.y }; st.ship.light = 2;
   spawnEnemy(st, 'hunter', king.x + 200, king.y); spawnEnemy(st, 'hunter', king.x - 260, king.y + 40); st.blobs.push({ id: st.nextId++, x: king.x, y: king.y - 300, vx: 0, vy: 10, life: 3 });
   const kills = st.stats.kills; king.hp = 0; const heard = run(st, .3);
-  assert.ok(!heard.some(e => e.e === 'pop' && from(e, at) < 5), 'he burst like any shadow'); assert.equal(st.stats.kills, kills + 2, 'he is counted among the shadows burst');
+  assert.ok(!heard.some(e => e.e === 'pop' && apart(e, at) < 5), 'he burst like any shadow'); assert.equal(st.stats.kills, kills + 2, 'he is counted among the shadows burst');
   assert.equal(st.bossDead, true); assert.deepEqual(st.enemies.map(e => e.type), [], 'something he called outlived him'); assert.equal(st.blobs.length, 0); assert.equal(st.ship.light, LIGHT_MAX);
-  assert.ok(st.woken && from(st.woken, at) < 1, 'nothing of him is left where he fell');
+  assert.ok(st.woken && apart(st.woken, at) < 1, 'nothing of him is left where he fell');
   const guest = guestView({ lv: st.lv, snaps: [{ s: JSON.parse(JSON.stringify(snapshot(st))), at: 0, t: 0 }] }, 0);
-  assert.ok(from(hostView(st).woken, at) < 1 && from(guest.woken, at) < 1, 'the other devices are not told where he is');
+  assert.ok(apart(hostView(st).woken, at) < 1 && apart(guest.woken, at) < 1, 'the other devices are not told where he is');
 });
 
 test('a ship that goes dark in the ring meets him whole again: three plates, and all his strength', () => {
@@ -414,18 +400,10 @@ test('a ship that goes dark before the ring closes still finds him with his plat
   assert.equal(plates(st).length, 3);
 });
 
-// the copilot, alone at the front light of a ship that points at something, a second from now: where it is aiming
-function copilotAims(st, at) {
-  st.ship.a = Math.atan2(at.y - st.ship.y, at.x - st.ship.x); st.crew[1].station = STATION.FRONT_LIGHT; st.crew[1].travel = 0; copilot.reset(); copilot.think = 1e6;
-  let aim = null; for (let i = 0; i < 60; i++) aim = copilot.update(st, DT);
-  return aim;
-}
-const towards = (st, aim, e) => { const d = Math.hypot(e.x - st.ship.x, e.y - st.ship.y); return (aim.x * (e.x - st.ship.x) + aim.y * (e.y - st.ship.y)) / d > .98; };
-
 test('a copilot at a light does not waste shots on his plates: it fires at him only from a side where a shot does something', () => {
   const { st, king } = hall(); Object.assign(king, middle(st)); hold(king); sail(st, beside(king, 'left', 220));
   assert.deepEqual(copilotAims(st, king), { x: 0, y: 0 }, 'it shoots at whole armour');
-  king.crack = 99; run(st, .05); hold(king); assert.ok(towards(st, copilotAims(st, king), king), 'it does not shoot at the loose plate');
+  king.crack = 99; run(st, .05); hold(king); assert.ok(aimsAt(st, copilotAims(st, king), king), 'it does not shoot at the loose plate');
   sail(st, beside(king, 'brow', 220)); assert.deepEqual(copilotAims(st, king), { x: 0, y: 0 }, 'it shoots at the wrong side of him');
 });
 
@@ -433,13 +411,13 @@ test('a copilot takes the shield when he rears, and turns it to him', () => {
   const { st, king } = hall(); Object.assign(king, { x: st.ship.x + 240, y: st.ship.y, mode: 'windup', modeT: 1, cool: 9 }); king.stun = 0;
   st.crew[1].station = STATION.FRONT_LIGHT; st.crew[1].travel = 0; copilot.reset(); copilot.think = .5;
   let aim = null; for (let i = 0; i < 100; i++) { king.modeT = 1; aim = copilot.update(st, DT); step(st, [still, aim], DT); st.scene.length = 0; }
-  assert.equal(st.crew[1].station, STATION.SHIELD); assert.ok(towards(st, aim, king));
+  assert.equal(st.crew[1].station, STATION.SHIELD); assert.ok(aimsAt(st, aim, king));
 });
 
 test('a copilot at the helm takes the ship round to the side of the loose plate, and to the lamps when he is shut in', () => {
   const { st, king } = hall(); Object.assign(king, middle(st)); hold(king); king.crack = 99; run(st, .05); sail(st, beside(king, 'brow', 220)); copilot.reset();
-  const goal = copilot.objective(st); assert.ok(from(goal, beside(king, 'left', 200)) < 90, 'it does not make for his left flank'); assert.ok(!solidAt(st, goal.x, goal.y));
-  const shut = shutIn(); copilot.reset(); const then = copilot.objective(shut.st); assert.ok(lamps(shut.st).some(b => from(then, b) < 200), 'it does not make for a lamp');
+  const goal = copilot.objective(st); assert.ok(apart(goal, beside(king, 'left', 200)) < 90, 'it does not make for his left flank'); assert.ok(!solidAt(st, goal.x, goal.y));
+  const shut = shutIn(); copilot.reset(); const then = copilot.objective(shut.st); assert.ok(lamps(shut.st).some(b => apart(then, b) < 200), 'it does not make for a lamp');
 });
 
 test('a copilot at the helm takes the ship off the ground that shakes under it, and is not there when he comes up', () => {

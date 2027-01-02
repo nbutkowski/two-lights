@@ -1,12 +1,12 @@
 /* Snapshots cut down for the trip: the other device ends up with the whole of them, whatever was lost. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { dice } from '../../engine/math.js';
 import { makeWhole, missedAPart, snapshotCutter } from '../../ship/app/parts.js';
 import { newState } from '../../ship/rules/state.js';
 import { snapshot } from '../../ship/rules/snapshot.js';
 import { step } from '../../ship/rules/step.js';
 import { sceneSkip } from '../../ship/rules/story.js';
-import { dice } from './sea.mjs';
 
 const overTheWire = d => JSON.parse(JSON.stringify(d)), take = (last, d) => makeWhole(last, overTheWire(d)) || last;
 // what guests are told, without what the trip itself adds, and with a shadow's empty fields all written the same way

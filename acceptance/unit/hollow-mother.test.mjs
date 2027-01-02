@@ -2,36 +2,26 @@
    a shot on her then only warms her. Warm through, she opens her wings and basks, and the sacs are bare. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { adiff } from '../../engine/math.js';
+import { adiff, dice } from '../../engine/math.js';
 import { BOSS_DEF, ETYPES } from '../../ship/content/shadows.js';
 import shallows from '../../ship/content/seas/shallows/sea.js';
-import { CELL, FIREFLY, LIGHT_MAX, SHIELD_ARC, STATION } from '../../ship/content/tuning.js';
+import { CELL, LIGHT_MAX, SHIELD_ARC, STATION } from '../../ship/content/tuning.js';
 import { damageEnemy, riseBoss, spawnEnemy, wingsOpen } from '../../ship/rules/combat.js';
 import { copilot } from '../../ship/rules/copilot.js';
 import { guestView, hostView, snapshot } from '../../ship/rules/snapshot.js';
 import { solidAt } from '../../ship/rules/sea.js';
-import { newState } from '../../ship/rules/state.js';
 import { step } from '../../ship/rules/step.js';
-import { DT, dice, still } from './sea.mjs';
+import { DT, fightSea, names, run as runOn, still } from './sea.mjs';
+
+const run = (st, seconds, how) => runOn(st, seconds, { bright: true, ...how });   // a held ship is not put out
 
 const D = BOSS_DEF.queen, JOBS = ['spit', 'wisps', 'hunters'];
 const sacs = st => st.enemies.filter(e => e.type === 'sac'), sac = (st, job) => sacs(st).find(e => e.job === job);
-const count = (st, type) => st.enemies.filter(e => e.type === type).length, names = events => events.map(e => e.e);
+const count = (st, type) => st.enemies.filter(e => e.type === type).length;
 const strength = left => D.hp * (D.floor + (1 - D.floor) * left / JOBS.length);   // what she has while so many sacs are left
-// the sea runs on with nobody at a station. `each` is called after every step; the ship is held where it is unless `drift`. Gives every event heard
-function run(st, seconds, { each, drift } = {}) {
-  const heard = [], at = { x: st.ship.x, y: st.ship.y };
-  for (let i = 0; i < seconds * 60; i++) {
-    step(st, [still], DT); if (!drift) { Object.assign(st.ship, at, { vx: 0, vy: 0 }); st.ship.light = LIGHT_MAX; } st.scene.length = 0;   // nobody stops to talk, and a held ship is not put out
-    const on = !each || each(st.events, i / 60) !== false; heard.push(...st.events); st.events.length = 0; if (!on) break;
-  }
-  st.events.length = 0; return heard;
-}
 // the Shallows with every firefly aboard and nothing in the water but the Hollow Mother: the ship in the lagoon, inside the ring or still outside it
 function ground({ closed = true } = {}) {
-  const st = newState('shallows'); for (const k of ['enemies', 'queue', 'cues', 'scene', 'events']) st[k].length = 0;
-  st.waves.fill(true); st.ambientT = 1e6; st.introT = 0; st.ship.inv = 1e6; st.crew[0].station = STATION.HELM; st.bossSpawned = true;
-  st.ff.forEach(f => { f.status = FIREFLY.ABOARD; });
+  const st = fightSea('shallows');
   const m = riseBoss(st); Object.assign(st.ship, { x: st.arena.x, y: st.arena.y + (closed ? 300 : 900), vx: 0, vy: 0 });
   if (closed) { run(st, .1); assert.equal(st.arenaClosed, true); run(st, 1.3); }
   return { st, m };

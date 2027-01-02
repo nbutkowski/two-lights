@@ -1,6 +1,7 @@
 /* The rules on their own, without a browser: thousands of seconds of careless play in a few real ones. `npm run test:rules`, and RULES_SEED=7 for other dice */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { dice } from '../engine/math.js';
 import { JOURNEY } from '../ship/content/journey.js';
 import { COMBOS, GEM_KINDS } from '../ship/content/gems.js';
 import { newState } from '../ship/rules/state.js';
@@ -14,7 +15,7 @@ import { copilot } from '../ship/rules/copilot.js';
 import { parseLevel } from '../ship/rules/sea.js';
 import { CELL } from '../ship/content/tuning.js';
 
-const SEED = +(process.env.RULES_SEED || 1), dice = seed => { let a = seed; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+const SEED = +(process.env.RULES_SEED || 1);
 // every number in the sea is a number
 function badNumber(x, path = 'state', seen = new Set()) {
   if (typeof x === 'number') return Number.isNaN(x) ? path : ''; if (!x || typeof x !== 'object' || seen.has(x) || path === 'state.lv') return ''; seen.add(x);

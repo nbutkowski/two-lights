@@ -9,10 +9,9 @@ import { cloaked, damageEnemy, inFreedLight, riseBoss, spawnEnemy } from '../../
 import { copilot } from '../../ship/rules/copilot.js';
 import { solidAt } from '../../ship/rules/sea.js';
 import { guestView, hostView, snapshot } from '../../ship/rules/snapshot.js';
-import { newState } from '../../ship/rules/state.js';
 import { lightsReach } from '../../ship/rules/stations.js';
 import { step } from '../../ship/rules/step.js';
-import { DT, still } from './sea.mjs';
+import { aimsAt, copilotAims, DT, fightSea, names, run, sail, still } from './sea.mjs';
 
 const D = BOSS_DEF.dark, ROOMS = ['west', 'east', 'north'], SHARE = D.hp * (1 - D.floor) / ROOMS.length;
 const cages = st => st.enemies.filter(e => e.type === 'lightcage'), cage = (st, room) => cages(st).find(e => e.job === room);
@@ -20,31 +19,18 @@ const shades = st => st.enemies.filter(e => e.type === 'shade'), magpies = st =>
 const lighthouses = st => st.lv.beacons.map((b, k) => ({ ...b, k })).filter(b => b.lighthouse);
 // the Night Sea with every firefly aboard and nothing in the water but the Big Dark: the ship in the nave, inside the ring or still outside it
 function lair({ closed = true } = {}) {
-  const st = newState('night-sea'); for (const k of ['enemies', 'queue', 'cues', 'scene', 'events']) st[k].length = 0;
-  st.waves.fill(true); st.ambientT = 1e6; st.introT = 0; st.ship.inv = 1e6; st.crew[0].station = STATION.HELM; st.bossSpawned = true;
-  st.ff.forEach(f => { f.status = FIREFLY.ABOARD; }); st.cages.forEach(c => { c.open = true; });
+  const st = fightSea('night-sea'); st.cages.forEach(c => { c.open = true; });
   const dark = riseBoss(st); Object.assign(st.ship, { x: dark.x, y: dark.y + (closed ? 420 : 900), vx: 0, vy: 0 });
   if (closed) { run(st, .1); assert.equal(st.arenaClosed, true); run(st, 1.3); }
   return { st, dark };
 }
-// the sea runs on with nobody at a station. `each` is called after every step; the ship is held where it is unless `drift`. Gives every event heard
-function run(st, seconds, { each, drift } = {}) {
-  const heard = [], at = { x: st.ship.x, y: st.ship.y };
-  for (let i = 0; i < seconds * 60; i++) {
-    step(st, [still], DT); if (!drift) Object.assign(st.ship, at, { vx: 0, vy: 0 }); st.scene.length = 0;   // nobody stops to talk
-    heard.push(...st.events); if (each && each(st.events) === false) break; st.events.length = 0;
-  }
-  st.events.length = 0; return heard;
-}
 const same = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} is not ${b}`);   // a share is a third, and thirds do not add up to the last place
-const names = events => events.map(e => e.e);
 // Where a test reels it by hand with `keeps: 0` and strikes one great blow, the blow is taken whole: as if the crew had opened it as many times as that takes
 const guestSees = st => guestView({ lv: st.lv, snaps: [{ s: JSON.parse(JSON.stringify(snapshot(st))), at: 0, t: 0 }] }, 0);
 // a cage is shot open. Its guards are sent away unless they are wanted
 function free(st, room, { guards } = {}) { cage(st, room).hp = 0; const heard = run(st, .05); if (!guards) st.enemies = st.enemies.filter(e => e.type !== 'shade'); return heard; }
 // a place in a room: so far from where its cage stood, towards the crossing
 function inRoom(st, room, out = 150) { const c = st.freed.find(f => f.room === room) || cage(st, room), A = st.arena, d = Math.hypot(A.x - c.x, A.y - c.y); return { x: c.x + (A.x - c.x) / d * out, y: c.y + (A.y - c.y) / d * out }; }
-const sail = (st, to) => Object.assign(st.ship, to, { vx: 0, vy: 0 });
 const lit = (st, dark) => inFreedLight(st, dark.x, dark.y);
 // where a ship steps to as the Big Dark comes: off the line of its charge, to whichever side has water
 function aside(st, dark, by = 190) { const { x, y } = st.ship, d = Math.hypot(x - dark.x, y - dark.y) || 1, ux = (x - dark.x) / d, uy = (y - dark.y) / d; return [1, -1].map(s => ({ x: x - uy * by * s, y: y + ux * by * s })).find(p => !solidAt(st, p.x, p.y)); }
@@ -219,19 +205,11 @@ test('the other devices are told which lights are free, which of them is out, an
   assert.equal(seen(hostView(st)).cloak, false); assert.equal(seen(guest()).cloak, false);
 });
 
-// the copilot, alone at the front light of a ship that points at something, a second from now: where it is aiming
-function copilotAims(st, at) {
-  st.ship.a = Math.atan2(at.y - st.ship.y, at.x - st.ship.x); st.crew[1].station = STATION.FRONT_LIGHT; st.crew[1].travel = 0; copilot.reset(); copilot.think = 1e6;
-  let aim = null; for (let i = 0; i < 60; i++) aim = copilot.update(st, DT);
-  return aim;
-}
-const towards = (st, aim, e) => { const d = Math.hypot(e.x - st.ship.x, e.y - st.ship.y); return (aim.x * (e.x - st.ship.x) + aim.y * (e.y - st.ship.y)) / d > .98; };
-
 test('a copilot at a light shoots a cage, not the cloak; and the Big Dark itself once it is bare', () => {
   const { st, dark } = lair(); sail(st, { x: st.arena.x - 150, y: st.arena.y + 40 }); Object.assign(dark, { x: st.arena.x + 150, y: st.arena.y + 40, mode: '', cool: 99 });
-  const west = cage(st, 'west'); assert.ok(towards(st, copilotAims(st, west), west), 'not at the cage');
+  const west = cage(st, 'west'); assert.ok(aimsAt(st, copilotAims(st, west), west), 'not at the cage');
   free(st, 'west'); Object.assign(dark, inRoom(st, 'west', 250), { mode: '', roar: 0 }); sail(st, inRoom(st, 'west', 60));
-  assert.ok(towards(st, copilotAims(st, dark), dark), 'not at the Big Dark, bare in the light');
+  assert.ok(aimsAt(st, copilotAims(st, dark), dark), 'not at the Big Dark, bare in the light');
 });
 
 test('a copilot at the helm makes for a cage it can open, and then for the light that was in it', () => {

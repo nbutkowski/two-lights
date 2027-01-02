@@ -12,9 +12,9 @@ import { wrongWithMap } from '../check-seas.mjs';
 import { newState } from '../../ship/rules/state.js';
 import { crewWork, moveShip } from '../../ship/rules/ship.js';
 import { step } from '../../ship/rules/step.js';
-import { DT, heard, quietSea, still } from './sea.mjs';
+import { calmSea, DT, heard, quietSea, run as runOn, still } from './sea.mjs';
 
-const mere = () => { const st = newState('frozen-mere'); for (const k of ['enemies', 'queue', 'cues', 'scene', 'events']) st[k].length = 0; st.waves.fill(true); st.spores.fill(true); st.ambientT = 1e6; st.introT = 0; return st; };
+const mere = () => { const st = calmSea('frozen-mere'); st.spores.fill(true); return st; };
 const tap = { ...still, d: 1 };
 
 test('a shot of Ice slows a shadow, and the third one stops it', () => {
@@ -44,7 +44,7 @@ test('a skater warns, then crosses in a straight line and cannot turn', () => {
 /* The lake, and the pillars in it */
 const MAP = seaDef('frozen-mere').map, cells = ch => MAP.flatMap((row, r) => [...row].flatMap((c, k) => c === ch ? [[k, r]] : []));
 // the sea runs on with nobody at a station. `each` is called before every step. Gives every event heard
-function run(st, seconds, each) { const heard = []; for (let i = 0; i < seconds * 60; i++) { if (each) each(st); step(st, [still, still], DT); heard.push(...st.events); st.events.length = 0; } return heard; }
+const run = (st, seconds, each) => runOn(st, seconds, { before: each, drift: true, talk: true });
 const beside = (st, p, by = 90) => Object.assign(st.ship, { x: p.x, y: p.y + by, vx: 0, vy: 0 });
 const shootAt = (st, p, n = 1) => { for (let i = 0; i < n; i++) st.bullets.push({ id: st.nextId++, x: p.x, y: p.y, vx: 0, vy: 0, life: 1, a: 0, k: '', dmg: 1 }); };
 const firstPillar = st => st.pillars.reduce((a, p) => !a || Math.hypot(p.x - st.lv.start.x, p.y - st.lv.start.y) < Math.hypot(a.x - st.lv.start.x, a.y - st.lv.start.y) ? p : a, null);

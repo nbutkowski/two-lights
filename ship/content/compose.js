@@ -7,6 +7,7 @@
    hubFF, moss ...   how many of each are scattered over the field                     waves, gems   one letter each, from the legend in caves.js
    caves             which cave, on which side (L, R, T), how far along it, and the gem at its heart
    lair              the ground the guardian is fought on, from lairs.js. Without one it is a clearing round the nest */
+import { dice } from '../../engine/math.js';
 import { CAVES } from './caves.js';
 import { LAIRS } from './lairs.js';
 import { GEM_CH } from './gems.js';
@@ -14,7 +15,6 @@ import { GEM_CH } from './gems.js';
 const HUB_W = 44, HUB_H = 48, POCKET_L = 41, POCKET_T = 27, PAD_B = 6;
 const DOOR_GROUPS = ['u', 'v', 't', 'x', 'y', 'z'], TIMED_GROUPS = ['o', 'j'];
 const CUR_ROT = { '^': '>', '>': '_', '_': '<', '<': '^' };
-function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 export function valueNoise(seed) {
   const h = (x, y) => { let n = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed, 97)) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); n ^= n >>> 16; return (n >>> 0) / 4294967296; };
   const sm = u => u * u * (3 - 2 * u);
@@ -44,7 +44,7 @@ function prepPocket(def, W, groups) {
   return g;
 }
 export function composeWorld(W) {
-  const rng = mulberry32(W.seed), noise = valueNoise(W.seed);
+  const rng = dice(W.seed), noise = valueNoise(W.seed);
   const cols = POCKET_L * 2 + HUB_W, rows = POCKET_T + HUB_H + PAD_B, hx0 = POCKET_L, hy0 = POCKET_T;
   const g = Array.from({ length: rows }, () => Array(cols).fill('#'));
   const cx = HUB_W / 2, cy = HUB_H / 2;

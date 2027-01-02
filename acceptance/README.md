@@ -41,7 +41,7 @@ npm run bench                  # the benchmarks, alone on a quiet machine, about
 
 ## Units
 
-[unit/](unit/ship.test.mjs) tests one function at a time, for what is slow or fiddly to reach by playing: a shot from behind, a save that is not one, a push that stopped coming. They call what a module exports, never its private helpers. `quietSea` in [unit/sea.mjs](unit/sea.mjs) gives a sea with nothing in the water. What a player should see still gets an acceptance test.
+[unit/](unit/ship.test.mjs) tests one function at a time, for what is slow or fiddly to reach by playing: a shot from behind, a save that is not one, a push that stopped coming. They call what a module exports, never its private helpers. `quietSea` in [unit/sea.mjs](unit/sea.mjs) gives a sea with nothing in the water. What a player should see still gets an acceptance test. What they share is in [unit/sea.mjs](unit/sea.mjs): `quietSea`, `calmSea` and `fightSea` to start from, and `run` to let the sea go on.
 
 ## Sameness
 
