@@ -126,6 +126,20 @@ test('a sac swells for a second before it does its thing, and the swelling is on
   assert.ok(took >= 1 && took <= 1.5, `a spit came ${took} s after its sac began to swell`);
 });
 
+test('a hunter hatched from her sac dives once: whether it lands, misses or is met on the shield, it bursts when the dive is over', () => {
+  const { st, m } = ground(); st.ship.inv = 0; let dived = 0, lived = 0, hurts = 0, born = 0;
+  run(st, 40, { each: events => { st.enemies = st.enemies.filter(e => e.type !== 'wisp'); st.blobs.length = 0; const h = st.enemies.find(e => e.type === 'hunter'); hurts += events.filter(e => e.e === 'hurt').length;
+    if (h && !h.seen) { h.seen = true; born++; dived = lived = 0; } if (h && h.mode === 'dive') dived += DT; else if (h && dived) lived += DT; assert.ok(lived < .5, 'a hunter of hers dived, and was still about half a second after'); } });
+  assert.ok(born >= 2, `${born} hunters hatched in 40 s`); assert.ok(hurts <= born, `${born} hunters hurt the ship ${hurts} times`);
+});
+
+test('her last sac does its thing more often than one of three does, but not so often that a light cannot be kept on her: five seconds apart and more', () => {
+  const every = st => { const at = []; run(st, 40, { each: (events, t) => { quiet(st); if (names(events).includes('sacswells')) at.push(t); } }); return (at[at.length - 1] - at[0]) / (at.length - 1); };
+  const three = ground(), one = ground(); burst(one.st, one.m, 'spit'); burst(one.st, one.m, 'wisps'); one.st.ship.shieldA = 0;
+  const all = every(three.st), last = every(one.st);
+  assert.ok(all > 4 && all < 5.2, `with three sacs, one swells every ${all.toFixed(1)} s`); assert.ok(last > 5 && last < 9.5, `the last sac swells every ${last.toFixed(1)} s`);
+});
+
 test('whole, she never swoops. With a sac gone she rears for more than a second, and then swoops straight at where the ship was', () => {
   const { st, m } = ground();
   assert.ok(!names(run(st, 30, { each: () => { quiet(st); } })).includes('rear'), 'she reared with all three sacs');
@@ -279,6 +293,15 @@ test('with no sac left she swoops in twos as well, and between one two and the n
   const mean = rs => rs.reduce((a, b) => a + b, 0) / rs.length; assert.ok(mean(seconds(none)) > mean(firsts(none)) + 2, 'the rest after a two is no longer than the gap inside it');
 });
 
+test('a swoop that lands is not followed by another on its heels: down to her last sac, and with none, a crew she has just struck is left alone as long as after a two', () => {
+  for (const jobs of [['spit', 'wisps'], JOBS]) {
+    const { st, m } = ground(); for (const job of jobs) burst(st, m, job); st.ship.inv = 0; const rests = []; let since = null, hurts = 0;
+    run(st, 45, { each: events => { quiet(st); st.ship.light = LIGHT_MAX; m.mawOpen = Math.min(m.mawOpen, .6); const heard = names(events);
+      if (heard.includes('hurt')) { hurts++; since = 0; } else if (since !== null) since += DT; if (heard.includes('rear') && since !== null) { rests.push(since); since = null; } } });
+    assert.ok(hurts >= 3, `${hurts} swoops landed in 45 s on a ship nobody works`); assert.ok(rests.every(r => r > 6.5), `with ${3 - jobs.length} sacs, her rests after a swoop that landed: ${rests.map(r => r.toFixed(1))}`);
+  }
+});
+
 test('down to her last sac, a swoop that meets nothing leaves her spent for a second, and then she comes round to the side the shield is not on and rears again at once', () => {
   const { st, m } = ground(); burst(st, m, 'spit'); burst(st, m, 'wisps'); const told = [];
   run(st, 30, { each: events => { quiet(st); if (names(events).includes('lunge')) return false; } }); assert.equal(m.mode, 'charge');
@@ -295,6 +318,25 @@ test('she circles the lantern like a moth: in half a minute she has been in fron
   const { st, m } = ground(); let front = 0, back = 0;
   run(st, 30, { each: () => { quiet(st); if (Math.abs(adiff(Math.atan2(m.y - st.ship.y, m.x - st.ship.x), st.ship.a)) < Math.PI / 2) front++; else back++; } });
   assert.ok(front > 300 && back > 300, `in front for ${front} steps and behind for ${back}`);
+});
+
+// what a burning shot, a barbed one or a burst leaves on a shadow: it is put back on her and on every sac at each step, as a wake she sits in would
+const eatsAt = (st, m) => { for (const e of [m, ...sacs(st)]) { e.burn = 3; e.barb = 6; e.barbCt = 3; } };
+
+test('fire and barbs reach no further than a shot does: under her wings they do nothing to her or to a sac, whole or with no sac left, not even while a swoop that landed has her staggered', () => {
+  for (const gone of [[], JOBS]) {
+    const { st, m } = ground(); for (const job of gone) burst(st, m, job); st.ship.inv = 0; const all = [m, ...sacs(st)], was = all.map(e => e.hp), low = was.slice(); let hurts = 0;
+    run(st, 16, { each: events => { quiet(st); m.mawOpen = Math.min(m.mawOpen, .5); if (!(m.stun > 0)) eatsAt(st, m);   // (staggered, nothing new is laid on her: what was on her is what is asked about)
+      hurts += events.filter(e => e.e === 'hurt').length; assert.equal(wingsOpen(m), false); all.forEach((e, k) => { low[k] = Math.min(low[k], e.hp); }); } });
+    assert.ok(hurts > 0 || !gone.length, 'no swoop landed'); assert.deepEqual(low, was, `with ${3 - gone.length} sacs, something under her wings was eaten at`); assert.equal(st.bossDead, false);
+  }
+});
+
+test('fire and barbs that are eating at the hollow while she basks burn one share of it out and no more: she cries, shuts, and is as she was left', () => {
+  const { st, m } = ground(); for (const job of JOBS) burst(st, m, job); bask(st, m); let cries = 0, low = m.hp;
+  run(st, 5, { each: events => { quiet(st); if (wingsOpen(m)) { eatsAt(st, m); damageEnemy(st, m, 2, m.x, m.y); } cries += events.filter(e => e.e === 'phase').length; low = Math.min(low, m.hp); } });
+  assert.equal(cries, 1, `${cries} shares were burnt out in one go`); assert.equal(low, strength(0) * 2 / 3, 'what was eating at her when she cried went on eating'); assert.equal(m.hp, strength(0) * 2 / 3); assert.equal(st.bossDead, false);
+  run(st, 4, { each: () => { quiet(st); m.mawOpen = Math.min(m.mawOpen, .5); eatsAt(st, m); } }); assert.equal(m.hp, strength(0) * 2 / 3, 'with her wings shut again it went on eating at her');
 });
 
 test('with no sac left only the hollow in her can be hurt, and only while her wings are open', () => {
@@ -326,8 +368,8 @@ test('a swoop met on the shield at the last does not end it: the light, at its h
   assert.ok(Math.abs(m.hp - strength(0) * 2 / 3) < .01, `she was left ${m.hp} of ${strength(0)}`);
 });
 
-test('the fight gets harder as it goes: with fewer sacs she circles faster, and with none she swoops again and again', () => {
-  const rears = (st, seconds) => names(run(st, seconds, { each: () => { quiet(st); } })).filter(e => e === 'rear').length;
+test('the fight gets harder as it goes: with fewer sacs she circles faster, and with none she swoops again and again at a crew that meets her', () => {
+  const rears = (st, seconds) => names(run(st, seconds, { each: () => { quiet(st); turnsShield(st, m); } })).filter(e => e === 'rear').length;
   const { st, m } = ground(); burst(st, m, 'spit'); const two = rears(st, 30);
   burst(st, m, 'wisps'); burst(st, m, 'hunters'); const none = rears(st, 30);
   assert.ok(two >= 1 && none >= 4 && none >= two + 2, `${two} swoops in half a minute with two sacs, ${none} with none`);

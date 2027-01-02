@@ -22,7 +22,7 @@ const REAR = 1.2, SET = .35;                         // how long she rears befor
 const DAZZLE = .7, REEL = { shield: 2, rock: 2.7, thrown: 0 };   // dazzled: a light was on her this short a time before she struck. Dazzled, she reels so long after the shield has thrown her back, or the rock has stopped her; not dazzled, the shield only throws her back
 const OPEN_SIDE = { past: .45, waits: 5, hurries: 1.7, close: 160 };   // she rears on the side the shield is not turned to: so far past its edge, in radians. She will wait so long to get there, going round so much faster, and then rears where she is.
                                                           // A shield with no hand on it that has swung round to her by the end of her rear makes her break off and come round again, until she has waited that long
-const SWOOP = { speed: 430, lasts: .85, spent: 1.1, every: [5, 7.5, 10.5], twos: 1, again: .3, first: 4, within: 480 };   // spent: how long a swoop that met nothing leaves her hanging, wings open. every: how long she leaves the crew alone between swoops, by sacs left. twos: with so few sacs left she swoops twice, the second so soon (`again`) after whatever became of the first. first: how soon after a sac has gone. within: only at a ship so near
+const SWOOP = { speed: 430, lasts: .85, spent: 1.1, every: [7, 7.5, 10.5], twos: 1, again: .3, first: 4, within: 480 };   // spent: how long a swoop that met nothing leaves her hanging, wings open. every: how long she leaves the crew alone between swoops, by sacs left. twos: with so few sacs left she swoops twice, the second so soon (`again`) after whatever became of the first. first: how soon after a sac has gone. within: only at a ship so near
 
 const HOLLOW = 3;                                    // in how many goes the hollow is burnt out: one opening takes one share of it and no more
 const still = go => { go.tx = go.ty = 0; go.lock = true; };
@@ -33,7 +33,7 @@ const hollowLeft = (D, burnt) => strength(D, 0) * (HOLLOW - burnt) / HOLLOW;   /
 export function sacMind(st, s, go) {
   go.tx = go.ty = 0; const e = st.enemies.find(z => z.id === s.of); if (!e) return;
   const { jobs, out } = kindOf(e).limbs, a = Math.PI / 2 + jobs.indexOf(s.job) * TAU / jobs.length; s.x = e.x + Math.cos(a) * out; s.y = e.y + Math.sin(a) * out;
-  if (wingsOpen(e)) { s.mode = 'bare'; s.tele = 0; } else { if (s.mode === 'bare') s.mode = ''; s.burn = 0; s.barb = 0; }
+  if (wingsOpen(e)) { s.mode = 'bare'; s.tele = 0; s.kept = s.hp; } else { if (s.mode === 'bare') s.mode = ''; s.burn = 0; s.barb = 0; s.hp = s.kept = Math.max(s.hp, s.kept || 0); }   // (not fire, not barbs, not slime: what it had when her wings shut, it keeps)
 }
 
 // a sac has swollen, and does its thing
@@ -47,11 +47,14 @@ function sacDoes(st, s, left, ship) {
     for (let k = 0, n = about('wisp'); k < BROOD.wisps[left] && n + k < BROOD.swarm[left]; k++) spawnEnemy(st, 'wisp', s.x + rnd(-14, 14), s.y + rnd(-14, 14));
     st.events.push({ e: 'hatch', x: s.x, y: s.y });
   } else {
-    for (let k = 0, n = about('hunter'); k < BROOD.hunters[left] && n + k < BROOD.pack[left]; k++) Object.assign(spawnEnemy(st, 'hunter', s.x + rnd(-14, 14), s.y + rnd(-14, 14)), { mode: 'circle', cool: rnd(2, 3.2) });
+    for (let k = 0, n = about('hunter'); k < BROOD.hunters[left] && n + k < BROOD.pack[left]; k++) Object.assign(spawnEnemy(st, 'hunter', s.x + rnd(-14, 14), s.y + rnd(-14, 14)), { mode: 'circle', cool: rnd(2, 3.2), brood: s.of });
     st.events.push({ e: 'hatch', x: s.x, y: s.y });
   }
   s.mouth = .5;
 }
+
+// a hunter of her brood has one dive in it: when that is over, whether it landed, missed or was met, the hunter bursts
+function broodIsSpent(st, e) { for (const z of st.enemies) if (z.brood === e.id) { if (z.mode === 'dive') z.dived = true; else if (z.dived) z.hp = 0; } }
 
 // the sacs take turns: one swells, does its thing, and after a while the next one swells
 function sacsTakeTurns(st, e, go, sacs, { dt, ship }) {
@@ -70,7 +73,7 @@ function sacsTakeTurns(st, e, go, sacs, { dt, ship }) {
 // a sac has been shot off: its share of her strength goes with it, she cries out, and whatever she was about is forgotten
 function sacBursts(st, e, sacs) {
   const D = kindOf(e), left = sacs.length;
-  e.sacs = left; e.hp = e.kept = Math.min(e.hp, strength(D, left)); e.mawOpen = 0; e.lit = 0; e.unlit = 0;
+  e.burn = 0; e.barb = 0; e.sacs = left; e.hp = e.kept = Math.min(e.hp, strength(D, left)); e.mawOpen = 0; e.lit = 0; e.unlit = 0;
   e.mode = ''; e.exposed = 0; e.tele = 0; e.swooped = false; e.nth = 0; e.riled = true; e.roar = 1.1; e.cool = 2.6; e.swoopT = SWOOP.first; sacs.forEach(s => { s.mode = ''; s.tele = 0; });
   if (!left) { e.burnt = 0; e.least = hollowLeft(D, 1); }   // and now the hollow, a share at a time
   st.shake = Math.max(st.shake, .9); st.events.push({ e: 'phase', variant: e.variant, p: 1 + D.limbs.jobs.length - left, x: e.x, y: e.y });
@@ -79,7 +82,7 @@ function sacBursts(st, e, sacs) {
 
 // a share of the hollow is burnt out: she cries out, shuts her wings and keeps off for a while. The light can start on the next share when they open again
 function hollowBurns(st, e) {
-  const D = kindOf(e); e.burnt++; e.hp = e.kept = hollowLeft(D, e.burnt); e.least = hollowLeft(D, e.burnt + 1);
+  const D = kindOf(e); e.burn = 0; e.barb = 0; e.burnt++; e.hp = e.kept = hollowLeft(D, e.burnt); e.least = hollowLeft(D, e.burnt + 1);
   e.mode = ''; e.exposed = 0; e.tele = 0; e.swooped = false; e.nth = 0; e.riled = true; e.mawOpen = 0; e.lit = 0; e.unlit = 0; e.roar = 1.1; e.cool = 2.6; e.swoopT = SWOOP.first;
   st.shake = Math.max(st.shake, .9); st.events.push({ e: 'phase', variant: e.variant, p: 1 + D.limbs.jobs.length + e.burnt, x: e.x, y: e.y });
 }
@@ -114,7 +117,7 @@ export function hollowMotherMind(st, e, go, near) {
   if (e.sacs === undefined) { e.sacs = left; e.cool = 2; e.next = 0; e.swoopT = SWOOP.first; e.dir = e.id % 2 ? 1 : -1; e.mawOpen = 0; e.unlit = 0; }
   if (left < e.sacs) { sacBursts(st, e, sacs); return still(go); }
   if (!left && e.least > 0 && e.hp <= e.least + .001) { hollowBurns(st, e); return still(go); }
-  e.hp = Math.max(e.hp, floorOf(st, e)); e.exposed = Math.max(0, e.exposed - dt); e.tele = 0;
+  e.hp = Math.max(e.hp, floorOf(st, e)); e.exposed = Math.max(0, e.exposed - dt); e.tele = 0; broodIsSpent(st, e);
   // the light warms her, and out of it she cools
   if (e.lit > 0) { e.mawOpen = Math.min(1, e.mawOpen + e.lit / HITS); e.lit = 0; e.unlit = 0; }
   else if ((e.unlit += dt) > COOLS.after && e.mode === '' && e.swoopT > 0 && !e.nth) e.mawOpen = Math.max(0, e.mawOpen - COOLS.by * dt);   // (not while she basks or reels, nor from when she sets her mind on a swoop until it is over: only as she goes idly round)
@@ -139,10 +142,10 @@ export function hollowMotherMind(st, e, go, near) {
     go.tx = e.dvx; go.ty = e.dvy; go.speed = SWOOP.speed; go.lock = true; e.modeT -= dt;
     if (e.modeT <= 0) { e.swooped = false; e.mode = 'stun'; e.modeT = SWOOP.spent; }   // it met nothing: she hangs there, spent
   }
-  else if (e.swooped) { shuts(e, left, 0); swoopIsOver(e, left); circles(st, e, go, sacs, near); }   // her swoop landed: it knocks the warmth out of her, and she goes round again
+  else if (e.swooped) { shuts(e, left, 0); e.nth = 1; swoopIsOver(e, left); circles(st, e, go, sacs, near); }   // her swoop landed: it knocks the warmth out of her, and she goes round again, with no second swoop on its heels
   else if (e.mawOpen >= 1 && !e.riled && !e.nth && e.swoopT > 0) { still(go); e.mode = 'bask'; e.modeT = BASKS; sacs.forEach(z => { z.mode = 'bare'; z.tele = 0; }); st.events.push({ e: 'bask', x: e.x, y: e.y }); }
   else circles(st, e, go, sacs, near);
-  if (wingsOpen(e)) e.kept = e.hp; else e.hp = e.kept = Math.max(e.hp, e.kept || 0);   // and shut, nothing that is eating at her gets any further either
+  if (wingsOpen(e)) e.kept = e.hp; else { e.hp = e.kept = Math.max(e.hp, e.kept || 0); e.burn = 0; e.barb = 0; }   // and shut, nothing gets at her: what was eating at her goes out, and takes nothing with it
 }
 
 // for the copilot: she has reared at the ship, or is on her way, and only a shield turned to her will meet her
