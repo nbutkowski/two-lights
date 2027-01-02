@@ -7,6 +7,7 @@ import { composeIslands } from './islands.js';
 import { composeMere } from './mere.js';
 import { composeRiverMouth } from './rivermouth.js';
 import { composeHoneycomb } from './honeycomb.js';
+import { composePicture } from './picture.js';
 import { LAYOUT } from './tuning.js';
 import frozenMere from './seas/frozen-mere/sea.js';
 import heartwood from './seas/heartwood/sea.js';
@@ -17,8 +18,8 @@ import warrens from './seas/warrens/sea.js';
 
 const SEAS = [shallows, warrens, undertow, nightSea, heartwood, frozenMere];
 
-// a sea's plan is its whole shape: a field with caves off it, gyres round an eye, islands in open water, a mere with a hall beyond it, a river mouth (a channel up to a lagoon with coves off it), a honeycomb of chambers, or a climb in stretches. Its map.js says which, and gives the plan its settings
-const PLANS = { field: composeWorld, gyres: composeGyres, islands: composeIslands, mere: composeMere, rivermouth: composeRiverMouth, honeycomb: composeHoneycomb, climb: composeClimb };
+// a sea's plan is its whole shape: a field with caves off it, gyres round an eye, islands in open water, a mere with a hall beyond it, a river mouth (a channel up to a lagoon with coves off it), a honeycomb of chambers, a climb in stretches, or whatever a picture shows. Its map.js says which, and gives the plan its settings
+const PLANS = { field: composeWorld, gyres: composeGyres, islands: composeIslands, mere: composeMere, rivermouth: composeRiverMouth, honeycomb: composeHoneycomb, climb: composeClimb, picture: composePicture };
 export const layOut = settings => PLANS[settings.plan || 'field'](settings);
 
 export const JOURNEY = SEAS.map(sea => ({ ...sea, ...sea.map, map: layOut(sea.map) }));
