@@ -272,6 +272,16 @@ test('what was burning it when its strength went does not burn on in the heart',
   assert.equal(st.phase, 'play'); assert.ok(!heard.includes('ember'), 'embers still rose from the heart'); assert.ok(!(dark.burn > 0) && !(dark.barb > 0));
 });
 
+test('when the heart is full there is the ending and nothing else: no word of a nest, no gem, no pop, and nothing of the Dark left standing', () => {
+  const { st, dark } = heartOpen(); sail(st, { x: dark.x, y: dark.y });
+  const said = [], heard = run(st, 6, { each: events => { said.push(...events.filter(e => e.e === 'say').map(e => e.id)); return st.phase === 'play'; } });
+  assert.equal(st.phase, 'victory'); assert.ok(names(heard).includes('bossdead'));
+  for (const wrong of ['nest', 'gem', 'pop', 'complete']) assert.ok(!names(heard).includes(wrong), `"${wrong}" was heard over the ending`);
+  assert.ok(!said.includes('nest'), 'the Keeper said the nest was open'); assert.equal(st.nestOpen, false); assert.equal(st.drops.length + st.hold.length, 0, 'a gem fell');
+  assert.ok(names(heard).includes('heart'), 'the heart filled without a sound of its own');
+  run(st, .05); assert.equal(st.enemies.length, 0, 'something of the Dark still stood');
+});
+
 test('struck down with its cold things still on, it leaves the heart all the same, and they fall away', () => {
   const { st, dark } = crown(); dark.hp = 0; run(st, .2); assert.equal(dark.mode, 'heart'); assert.equal(colds(st).length, 0);
 });

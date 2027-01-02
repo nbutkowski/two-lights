@@ -39,7 +39,7 @@ function shadowFalls(st, e, i) {
       else cueStory(st, 'won');
     }
     const ks = st.lv.gemKinds;
-    if (e.type === 'boss' && !kindOf(e).falls) for (let k = 0; k < 1; k++) st.drops.push({ id: st.nextId++, x: e.x + rnd(-40, 40), y: e.y + rnd(-40, 40), k: ks[Math.floor(Math.random() * ks.length)], t: 0 });
+    if (e.type === 'boss' && !kindOf(e).falls && !kindOf(e).ending) for (let k = 0; k < 1; k++) st.drops.push({ id: st.nextId++, x: e.x + rnd(-40, 40), y: e.y + rnd(-40, 40), k: ks[Math.floor(Math.random() * ks.length)], t: 0 });
     else if (e.type === 'spitter' && Math.random() < .08) st.drops.push({ id: st.nextId++, x: e.x, y: e.y, k: ks[Math.floor(Math.random() * ks.length)], t: 0 });
     st.enemies.splice(i, 1); return true;
   }

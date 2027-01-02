@@ -71,7 +71,7 @@ export function wakeGrowths(st, { dt, ship, lv }) {
 
 export function openNest(st, got, { ship, lv }) {
   const wasOpen = st.nestOpen;
-  st.nestOpen = got === st.ff.length && st.bossDead;
+  st.nestOpen = got === st.ff.length && st.bossDead && st.phase === 'play';   // a guardian whose fall is an ending of its own opens no nest
   if (st.nestOpen && !wasOpen) { st.events.push({ e: 'nest' }); say(st, 'nest'); }
   if (st.nestOpen) {
     const c = Math.floor(ship.x / CELL), r = Math.floor(ship.y / CELL);

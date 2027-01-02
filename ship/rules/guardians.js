@@ -25,7 +25,7 @@ export function guardianHeart(st, e, go, { dt, ship }) {
     st.events.push({ e: 'spit', x: e.x, y: e.y });
     if (st.enemies.filter(z => z.type === 'hunter').length < 3) { const a = Math.random() * TAU; spawnEnemy(st, 'hunter', e.x + Math.cos(a) * 320, e.y + Math.sin(a) * 320); }
   }
-  if (e.heartT >= 3.5) e.hp = 0;
+  if (e.heartT >= 3.5) { e.hp = 0; e.faded = true; st.events.push({ e: 'heart', x: e.x, y: e.y }); }   // it does not burst: it is lit
 }
 
 export function guardianRoar(st, e, go, { dt }) {
