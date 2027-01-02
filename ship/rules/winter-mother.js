@@ -1,21 +1,24 @@
 /* The Winter Mother, in her hall beyond the Frozen Mere, and her brood.
    She was the keeper of the Mere's lamp. Hollowed, she keeps the Dark's door, and keeps lights for it in ice until it comes home; nobody has told her it will not.
    She is rimed: nothing hurts her. She wears three cold lamps, each with a job, and three great pillars stand in her hall, one for each lamp.
-   A great pillar is thawed as any pillar is, by holding ground beside it, while she does what she can about that: she glides down a line she has
-   laid on the ice, and her lamps call skaters, throw shards, and raise flurries all round the ship. The light out of a thawed pillar goes to its lamp,
-   which goes soft. Shot off, that lamp takes its move with it, and she reels: open, until she has her breath back or the crew has taken that lamp's share of her.
+   A great pillar is thawed as any pillar is, by holding ground beside it, and she does what she can about that. She glides down a line she has
+   laid on the ice. The lamp that pillar is kept for answers first, and then her others in turn: one calls skaters, one throws a fan of shards,
+   one raises flurries all round the ship. With a lamp gone the cold itself comes back to a thawing pillar: teeth of ice stand in a ring round it and
+   fly in, and each that reaches it takes back some of the thaw. With two gone she lets the Door's wind into the hall while a pillar thaws, and it carries
+   the ship as the Race does. The light out of a thawed pillar goes to its lamp, which goes soft for a while. Shot off, that lamp takes its move with it,
+   and she reels: open, until she has her breath back or the crew has taken that lamp's share of her. Then the rime closes over her again.
    With no lamp left she goes to the middle of the hall and makes the last pillar of herself. Shots only wake it. She thaws as the ship holds its
-   ground beside her, and her brood comes for her from all sides. Thawed, she is let go, and spring comes. Her numbers: ship/content/winter.js. */
+   ground beside her, with the rime and the wind against it and her brood coming from all sides. Thawed, she is let go, and spring comes.
+   Her numbers: ship/content/winter.js. */
 import { TAU, adiff, clamp, dist } from '../../engine/math.js';
 import { GREAT, LAST, LAST_SIEGE } from '../content/pillars.js';
 import { BOSS_DEF, kindOf } from '../content/shadows.js';
-import { FLURRIES, LAMP_AT, WINTER, lampBearing as bearing, ringPlaces } from '../content/winter.js';
+import { FLURRIES, LAMP_AT, RIME, WIND, WINTER, lampBearing as bearing, ringPlaces } from '../content/winter.js';
 import { floorOf, limbsOf, spawnEnemy } from './combat.js';
 import { newPillar } from './pillars.js';
 import { solidAt } from './sea.js';
 import { say } from './story.js';
 
-const ROUND = ['call', 'glide', 'shard', 'glide', 'snow', 'glide'];   // what she does, in turn. A move whose lamp is gone is passed over, and she does not glide twice running
 const FOREVER = 1e9;   // how long she reels, as floorOf() asks it: her last share is never to be had by shooting
 const HOME_BY = 7;      // at the last she is at the middle of her hall by so long, or stops where she is
 
@@ -42,15 +45,64 @@ export function winterKeeps(st, { dt }) {
     st.pillars = st.pillars.filter(p => !p.great); st.marks.length = 0;
     jobs.forEach((job, k) => { const a = bearing(jobs, job), at = st.lv.limbs[k] || { x: m.sx + Math.cos(a) * GREAT.out, y: m.sy - 90 + Math.sin(a) * GREAT.out }; st.pillars.push(newPillar(at.x, at.y, { great: 1, job, of: m.id, warmth: GREAT.warmth, thaw: GREAT.thaw, cools: GREAT.cools })); });
   }
+  const left = limbsOf(st, m);
   for (const p of st.pillars) {
     if (p.of !== m.id) continue;
     p.asleep = !!m.lurk;
+    if (p.great === 1 && p.lit && !p.free && !p.met) { p.met = true; m.next = p.job; }   // woken: the lamp it is kept for answers, before anything else she had in mind
     if (p.great !== 1 || !p.free || p.told) continue;
-    p.told = true; const l = limbsOf(st, m).find(z => z.job === p.job);   // thawed: its light goes to the lamp it was kept for
-    if (l) { l.mode = 'soft'; st.events.push({ e: 'lampsoft', x: l.x, y: l.y, fx: p.x, fy: p.y, job: p.job }); }
+    p.told = true; const l = left.find(z => z.job === p.job);   // thawed: its light goes to the lamp it was kept for, and what cold was still coming for it lets go
+    st.blobs = st.blobs.filter(b => !(b.rime && b.px === p.x && b.py === p.y));
+    if (l) { l.mode = 'soft'; l.softT = 0; st.events.push({ e: 'lampsoft', x: l.x, y: l.y, fx: p.x, fy: p.y, job: p.job }); }
   }
-  for (const l of st.enemies) if (l.of === m.id) { const a = bearing(jobs, l.job); l.x = m.x + Math.cos(a) * LAMP_AT; l.y = m.y + Math.sin(a) * LAMP_AT; l.vx = m.vx; l.vy = m.vy; }
+  for (const l of left) {
+    const a = bearing(jobs, l.job); l.x = m.x + Math.cos(a) * LAMP_AT; l.y = m.y + Math.sin(a) * LAMP_AT; l.vx = m.vx; l.vy = m.vy;
+    if (l.mode !== 'soft') continue;
+    l.softT += dt; l.mouth = clamp(1 - l.softT / WINTER.soft, 0, 1);   // how much of the light is still in it, for the picture
+    if (l.softT >= WINTER.soft) lightGoesBack(st, m, l);
+  }
   for (const mk of st.marks) mk.t = Math.min(mk.T, mk.t + dt);
+  rimeComes(st, m, left.length); doorBlows(st, m, left.length, dt);
+}
+
+// a lamp left soft too long goes hard again, and the light in it goes back into the ice it came from: that pillar is awake, and half thawed
+function lightGoesBack(st, m, l) {
+  const p = st.pillars.find(z => z.of === m.id && z.great === 1 && z.job === l.job); l.mode = ''; l.softT = 0; l.mouth = 0;
+  if (p) Object.assign(p, { free: false, lit: true, heat: WINTER.back, told: false, met: false, t: 0, away: 0 });
+  st.events.push({ e: 'lamphard', x: l.x, y: l.y, tx: p ? p.x : l.x, ty: p ? p.y : l.y, job: l.job });
+}
+
+/* The rime: the cold comes back to a pillar of hers that is thawing. Teeth of ice stand in a ring round it, then fly in. One that meets the ship hurts it,
+   unless the shield is turned out to it or a Brace throws it back; each that reaches the pillar takes back some of the thaw. Not while she reels */
+function rimeComes(st, m, lamps) {
+  const at = m.lurk || m.mode === 'reel' || m.roar > 0 ? null : RIME.at[lamps];
+  if (at && !st.marks.some(k => k.k === 'rime')) for (const p of st.pillars) {
+    if (p.of !== m.id || p.free || !p.lit || !(p.heat >= at[p.rimes || 0])) continue;
+    p.rimes = (p.rimes || 0) + 1; st.marks.push({ k: 'rime', x: p.x, y: p.y, a: Math.random() * TAU, len: RIME.out, t: 0, T: RIME.tell }); st.events.push({ e: 'rimecall', x: p.x, y: p.y }); break;
+  }
+  for (const mk of st.marks) {
+    if (mk.k !== 'rime' || mk.t < mk.T) continue;
+    for (const [x, y] of ringPlaces(mk, RIME.shards)) st.blobs.push({ id: st.nextId++, x, y, vx: (mk.x - x) / mk.len * RIME.speed, vy: (mk.y - y) / mk.len * RIME.speed, life: mk.len / RIME.speed + .3, rime: 1, px: mk.x, py: mk.y });
+    mk.k = ''; st.events.push({ e: 'rime', x: mk.x, y: mk.y });
+  }
+  if (st.marks.some(k => !k.k)) st.marks = st.marks.filter(k => k.k);
+  for (const b of st.blobs) {
+    if (!b.rime || dist(b.x, b.y, b.px, b.py) > 30 || (b.px - b.x) * b.vx + (b.py - b.y) * b.vy < 0) continue;   // thrown back, it is on its way out and not in
+    b.life = 0; const p = st.pillars.find(z => z.x === b.px && z.y === b.py && z.lit && !z.free);
+    if (p) { p.heat = Math.max(0, p.heat - RIME.chill); st.events.push({ e: 'chip', x: b.x, y: b.y }); }
+  }
+}
+
+/* The Door's wind: while a pillar of hers thaws and she has few enough lamps left, the cold behind the Door blows through the hall in gusts, due south.
+   Streaks lie on the ice first. Then it carries the ship, as a current does, and a helm that leans into it holds its ground */
+function doorBlows(st, m, lamps, dt) {
+  const A = hallOf(st, m), w = st.marks.find(k => k.k === 'wind');
+  const on = st.arenaClosed && !m.lurk && lamps <= WIND.from && m.mode !== 'reel' && m.mode !== 'home' && !(m.roar > 0) && st.pillars.some(p => p.of === m.id && p.lit && !p.free);
+  if (!on) { if (w) st.marks = st.marks.filter(k => k !== w); m.lull = WIND.first; return; }
+  if (!w) { m.lull -= dt; if (m.lull <= 0) { st.marks.push({ k: 'wind', x: A.x, y: A.y, a: Math.PI / 2, len: A.r, t: 0, T: WIND.tell + WIND.blows }); st.events.push({ e: 'windcall', x: A.x, y: A.y - A.r }); } return; }
+  if (w.t >= w.T) { st.marks = st.marks.filter(k => k !== w); m.lull = WIND.lull; return; }
+  const k = clamp((w.t - WIND.tell) / .5, 0, 1) * clamp((w.T - w.t) / .5, 0, 1);   // it comes up and dies away over half a second
+  st.ship.x += Math.cos(w.a) * WIND.speed * k * dt; st.ship.y += Math.sin(w.a) * WIND.speed * k * dt;
 }
 
 function spring(st) {
@@ -62,7 +114,8 @@ function spring(st) {
 // a lamp is gone: she reels, open, and what that lamp did she will not do again
 function reel(st, e, left) {
   const D = kindOf(e), lost = D.limbs.jobs.filter(j => !left.some(l => l.job === j) && !e.gone.includes(j));
-  e.gone.push(...lost); e.lamps = left.length; e.open = WINTER.reel; e.crack = WINTER.reel; e.rimed = 0; e.mode = 'reel'; e.tele = 0; e.legs = 0; e.vx = e.vy = 0; st.marks.length = 0;
+  e.gone.push(...lost); e.job = e.gone.join(' '); e.lamps = left.length;   // `job` is what both phones are told of her: the lamps she has lost
+  e.open = WINTER.reel; e.crack = WINTER.reel; e.rimed = 0; e.mode = 'reel'; e.tele = 0; e.legs = 0; e.vx = e.vy = 0; st.marks.length = 0;
   st.shake = Math.max(st.shake, .9); st.events.push({ e: 'phase', variant: e.variant, p: 1 + D.limbs.jobs.length - left.length, x: e.x, y: e.y });
   lost.forEach(job => st.events.push({ e: 'lampoff', x: e.x, y: e.y, job }));
   say(st, left.length ? D.lines.first : D.lines.last);
@@ -86,9 +139,13 @@ function roundAbout(st, e, x, y, len, n) {
   return { x, y, len, a: Math.atan2(A.y - y, A.x - x) - half, sw: 2 * half };
 }
 
-// a lamp flares, and what it will do is marked on the ice: rings where skaters will come up, or a circle of them round the ship for flurries. Shards are not marked: she draws breath
-function lampStarts(st, e, job, ship) {
-  e.mode = 'call'; e.job = job; e.modeT = WINTER[job];
+// the fan she will throw, as it lies on the ice: from her, toward the ship
+const fanFrom = (e, go) => ({ x: e.x, y: e.y, a: Math.atan2(go.uy, go.ux) - (WINTER.shards - 1) * WINTER.fan / 2 });
+
+// a lamp flares, and what it will do is marked on the ice: rings where skaters will come up, a circle of them round the ship for flurries, or the rays her shards will fly down
+function lampStarts(st, e, job, ship, go) {
+  e.mode = 'call'; e.doing = job; e.modeT = WINTER[job];
+  if (job === 'shard') st.marks.push({ k: 'fan', ...fanFrom(e, go), len: WINTER.reach, sw: (WINTER.shards - 1) * WINTER.fan, t: 0, T: WINTER.shard });
   if (job === 'call') for (const [x, y] of ringPlaces(roundAbout(st, e, ship.x, ship.y, WINTER.rise, WINTER.skaters), WINTER.skaters)) st.marks.push({ k: 'rise', x, y, t: 0, T: WINTER.call });
   if (job === 'snow') st.marks.push({ k: 'snow', ...roundAbout(st, e, ship.x, ship.y, WINTER.snowR, FLURRIES), t: 0, T: WINTER.snow });
   st.events.push({ e: 'lampcall', x: e.x, y: e.y, job });
@@ -96,13 +153,13 @@ function lampStarts(st, e, job, ship) {
 
 // and now it does it
 function lampLands(st, e, job, go) {
-  const mine = st.marks.filter(m => m.k === (job === 'call' ? 'rise' : 'snow'));
+  const mine = st.marks.filter(m => m.k === (job === 'call' ? 'rise' : job));
   if (job === 'call' && st.enemies.filter(z => z.type === 'skater').length < 6) mine.forEach(m => spawnEnemy(st, 'skater', m.x, m.y));
   if (job === 'snow' && st.enemies.filter(z => z.type === 'flurry').length < 12) mine.forEach(m => { for (const [x, y] of ringPlaces(m)) spawnEnemy(st, 'flurry', x, y); });
-  if (job === 'shard') {
-    const base = Math.atan2(go.uy, go.ux);
-    for (let k = 0; k < WINTER.shards; k++) { const a = base + (k - (WINTER.shards - 1) / 2) * WINTER.fan; st.blobs.push({ id: st.nextId++, x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * WINTER.speed, vy: Math.sin(a) * WINTER.speed, life: 4.5 }); }
-    e.mouth = .5; st.events.push({ e: 'spit', x: e.x, y: e.y });
+  if (job === 'shard') {   // down the rays that were drawn, and nowhere else
+    const fan = st.marks.find(m => m.k === 'fan') || { ...fanFrom(e, go), len: WINTER.reach, sw: (WINTER.shards - 1) * WINTER.fan };
+    for (const [x, y] of ringPlaces(fan, WINTER.shards)) { const c = (x - fan.x) / fan.len, s = (y - fan.y) / fan.len; st.blobs.push({ id: st.nextId++, x: e.x + c * e.r, y: e.y + s * e.r, vx: c * WINTER.speed, vy: s * WINTER.speed, life: 4.5 }); }
+    st.marks = st.marks.filter(m => m.k !== 'fan'); e.mouth = .5; st.events.push({ e: 'spit', x: e.x, y: e.y });
   }
   if (job !== 'shard') { st.marks = st.marks.filter(m => !mine.includes(m)); st.events.push({ e: 'rise', x: e.x, y: e.y, job }); }
 }
@@ -117,13 +174,14 @@ function keepsHerself(st, e) {
 export function winterMind(st, e, go, { dt, ship }) {
   const left = limbsOf(st, e), A = hallOf(st, e);
   go.tx = go.ty = 0;
-  if (e.lamps === undefined) { e.lamps = left.length; e.gone = []; e.beat = e.beat ?? 2; e.turn = e.turn ?? 1; }
+  if (e.lamps === undefined) { e.lamps = left.length; e.gone = []; e.beat = e.beat ?? 2; e.turn = e.turn ?? 1; e.job = ''; }
   if (e.kept) {   // her strength is what is left of her ice. When it has all gone she is not struck down: she goes as her brood does, quietly
     const p = herLast(st, e); e.mode = 'hide'; e.vx = e.vy = 0;
     if (p && p.free) { e.hp = 0; e.faded = true; } else if (p) e.hp = Math.max(.01, e.base * (1 - p.heat));
     return;
   }
   if (left.length < e.lamps) reel(st, e, left);
+  if (e.mode !== 'call') e.mouth = Math.max(0, (e.mouth || 0) - dt * 2);
   e.mild = e.mode === 'reel' || e.mode === 'home';   // reeling, or going home with nothing left to fight with, she has no bite: she and the ship only push apart
   e.hp = Math.max(e.hp, floorOf(st, e));   // fire and barbs get no further under her rime than shots do
   if (e.mode === 'reel') {
@@ -151,11 +209,12 @@ export function winterMind(st, e, go, { dt, ship }) {
     return;
   }
   if (e.mode === 'call') {
-    const lamp = left.find(l => l.job === e.job), T = WINTER[e.job];
-    if (!lamp) { e.mode = ''; e.tele = 0; return; }
-    e.modeT -= dt; lamp.mouth = .25 + .75 * clamp(1 - e.modeT / T, 0, 1); e.tele = e.job === 'shard' ? clamp(1 - e.modeT / T, 0, 1) : 0;
+    const lamp = left.find(l => l.job === e.doing), T = WINTER[e.doing], fan = st.marks.find(m => m.k === 'fan');
+    if (!lamp) { e.mode = ''; st.marks = st.marks.filter(m => m.k !== 'fan'); return; }
+    e.modeT -= dt; if (lamp.mode !== 'soft') lamp.mouth = .25 + .75 * clamp(1 - e.modeT / T, 0, 1);
+    if (fan) { e.mouth = clamp(1 - e.modeT / T, 0, 1); e.face = Math.atan2(go.uy, go.ux); if (e.modeT > WINTER.aims) Object.assign(fan, fanFrom(e, go)); }   // her aim follows the ship until just before she throws
     if (e.modeT > 0) return;
-    lampLands(st, e, e.job, go); e.mode = ''; e.tele = 0; e.beat = WINTER.beat[left.length] || 1.5;
+    lampLands(st, e, e.doing, go); e.mode = ''; e.beat = WINTER.beat[left.length] || 1.5;
     return;
   }
   // between moves she goes back to her post before the Door, unless the ship is standing on it
@@ -163,18 +222,20 @@ export function winterMind(st, e, go, { dt, ship }) {
   if (go.d < 230) { go.tx = -go.ux; go.ty = -go.uy; go.speed = 70; } else if (pd > 30) { go.tx = px / pd; go.ty = py / pd; go.speed = Math.min(WINTER.post, pd * 2); }
   if (!left.length) { e.mode = 'home'; return; }
   e.beat -= dt; if (e.beat > 0 || go.d > 1200) return;
-  for (let k = 0; k < ROUND.length; k++) {
-    const move = ROUND[e.turn++ % ROUND.length]; if (move === 'glide' ? e.last === 'glide' : !left.some(l => l.job === move)) continue;
-    e.last = move; go.tx = go.ty = 0;
-    if (move === 'glide') { e.legs = WINTER.legs[left.length] || 1; layLine(st, e, go, WINTER.mark); } else lampStarts(st, e, move, ship);
-    return;
-  }
-  e.last = '';   // nothing she could do this time round but glide again
+  /* what she does next. A pillar just woken is answered by the lamp it is kept for (`next`), and the round goes on from there. Otherwise it is the round:
+     a lamp does its job, she glides, the next lamp, she glides. A move whose lamp is gone is passed over, and she does not glide twice running */
+  const { jobs } = kindOf(e).limbs, worn = job => left.some(l => l.job === job), round = jobs.length * 2; let move = worn(e.next) ? e.next : ''; e.next = '';
+  if (move) e.turn = jobs.indexOf(move) * 2 + 1;
+  for (let k = 0; k < round && !move; k++) { const slot = e.turn++ % round, m = slot % 2 ? 'glide' : jobs[slot / 2]; if (m === 'glide' ? e.last !== 'glide' : worn(m)) move = m; }
+  e.last = move; go.tx = go.ty = 0;   // with nothing she could do this time round but glide again, she waits a beat
+  if (move === 'glide') { e.legs = WINTER.legs[left.length] || 1; layLine(st, e, go, WINTER.mark); } else if (move) lampStarts(st, e, move, ship, go);
 }
 
-// where a ship should be, in her hall: beside her at the last; out from the lamp that has gone soft; near her while she can be hurt; and otherwise beside a great pillar, one that is lit before one that is not
+/* where a ship should be, in her hall: beside her at the last; out from the lamp that has gone soft; near her while she can be hurt; and otherwise beside a
+   great pillar, one that is lit before one that is not. While the Door's wind is on the ice it is a little upwind of that, and held closely */
 export function holdAgainst(st, m) {
-  const { ship } = st, far = p => dist(p.x, p.y, ship.x, ship.y), beside = (p, by) => { const d = far(p) || 1; return { x: p.x + (ship.x - p.x) / d * by, y: p.y + (ship.y - p.y) / d * by }; };
+  const { ship } = st, far = p => dist(p.x, p.y, ship.x, ship.y), wind = st.marks.find(k => k.k === 'wind');
+  const beside = (p, by) => { const d = far(p) || 1, at = { x: p.x + (ship.x - p.x) / d * by, y: p.y + (ship.y - p.y) / d * by }; return wind ? { x: at.x - Math.cos(wind.a) * 50, y: at.y - Math.sin(wind.a) * 50, hold: 14 } : at; };
   const last = herLast(st, m); if (last) return beside(last, 130);
   const soft = limbsOf(st, m).find(l => l.mode === 'soft');
   if (soft) {   // round her, not through her, to the side that lamp hangs on

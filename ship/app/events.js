@@ -124,6 +124,10 @@ export function handleEvents(evs) {
       case 'lampcall': audio.winter('call'); ring(ev.x, ev.y, 24, 110, .5, 'rgba(214,238,255,.8)', 2); break;
       case 'rise': audio.wave(); break;
       case 'lampsoft': audio.winter('soft'); for (let i = 0; i <= 6; i++) spawnParticles(ev.fx + (ev.x - ev.fx) * i / 6, ev.fy + (ev.y - ev.fy) * i / 6, '#fff3cf', 3, 40, 2, .9); ring(ev.x, ev.y, 70, 24, .6, 'rgba(255,214,140,.9)', 3); break;
+      case 'rimecall': audio.winter('rime'); ring(ev.x, ev.y, 250, 40, 1.3, 'rgba(214,238,255,.7)', 2); break;
+      case 'rime': audio.winter('teeth'); break;
+      case 'windcall': audio.winter('wind'); break;
+      case 'lamphard': audio.winter('hard'); for (let i = 0; i <= 6; i++) spawnParticles(ev.x + (ev.tx - ev.x) * i / 6, ev.y + (ev.ty - ev.y) * i / 6, '#d6eeff', 3, 40, 2, .9); break;
       case 'lampoff': audio.winter('off'); spawnParticles(ev.x, ev.y, '#d6eeff', 26, 190, 2.2, .9); spawnParticles(ev.x, ev.y, '#fff3cf', 12, 120, 2, .8); break;
       case 'keep': audio.winter('keep'); ring(ev.x, ev.y, 280, 70, .9, 'rgba(214,238,255,.9)', 5); screen.kick = .1; break;
       case 'spring': audio.winter('spring'); spawnParticles(ev.x, ev.y, '#fff3cf', 40, 200, 2.4, 1.6); ring(ev.x, ev.y, 30, 700, 1.6, 'rgba(255,224,170,.8)', 5); break;

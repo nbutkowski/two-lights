@@ -6,8 +6,8 @@ import { GREAT, LAST, PILLAR } from '../../ship/content/pillars.js';
 import { BOSS_DEF, ETYPES } from '../../ship/content/shadows.js';
 import { SCRIPT } from '../../ship/content/script.js';
 import { seaDef } from '../../ship/content/journey.js';
-import { FIREFLY, LIGHT_MAX, SHIP_R, STATION } from '../../ship/content/tuning.js';
-import { FLURRIES, WINTER, LAMP_AT, ringPlaces } from '../../ship/content/winter.js';
+import { FIREFLY, LIGHT_MAX, SHIP_MAX, SHIP_R, STATION } from '../../ship/content/tuning.js';
+import { FLURRIES, LAMP_AT, RIME, WIND, WINTER, ringPlaces } from '../../ship/content/winter.js';
 import { damageEnemy, floorOf, riseBoss } from '../../ship/rules/combat.js';
 import { copilot } from '../../ship/rules/copilot.js';
 import { solidAt } from '../../ship/rules/sea.js';
@@ -124,22 +124,22 @@ test('a ship that stays on her line is run down, and a shield turned to her stop
   assert.ok(struck(false).hurt >= 1); const blocked = struck(true); assert.equal(blocked.hurt, 0); assert.notEqual(blocked.mother.mode, 'glide'); assert.ok(blocked.mother.y < blocked.st.ship.y, 'she did not get past');
 });
 
-test('no two of her moves warn alike, and each warns for a second or more', () => {
+test('no two of her lamps\' moves warn alike, each warns for a second or more, and none with the ring every guardian shares', () => {
   const tell = turn => {
     const { st, mother } = hall(); mother.beat = 0; mother.turn = turn; until(st, () => mother.mode === 'mark' || mother.mode === 'call', 3);
-    const kinds = [...new Set(st.marks.map(m => m.k))].join(), job = mother.mode === 'call' ? mother.job : 'glide', t0 = st.time; let tele = 0;
+    const kinds = [...new Set(st.marks.map(m => m.k))].join(), job = mother.mode === 'call' ? mother.doing : 'glide', t0 = st.time; let tele = 0;
     until(st, () => mother.mode !== 'mark' && mother.mode !== 'call', 4, () => { tele = Math.max(tele, mother.tele || 0, ...lamps(st).map(l => l.tele || 0)); });
     return { job, kinds, ring: tele > .5, lasts: st.time - t0 };
   };
   const tells = [0, 1, 2, 4].map(tell);
   assert.deepEqual(tells.map(t => t.job), ['call', 'glide', 'shard', 'snow']);
-  assert.deepEqual(tells.map(t => t.kinds), ['rise', 'line', '', 'snow'], 'what lies on the ice for each');
-  assert.equal(tells[2].ring, true, 'the shards are warned of by the ring that closes on her');
+  assert.deepEqual(tells.map(t => t.kinds), ['rise', 'line', 'fan', 'snow'], 'what lies on the ice for each');
+  for (const t of tells) assert.equal(t.ring, false, `the ${t.job} is not warned of by the ring that closes on every guardian`);
   for (const t of tells) assert.ok(t.lasts >= .95, `the ${t.job} warns for ${t.lasts.toFixed(2)} s`);
 });
 
 test('each lamp does one thing: skaters come up where its rings lay, shards fly at the ship in a fan, and flurries come up all round it', () => {
-  const after = (turn, job, below) => { const { st, mother } = hall({ below }); mother.beat = 0; mother.turn = turn; until(st, () => mother.mode === 'call', 3); assert.equal(mother.job, job); const marks = st.marks.map(m => ({ ...m })); until(st, () => mother.mode !== 'call', 4); return { st, mother, marks }; };
+  const after = (turn, job, below) => { const { st, mother } = hall({ below }); mother.beat = 0; mother.turn = turn; until(st, () => mother.mode === 'call', 3); assert.equal(mother.doing, job); const marks = st.marks.map(m => ({ ...m })); until(st, () => mother.mode !== 'call', 4); return { st, mother, marks }; };
   const called = after(0, 'call'); assert.equal(of(called.st, 'skater').length, WINTER.skaters);
   for (const s of of(called.st, 'skater')) assert.ok(called.marks.some(m => Math.hypot(m.x - s.sx, m.y - s.sy) < 2), 'a skater came up where no ring lay');
   const thrown = after(2, 'shard'); assert.equal(thrown.st.blobs.length, WINTER.shards); assert.ok(thrown.st.blobs.some(b => b.vy > 200), 'the fan is thrown at the ship');
@@ -148,12 +148,12 @@ test('each lamp does one thing: skaters come up where its rings lay, shards fly 
   assert.ok(Math.hypot(ring.x - snowed.st.ship.x, ring.y - snowed.st.ship.y) < 5);
 });
 
-test('a lamp shot off takes its move with it, and what she has left comes faster', () => {
+test('a lamp shot off takes its move with it', () => {
   const { st, mother } = hall(); run(st, 1.5); shootOff(st, mother, 'shard');
   st.ship.inv = 1e6; const jobs = new Set(); let glides = 0, was = '';
-  run(st, 30, { hold: true, each: () => { if (mother.mode === 'call') jobs.add(mother.job); if (mother.mode === 'mark' && was !== 'mark') glides++; was = mother.mode; st.enemies = st.enemies.filter(e => e.type === 'boss' || e.of !== undefined); } });
+  run(st, 30, { hold: true, each: () => { if (mother.mode === 'call') jobs.add(mother.doing); if (mother.mode === 'mark' && was !== 'mark') glides++; was = mother.mode; st.enemies = st.enemies.filter(e => e.type === 'boss' || e.of !== undefined); } });
   assert.deepEqual([...jobs].sort(), ['call', 'snow']); assert.equal(st.blobs.length, 0, 'no shards without the lamp that threw them'); assert.ok(glides >= 4);
-  assert.ok(WINTER.legs[2] > WINTER.legs[3] && WINTER.legs[1] > WINTER.legs[2], 'more glides in a run'); assert.ok(WINTER.beat[1] < WINTER.beat[2] && WINTER.beat[2] < WINTER.beat[3], 'and less rest');
+  assert.equal(hostView(st).enemies.find(e => e.type === 'boss').job, 'shard', 'and both phones are told which lamp she has lost, for the wound it leaves on her');
 });
 
 test('with no lamp left she goes to the middle of her hall and makes the last pillar of herself: shots only wake it, and her strength goes as it thaws', () => {
@@ -164,7 +164,7 @@ test('with no lamp left she goes to the middle of her hall and makes the last pi
   damageEnemy(st, mother, 50); assert.ok(Math.abs(mother.hp - D.hp * D.floor) < .01, 'shots do not hurt her now');
   const at = { x: p.x, y: p.y + 120 }, beside = () => { Object.assign(st.ship, at, { vx: 0, vy: 0 }); st.enemies = st.enemies.filter(e => e.type === 'boss'); };
   run(st, 3, { each: beside }); assert.equal(p.lit, false, 'nor does she thaw until the ice is woken');
-  shootAt(st, p, PILLAR.wake); run(st, .05); assert.equal(p.lit, true, 'a shot at her strikes the ice');
+  shootAt(st, p, PILLAR.wake); run(st, .05); assert.equal(p.lit, true, 'a shot at her strikes the ice'); p.rimes = 9;   // (the rime that comes back to her has a test of its own)
   run(st, LAST.thaw / 2, { each: beside }); assert.ok(Math.abs(mother.hp / (D.hp * D.floor) - (1 - p.heat)) < .02, 'her strength is what is left of the ice'); assert.ok(p.heat > .4 && p.heat < .6);
   const half = mother.hp; run(st, 2, { each: () => { beside(); st.ship.x += 600; } }); assert.ok(mother.hp >= half, 'and stops going when the ship leaves her');
 });
@@ -279,4 +279,93 @@ test('the ring closes on a ship that is outside every great pillar\'s warmth, an
 test('the edge of her ring is open water all the way round, so a ship the ring holds is never held in rock', () => {
   const { st } = hall(), A = st.arena;
   for (let k = 0; k < 360; k++) { const a = k * Math.PI / 180, x = A.x + Math.cos(a) * (A.r - SHIP_R), y = A.y + Math.sin(a) * (A.r - SHIP_R); for (let j = 0; j < 8; j++) assert.equal(solidAt(st, x + Math.cos(j * Math.PI / 4) * SHIP_R, y + Math.sin(j * Math.PI / 4) * SHIP_R), false, `rock at the ring's edge, bearing ${k}`); }
+});
+
+test('a great pillar that is woken is answered by the lamp it is kept for, whichever it is: the crew that wakes the call pillar first sees skaters called', () => {
+  for (const job of JOBS) {
+    const { st, mother } = hall(); run(st, 1.5); shootAt(st, great(st, job), PILLAR.wake);
+    const heard = run(st, 8, { each: () => { st.ship.inv = 1e6; } }), calls = heard.filter(e => e.e === 'lampcall').map(e => e.job);
+    assert.equal(calls[0], job, `the ${job} pillar was woken, and the lamps that flared were ${calls}`); assert.equal(mother.hp, D.hp);
+  }
+});
+
+test('her shards fly down the rays that were drawn for them on both phones, and her aim stops following the ship before she throws', () => {
+  const { st, mother } = hall(); quiet(mother); run(st, 1.5); Object.assign(mother, { beat: 0, next: 'shard' });
+  assert.ok(until(st, () => st.marks.some(m => m.k === 'fan'), 3)); let drawn = null, moved = false;
+  assert.ok(until(st, () => st.blobs.length > 0, 3, () => { const fan = st.marks.find(m => m.k === 'fan'); if (!fan) return; if (fan.t > WINTER.shard - WINTER.aims + .05 && !moved) { moved = true; st.ship.x += 260; }
+    drawn = [hostView(st), guestView({ lv: st.lv, snaps: [{ at: 0, t: 0, s: JSON.parse(JSON.stringify(snapshot(st))) }] }, 0)].map(v => { const m = v.marks.find(z => z.k === 'fan'); return ringPlaces(m, WINTER.shards).map(([x, y]) => Math.atan2(y - m.y, x - m.x)); }); }));
+  assert.equal(st.blobs.length, WINTER.shards); assert.ok(moved);
+  for (const rays of drawn) st.blobs.forEach((b, k) => assert.ok(Math.abs(Math.atan2(b.vy, b.vx) - rays[k]) < .02, `shard ${k} flies at ${Math.atan2(b.vy, b.vx).toFixed(2)}, and its ray was drawn at ${rays[k].toFixed(2)}`));
+  assert.equal(st.marks.some(m => m.k === 'fan'), false, 'and the rays are gone once they have flown');
+});
+
+// the crew thaws a pillar part of the way and holds there: beside it on the side away from the middle of the hall, which is where a ship that flew in to it would be
+const partThawed = (st, p, heat) => { shootAt(st, p, PILLAR.wake); run(st, .05); p.heat = heat; };
+const outside = (st, p, by = 110) => { const d = Math.hypot(p.x - st.arena.x, p.y - st.arena.y) || 1, ux = d > 1 ? (p.x - st.arena.x) / d : 0, uy = d > 1 ? (p.y - st.arena.y) / d : 1; return { x: p.x + ux * by, y: p.y + uy * by, out: Math.atan2(uy, ux) }; };
+
+test('with three lamps the cold does not come back to a thawing pillar; with two it does: teeth of ice stand in a ring round the pillar for over a second, then fly in, and each that reaches it takes back some of the thaw', () => {
+  const first = hall(); quiet(first.mother); run(first.st, 1.5); partThawed(first.st, great(first.st, 'snow'), .5); run(first.st, 3, { each: () => { first.st.ship.inv = 1e6; } });
+  assert.equal(first.st.marks.filter(m => m.k === 'rime').length + first.st.blobs.length, 0, 'none with three lamps');
+  const { st, mother } = hall(); quiet(mother); run(st, 1.5); shootOff(st, mother, 'call'); quiet(mother); const p = great(st, 'snow'); partThawed(st, p, RIME.at[2][0] - .02);
+  const away = { x: p.x, y: p.y + 600 }, far = () => Object.assign(st.ship, away, { vx: 0, vy: 0 });
+  p.heat = RIME.at[2][0] + .2; const heard = run(st, .1, { each: far }), [mark] = st.marks.filter(m => m.k === 'rime'); assert.ok(mark, 'the teeth stand'); assert.ok(heard.some(e => e.e === 'rimecall'));
+  assert.deepEqual([mark.x, mark.y, mark.len], [p.x, p.y, RIME.out]); const teeth = ringPlaces(mark, RIME.shards), t0 = st.time;
+  for (const v of [hostView(st), guestView({ lv: st.lv, snaps: [{ at: 0, t: 0, s: JSON.parse(JSON.stringify(snapshot(st))) }] }, 0)]) assert.ok(ringPlaces(v.marks.find(m => m.k === 'rime'), RIME.shards).every(([x, y], k) => Math.hypot(x - teeth[k][0], y - teeth[k][1]) < 3), 'both phones draw them where they stand');
+  assert.ok(until(st, () => st.blobs.length > 0, 3, far)); assert.ok(st.time - t0 >= RIME.tell - .15 && RIME.tell >= 1.2, `they stand ${(st.time - t0 + .1).toFixed(2)} s`);
+  assert.equal(st.blobs.length, RIME.shards); for (const b of st.blobs) assert.ok(teeth.some(([x, y]) => Math.hypot(b.x - x, b.y - y) < 8), 'a shard flew from where no tooth stood');
+  p.heat = .95; const heat = p.heat; run(st, RIME.out / RIME.speed + .5, { each: far }); assert.equal(st.blobs.length, 0);
+  assert.ok(Math.abs(heat - p.heat - RIME.shards * RIME.chill - (RIME.out / RIME.speed + .5) * GREAT.cools) < .06, `the thaw went from ${heat.toFixed(2)} to ${p.heat.toFixed(2)}`);
+  p.heat = .99; run(st, 1, { each: far }); assert.equal(st.marks.filter(m => m.k === 'rime').length, 0, 'it comes once to a pillar, not every time the thaw passes that mark');
+});
+
+test('the rime is the shield\'s to answer, and not where a shield nobody holds was left: turned out from the pillar it keeps the ship whole, a Brace throws the teeth back and saves thaw, and turned to the pillar it does nothing', () => {
+  const tried = how => {
+    const { st, mother } = hall(); quiet(mother); run(st, 1.5); shootOff(st, mother, 'call'); quiet(mother); const p = great(st, 'snow'), at = outside(st, p); partThawed(st, p, RIME.at[2][0]);
+    st.crew[0].station = STATION.SHIELD; st.ship.light = LIGHT_MAX; let braced = false;
+    const each = () => { Object.assign(st.ship, { x: at.x, y: at.y, vx: 0, vy: 0, shieldA: how === 'in' ? at.out + Math.PI : at.out }); st.ship.inv = Math.min(st.ship.inv, 1.4); quiet(mother); };
+    st.ship.inv = 0; until(st, () => st.blobs.length > 0, 4, each); const heat = p.heat;
+    for (let i = 0; i < 60 * (RIME.out / RIME.speed + .4); i++) { each(); const near = st.blobs.some(b => Math.hypot(b.x - st.ship.x, b.y - st.ship.y) < 75); step(st, [{ x: Math.cos(st.ship.shieldA), y: Math.sin(st.ship.shieldA), h: 1, d: how === 'brace' && near && !braced ? 1 : 0 }, still], DT); if (st.events.some(e => e.e === 'brace')) braced = true; st.events.length = 0; }
+    return { hurt: st.stats.hurt, lost: heat - p.heat + (RIME.out / RIME.speed + .4) / GREAT.thaw, braced };
+  };
+  const out = tried('out'), inward = tried('in'), brace = tried('brace');
+  assert.equal(out.hurt, 0, 'shield turned out'); assert.ok(inward.hurt >= 1, 'shield turned to the pillar'); assert.equal(brace.braced, true); assert.equal(brace.hurt, 0, 'braced');
+  assert.ok(brace.lost < out.lost - 2 * RIME.chill, `a Brace saves thaw: ${brace.lost.toFixed(2)} lost against ${out.lost.toFixed(2)}`);
+});
+
+test('with one lamp left the Door\'s wind blows while a pillar thaws: streaks lie on the ice for over a second, then a ship nobody steers is carried south out of the warmth, and a helm that leans into it holds its ground', () => {
+  const blown = (lampsOff, lean) => {
+    const { st, mother } = hall(); quiet(mother); run(st, 1.5); for (const job of lampsOff) shootOff(st, mother, job); quiet(mother);
+    const p = great(st, 'snow'); Object.assign(st.ship, { x: p.x, y: p.y - 100, vx: 0, vy: 0 }); st.ship.inv = 1e6; shootAt(st, p, PILLAR.wake); p.rimes = 9;
+    let told = 0, out = 0; const heard = [];
+    for (let i = 0; i < 60 * (WIND.first + WIND.tell + WIND.blows + 1); i++) {
+      quiet(mother); p.heat = Math.min(p.heat, .5); const w = st.marks.find(m => m.k === 'wind'); if (w && w.t < WIND.tell) told += DT;
+      const blowing = w && w.t >= WIND.tell - .1 && w.t < w.T - .3, y = lean ? Math.max(-1, Math.min(1, (p.y - 100 - st.ship.y) / 80 - (blowing ? WIND.speed / SHIP_MAX : 0))) : 0;   // a helm that keeps its place, and leans when it blows
+      step(st, [{ x: 0, y, h: 1, d: 0 }, still], DT); heard.push(...st.events); st.events.length = 0;
+      if (Math.hypot(st.ship.x - p.x, st.ship.y - p.y) >= p.warmth) out += DT;
+    }
+    return { st, p, told, out, heard, drift: st.ship.y - (p.y - 100) };
+  };
+  const calm = blown(['call'], false); assert.equal(calm.told, 0, 'no wind with two lamps left'); assert.ok(Math.abs(calm.drift) < 5);
+  const idle = blown(['call', 'shard'], false); assert.ok(idle.told >= WIND.tell - .05 && WIND.tell >= 1.2, `the streaks lie ${idle.told.toFixed(2)} s`); assert.ok(idle.heard.some(e => e.e === 'windcall'));
+  assert.ok(idle.drift > 400, `carried ${Math.round(idle.drift)} south`); assert.ok(idle.out > 1.5, `and ${idle.out.toFixed(1)} s out of the warmth`);
+  assert.ok(Math.hypot(idle.st.ship.x - idle.st.arena.x, idle.st.ship.y - idle.st.arena.y) <= idle.st.arena.r - SHIP_R + 1, 'but not out of the ring');
+  const held = blown(['call', 'shard'], true); assert.equal(held.out, 0, 'leaning into it'); assert.ok(Math.abs(held.drift) < 60, `it drifted ${Math.round(held.drift)}`);
+  // and it stops when the thaw does
+  const { st, p } = idle; p.heat = .999; Object.assign(st.ship, { x: p.x, y: p.y - 100 }); run(st, .2, { each: () => Object.assign(st.ship, { x: p.x, y: p.y - 100 }) }); assert.equal(p.free, true); run(st, 12, { hold: true, each: () => { st.ship.inv = 1e6; } });
+  assert.equal(st.marks.some(m => m.k === 'wind'), false, 'no wind once nothing is thawing');
+});
+
+test('a lamp left soft too long goes hard again, and its light goes back into the ice it came from: that pillar is awake and half thawed, and thawed again the lamp is soft again', () => {
+  const { st, mother } = hall(); quiet(mother); run(st, 1.5); thawGreat(st, 'shard'); const l = lamp(st, 'shard'), p = great(st, 'shard'); assert.equal(l.mode, 'soft');
+  run(st, WINTER.soft - 1, { hold: true, each: () => { quiet(mother); st.ship.inv = 1e6; } }); assert.equal(l.mode, 'soft', 'it is long enough to use'); assert.ok(WINTER.soft >= 10);
+  assert.ok(hostView(st).enemies.find(e => e.job === 'shard' && e.type === 'coldlamp').mouth < .2, 'and it is seen to be going');
+  const heard = run(st, 1.2, { hold: true, each: () => { quiet(mother); st.ship.inv = 1e6; } }); assert.notEqual(l.mode, 'soft'); assert.ok(heard.some(e => e.e === 'lamphard' && e.job === 'shard'));
+  assert.deepEqual([p.free, p.lit], [false, true]); assert.ok(Math.abs(p.heat - WINTER.back) < .2); damageEnemy(st, l, 50, l.x, l.y); assert.equal(lamps(st).length, 3, 'hard, it cannot be shot off');
+  p.heat = .999; run(st, .1, { each: () => Object.assign(st.ship, { x: p.x, y: p.y + 100, vx: 0, vy: 0 }) }); assert.equal(p.free, true); assert.equal(l.mode, 'soft');
+});
+
+test('at the last both are against the thaw: the rime comes to her twice, and the Door\'s wind blows, while her brood comes', () => {
+  const { st, mother } = hall(); run(st, 1.5); for (const job of JOBS) shootOff(st, mother, job); until(st, () => !!herPillar(st), 12); const p = herPillar(st);
+  shootAt(st, p, PILLAR.wake); const heard = run(st, LAST.thaw + 6, { each: () => { st.ship.inv = 1e6; Object.assign(st.ship, { x: p.x, y: p.y + 120, vx: 0, vy: 0 }); } });
+  assert.equal(heard.filter(e => e.e === 'rimecall').length, RIME.at[0].length); assert.ok(heard.filter(e => e.e === 'windcall').length >= 1); assert.ok(heard.filter(e => e.e === 'siege').length >= 2);
 });
