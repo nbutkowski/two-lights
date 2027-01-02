@@ -7,7 +7,7 @@ import { BULLET_SPEED, CELL, CUR_SPEED, FIREFLY, HOLD_MAX, LANTERN_ARC, SHIP_MAX
 import { beyondLock } from './climb.js';
 import { cloaked, floorOf, inLight, limbsOf, seek } from './combat.js';
 import { curAt, isSolid, los, solidAt } from './sea.js';
-import { byHerSide, eyeFlow } from './siren-mother.js';
+import { byHerSide, eyeFlow, meetsRing } from './siren-mother.js';
 import { looseSide, shellTurns, wearsPlates } from './shell-king.js';
 import { setStation, shieldArc } from './stations.js';
 import { holdAgainst } from './winter-mother.js';
@@ -230,7 +230,8 @@ export const copilot = {
     // a guardian wrapped in what it wears: there is nothing to shoot at, and when it rears only the shield will do
     const worn = st.enemies.find(e => wrapped(st, e) && dist(e.x, e.y, ship.x, ship.y) < 700), rears = worn && (worn.mode === 'windup' || worn.mode === 'charge');
     const helmNeeded = st.enemies.some(e => e.drags || e.heart);   // and when something drags the ship in, somebody has to hold it off; and somebody has to carry the lantern into a heart
-    const needed = rears ? STATION.SHIELD : helmNeeded ? STATION.HELM : -1;
+    const screams = st.enemies.find(e => e.type === 'boss' && kindOf(e).turns && meetsRing(st, e) !== null), ringAt = screams && me.station !== STATION.HELM ? meetsRing(st, screams) : null;   // the ring of her scream: the shield meets it, turned to her and then away
+    const needed = rears || ringAt !== null ? STATION.SHIELD : helmNeeded ? STATION.HELM : -1;
     /* choose a station, but not too eagerly */
     this.think -= dt; if (needed >= 0 && me.station !== needed && human.station !== needed) this.think = Math.min(this.think, .12);
     if (this.think <= 0) {
@@ -271,7 +272,8 @@ export const copilot = {
     }
     if (me.station === STATION.SHIELD) {
       let tx = null, ty = null;
-      if (ram) { tx = ram.x; ty = ram.y; }
+      if (ringAt !== null) { tx = ship.x + Math.cos(ringAt) * 100; ty = ship.y + Math.sin(ringAt) * 100; }
+      else if (ram) { tx = ram.x; ty = ram.y; }
       else if (rears) { tx = worn.x; ty = worn.y; }
       else if (threats.length) { tx = threats[0].x; ty = threats[0].y; }
       else if (gliding) { tx = gliding.x; ty = gliding.y; }

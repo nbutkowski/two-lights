@@ -424,6 +424,16 @@ function copilotAims(st, mother) {
 }
 const towards = (st, aim, e) => { const d = Math.hypot(e.x - st.ship.x, e.y - st.ship.y); return (aim.x * (e.x - st.ship.x) + aim.y * (e.y - st.ship.y)) / d > .98; };
 
+test('a copilot at a light goes to the shield for the ring of her scream, and meets every pass of it', () => {
+  const { st, mother } = screaming(), got = []; st.crew[0].station = STATION.HELM; st.crew[1].station = STATION.FRONT_LIGHT; st.crew[0].travel = st.crew[1].travel = 0; copilot.reset();
+  for (let i = 0; i < screamLasts(mother.r) * 60 && !mother.fell; i++) {
+    mother.hp = D.hp * D.floor; mother.had = mother.hp; step(st, [still, copilot.update(st, DT)], DT);
+    for (const e of st.events) if (e.e === 'hurt' || e.e === 'block') got.push(e.e);
+    st.events.length = 0; st.scene.length = 0; Object.assign(st.ship, { x: mother.x, y: mother.y + 300, vx: 0, vy: 0, light: 5 });
+  }
+  assert.equal(got.join(), 'block,block,block,block');
+});
+
 test('a copilot at a light shoots the trumpet that sings, then her when she reels, and never her shut maw', () => {
   const { st, mother } = nest(); run(st, 1.5); Object.assign(st.ship, { x: mother.x + 150, y: mother.y + 250 });
   Object.assign(trumpet(st, 'spit'), { mode: 'sing', modeT: 9 }); assert.ok(towards(st, copilotAims(st, mother), trumpet(st, 'spit')), 'not at the one that sings');
