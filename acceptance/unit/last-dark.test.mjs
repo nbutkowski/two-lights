@@ -430,6 +430,20 @@ test('the heart takes two: one alone at the helm never fills it, and with a seco
   const pair = heartOpen(), heard = names(carriedIn(pair.st, pair.dark, 15)); assert.equal(pair.st.phase, 'victory'); assert.equal(pair.st.stats.hurt, 0); assert.ok(heard.includes('block'));
 });
 
+test('the heart cannot be stolen between breaths: whenever one alone comes in, and from however far, the breath is on the lantern before the heart is full', () => {
+  const stolen = [];
+  for (const from of [400, 320, 240, 160]) for (let wait = 0; wait < 3; wait += .1) {
+    const { st, dark } = heartOpen(); sail(st, { x: dark.x, y: dark.y + from }); st.ship.light = 5; dark.cool = wait; dark.gust = null; st.blobs.length = 0;
+    carriedIn(st, dark, 14, { shield: false }); if (st.phase !== 'play') stolen.push(`${from} off, ${wait.toFixed(1)}s into its rest`);
+  }
+  // and a crew that was on top of it when its strength went
+  for (const from of [110, 150, 200]) {
+    const { st, dark } = crown({ off: ['shell', 'maw', 'bars'] }); sail(st, { x: dark.x, y: dark.y + from }); dark.hp = 0; run(st, .05); assert.equal(dark.mode, 'heart');
+    carriedIn(st, dark, 14, { shield: false }); if (st.phase !== 'play') stolen.push(`${from} off as it opened`);
+  }
+  assert.deepEqual(stolen, []);
+});
+
 test('a ship that goes dark at the heart wakes at the edge of the crown and finds the heart still open: nothing the Dark wore comes back', () => {
   const { st, dark } = heartOpen(); st.ship.inv = 0; st.ship.light = 0; const said = [];
   const heard = run(st, .05, { drift: true, each: events => { said.push(...events.filter(e => e.e === 'say').map(e => e.id)); } });

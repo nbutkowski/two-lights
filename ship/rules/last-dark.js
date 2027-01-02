@@ -247,8 +247,12 @@ function keepIn(st, e) {
    they gather off the side of the ship the shield is not on, and keep to that side of the hull however the ship turns: a shield left where it was stops none of them,
    and only a hand that turns it to them while they gather takes them all. Says whether a mote got through to the lantern */
 function breathes(st, e, { dt, ship, arc }) {
-  const g = e.gust, d = dist(e.x, e.y, ship.x, ship.y) || 1; let through = false;
+  const d = dist(e.x, e.y, ship.x, ship.y) || 1; let through = false;
+  // the lantern has come into the heart under a breath blown at it from afar: that breath is spent, and the next gathers off the hull at once. Otherwise one alone could slip in behind it and fill the heart before the next
+  if (e.gust && !e.gust.hull && d < HEART.near) { for (const b of e.gust.motes) if (st.blobs.includes(b)) st.blobs.splice(st.blobs.indexOf(b), 1); e.gust = null; e.cool = 0; }
+  const g = e.gust;
   if (!g) {
+    if (d < HEART.near) e.cool = Math.min(e.cool, HEART.rest);   // with the lantern in it, it never rests for long: however the ship came in, the breath is on it before the heart is full
     e.cool -= dt; if (e.cool > 0 || d > HEART.far) return false;   // a lantern that keeps away is left alone
     const hull = d < HEART.near, from = hull ? ship : e, a = hull ? ship.shieldA + Math.PI + rnd(-.7, .7) : Math.atan2(ship.y - e.y, ship.x - e.x) + rnd(-.5, .5), motes = [];
     for (let k = 0; k < HEART.motes; k++) {
