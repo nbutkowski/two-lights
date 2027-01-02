@@ -378,6 +378,14 @@ test('spent, it leaves a heart in the middle of the crown, and everything else o
   run(st, 12, { each: () => assert.deepEqual(st.enemies.map(e => e.type), ['boss']) });
 });
 
+test('a ship that keeps away from the heart is left alone: its breath does not gather for a lantern more than three hundred and thirty off, with the shield wherever it was left', () => {
+  const { st, dark } = heartOpen(); st.ship.inv = 0; st.ship.shieldA = Math.PI / 2;   // turned away from the heart
+  sail(st, { x: dark.x, y: dark.y + 360 }); const far = names(run(st, 12));
+  assert.ok(!far.includes('gather') && !far.includes('hurt'), 'it blew at a ship that was keeping away'); assert.equal(st.ship.light, 5);
+  sail(st, { x: dark.x, y: dark.y + 300 }); const near = names(run(st, 4));
+  assert.ok(near.includes('gather'), 'it did not blow at a ship that came nearer');
+});
+
 test('nothing comes out of the dark while the heart is open: not the wisps that wander every sea, and not one that was already on its way', () => {
   const { st } = heartOpen(); st.ambientT = .5; st.queue.push({ type: 'wisp', t: .2 });
   let others = 0; run(st, 25, { each: () => { others = Math.max(others, st.enemies.filter(e => !e.heart).length); } });

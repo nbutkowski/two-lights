@@ -32,8 +32,8 @@ const BARE = { spit: 2.1, fan: 5, wisps: 3, stung: 10, breath: 1.5, again: 5 };
 const SPIT = { glow: 1, speed: 190, spread: .3, life: 4.5 };   // its mouth glows this long before it spits
 // the heart: how long the lantern has to be held in it and in how small a ring; how long a breath gathers, and how long it rests between them, at first and once the heart is part full;
 // how near the ship has to be for the breath to gather off its hull, how far out the motes gather, how many and how far apart, how fast they creep and then fly; how fast its breath carries
-// a ship nobody steers and from how near; how fast the heart empties with the lantern out of it, and how hard a mote that gets through throws the ship back
-const HEART = { hold: 3.5, ring: .6, gather: 1.15, rest: .7, quick: .3, near: 90, out: 150, motes: 5, apart: .13, creep: 6, speed: 215, wind: 55, reach: 230, drain: 1.5, knock: 240 };
+// a ship nobody steers and from how near, and from how far off it blows at a lantern at all; how fast the heart empties with the lantern out of it, and how hard a mote that gets through throws the ship back
+const HEART = { hold: 3.5, ring: .6, gather: 1.15, rest: .7, quick: .3, near: 90, out: 150, motes: 5, apart: .13, creep: 6, speed: 215, wind: 55, reach: 230, far: 330, drain: 1.5, knock: 240 };
 
 const outermost = left => left[left.length - 1];
 // the guards it let out from behind the bars that are still flying
@@ -249,7 +249,7 @@ function keepIn(st, e) {
 function breathes(st, e, { dt, ship, arc }) {
   const g = e.gust, d = dist(e.x, e.y, ship.x, ship.y) || 1; let through = false;
   if (!g) {
-    e.cool -= dt; if (e.cool > 0) return false;
+    e.cool -= dt; if (e.cool > 0 || d > HEART.far) return false;   // a lantern that keeps away is left alone
     const hull = d < HEART.near, from = hull ? ship : e, a = hull ? ship.shieldA + Math.PI + rnd(-.7, .7) : Math.atan2(ship.y - e.y, ship.x - e.x) + rnd(-.5, .5), motes = [];
     for (let k = 0; k < HEART.motes; k++) {
       const b = a + (k - (HEART.motes - 1) / 2) * HEART.apart, x = from.x + Math.cos(b) * HEART.out, y = from.y + Math.sin(b) * HEART.out, to = Math.atan2(ship.y - y, ship.x - x);
