@@ -118,6 +118,20 @@ test('the shell shot off, it reels: bare for a while, it can be burnt down by a 
   const after = names(run(st, 25)); assert.ok(!after.includes('rear') && !after.includes('lunge'), 'it still charges'); assert.equal(dark.hp, D.hp - SHARE);
 });
 
+test('it has no bite while it reels or lies cracked: a ship that brushes it then is only pushed off', () => {
+  const reeling = crown(); cold(reeling.st, 'shell').hp = 0; run(reeling.st, .05); assert.ok(reeling.dark.reel > 0);
+  const cracked = crown(); run(cracked.st, 14, { each: () => { facing(cracked.st, cracked.dark); return cold(cracked.st, 'shell').mode !== OPEN; } }); assert.equal(cold(cracked.st, 'shell').mode, OPEN);
+  for (const [how, { st, dark }] of [['reeled', reeling], ['lay cracked', cracked]]) {
+    st.ship.inv = 0; const had = st.ship.light; sail(st, { x: dark.x, y: dark.y + dark.r + 12 }); st.ship.shieldA = Math.PI / 2; run(st, .6, { drift: true });   // the shield turned away from it
+    assert.equal(st.ship.light, had, `it bit while it ${how}`); assert.ok(apart(dark, st.ship) >= dark.r + 30 - 1, 'they were not pushed apart');
+  }
+});
+
+test('awake and whole, its body still bites', () => {
+  const { st, dark } = crown(); dark.cool = 99; st.ship.inv = 0; const had = st.ship.light;
+  sail(st, { x: dark.x, y: dark.y + dark.r + 12 }); st.ship.shieldA = Math.PI / 2; run(st, .3, { drift: true }); assert.equal(st.ship.light, had - 1);
+});
+
 test('each cold thing shot off lets some of the warmth in it out: the lantern has a light back', () => {
   const { st, dark } = crown(); st.ship.light = 2; cold(st, 'shell').hp = 0; const heard = names(run(st, .05));
   assert.equal(st.ship.light, 3); assert.ok(heard.includes('regen'));
