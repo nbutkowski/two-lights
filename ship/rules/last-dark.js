@@ -307,6 +307,7 @@ export function lastDarkMind(st, e, go, near) {
   const { dt, ship } = near, left = stillWorn(st, e), worn = outermost(left), floor = floorOf(st, e);
   e.exposed = Math.max(0, e.exposed - dt); e.tele = 0; e.hp = Math.max(e.hp, floor);   // a share it is not yet free to lose is not lost, whatever burns it
   e.bare = !worn || e.reel > 0;   // nothing is on it just now: for whoever has to choose what to shoot at
+  e.mild = e.mode === 'stun' && (e.reel > 0 || e.crack > 0);   // nor has it a bite while it lies stunned and open, cracked or reeling: it and the ship only push apart
   if (e.reel > 0) {
     // reeling from the loss of a cold thing: bare until the share that thing kept is burnt, or it has its breath back
     lies(e, go, dt); e.reel = e.hp <= floor ? 0 : Math.max(0, e.reel - dt);

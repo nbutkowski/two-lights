@@ -104,7 +104,7 @@ function shadowTouchesShip(st, e, near) {
       const S = SHIELDS[near.shieldGem]; if (S && S.meets) S.meets(st, e, { ax, ay }, near);
       if (e.mode === 'dive') e.mode = 'circle'; if (e.mode === 'lunge') e.mode = 'return';
       st.events.push({ e: 'block', x: ship.x + ax * SHIELD_R, y: ship.y + ay * SHIELD_R });
-    } else if (harmless(e) || (e.type === 'boss' && e.mode === 'stun' && (e.reel > 0 || e.crack > 0)) || (kindOf(e).cloak && e.mode !== 'charge' && (e.mode === 'stun' || e.mode === 'blink' || inLight(st, e.x, e.y)))) {   // nor has a guardian a bite while it lies stunned and open, cracked or reeling
+    } else if (harmless(e) || e.mild || (kindOf(e).cloak && e.mode !== 'charge' && (e.mode === 'stun' || e.mode === 'blink' || inLight(st, e.x, e.y)))) {
       e.x = ship.x + ax * (SHIP_R + e.r + 6); e.y = ship.y + ay * (SHIP_R + e.r + 6);   // in a light, reeling, or still coming out of the dark, it has no bite but its charge: the two only push apart
     } else if (e.type === 'magpie') {
       const f = followers.find(z => z.status === FIREFLY.ABOARD);

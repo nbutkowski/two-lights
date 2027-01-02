@@ -3,7 +3,7 @@ import { dist } from '../../engine/math.js';
 import { kindOf } from '../content/shadows.js';
 import { bossSpot } from './combat.js';
 import { hollowMotherMind } from './hollow-mother.js';
-import { lastDarkMind } from './last-dark.js';
+import { heartMind, lastDarkMind } from './last-dark.js';
 import { los } from './sea.js';
 import { nightDarkMind } from './night-dark.js';
 import { shellKingMind } from './shell-king.js';
@@ -13,6 +13,8 @@ import { winterMind } from './winter-mother.js';
 export function guardianAsleep(st, e, go) {
   go.tx = go.ty = 0; go.lock = true; e.tele = 0; e.vx = e.vy = 0; e.mouth = .1 + .05 * Math.sin(st.time * 1.5);
 }
+
+export const guardianHeart = heartMind;   // the heart is the last Big Dark's own, and is kept with it
 
 export function guardianRoar(st, e, go, { dt }) {
   e.roar = Math.max(0, e.roar - dt); go.tx = go.ty = 0; go.lock = true; e.mouth = .6;

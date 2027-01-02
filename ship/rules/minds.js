@@ -4,10 +4,10 @@ import { TAU, adiff, dist, lerp, lerpAngle, rnd } from '../../engine/math.js';
 import { ETYPES } from '../content/shadows.js';
 import { CELL, FIREFLY } from '../content/tuning.js';
 import { bossPhase, hurtShip, inLight, lightNear, seek, spawnEnemy } from './combat.js';
-import { GUARDIAN_MINDS, guardianAsleep, guardianBlink, guardianRoar } from './guardians.js';
+import { GUARDIAN_MINDS, guardianAsleep, guardianBlink, guardianHeart, guardianRoar } from './guardians.js';
 import { sacMind } from './hollow-mother.js';
 import { isSolid, los, rockAdj } from './sea.js';
-import { coldMind, heartMind } from './last-dark.js';
+import { coldMind } from './last-dark.js';
 import { trumpetMind } from './siren-mother.js';
 import { flurryMind } from './winter-mother.js';
 
@@ -180,7 +180,7 @@ const MINDS = { wisp: wispMind, hunter: hunterMind, shade: shadeMind, spitter: s
 export function mindOf(st, e) {
   if (e.type !== 'boss') return MINDS[e.type];
   if (e.lurk) return guardianAsleep;
-  if (e.heart) return heartMind;
+  if (e.heart) return guardianHeart;
   if (e.roar > 0 || bossPhase(st, e)) return guardianRoar;
   if (e.mode === 'blink') return guardianBlink;
   return GUARDIAN_MINDS[e.variant];
