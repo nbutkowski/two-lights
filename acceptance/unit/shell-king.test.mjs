@@ -390,6 +390,14 @@ test('a copilot at the helm takes the ship round to the side of the loose plate,
   const shut = shutIn(); copilot.reset(); const then = copilot.objective(shut.st); assert.ok(lamps(shut.st).some(b => from(then, b) < 200), 'it does not make for a lamp');
 });
 
+test('a copilot at the helm takes the ship off the ground that shakes under it, and is not there when he comes up', () => {
+  const { st, king } = hall(); shed(st, king, 'left'); sail(st, middle(st)); Object.assign(st.ship, { vx: 0, vy: 0 });
+  st.crew[0].station = STATION.FRONT_LIGHT; st.crew[1].station = STATION.HELM; st.crew[0].travel = st.crew[1].travel = 0; copilot.reset();
+  aboutToComeUp(st, king, 20); king.modeT = 1.2; const had = st.ship.light;
+  for (let i = 0; i < 80 && king.mode === 'rumble'; i++) { step(st, [still, copilot.update(st, DT)], DT); st.scene.length = 0; }
+  assert.equal(king.mode, 'stunned', 'he came up under the ship'); assert.equal(st.ship.light, had);
+});
+
 test('the other devices are told which plates he has on and which is loose', () => {
   const { st, king } = hall(); shed(st, king, 'left'); hold(king); king.crack = 99; run(st, .05);
   const seen = view => view.enemies.filter(e => e.type === 'plate').map(e => [e.job, e.crack > 0]).sort();
