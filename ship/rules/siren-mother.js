@@ -1,29 +1,34 @@
 /* The Siren Mother, rooted by the nest in her choir in Undertow, and the three trumpets she sings through.
-   While a trumpet stands her maw is shut and nothing gets through it. Three sing in turn, each after a swell: one drags the ship to her, one lays
-   mines in the ship's way, one spits. Shoot one off and she reels, maw open, until she has her breath back, and its stump is left standing.
-   Two sing together. With one left the water of the eye begins to stir; with none it turns in earnest, and she seeds it with mines. Her stumps hum
-   then, and shots light one as they light a beacon: with all three lit she has to draw breath and scream, maw open, pulling and spitting, and
-   that is the only time she can be finished. Her strength gone, she goes under slowly, and everything of hers goes with her. */
-import { clamp, dist, rnd } from '../../engine/math.js';
-import { ETYPES, kindOf } from '../content/shadows.js';
+   While a trumpet stands her maw is shut and nothing gets through it, and nothing gets through a trumpet until it sings. Three sing in turn, each
+   after a swell: one drags the ship to her, one sows mines in the ship's way, one spits. A voice reaches only what it can see: rock between
+   a trumpet and the ship breaks its song. Shoot one off and its song is gone for good, with whatever it had put in the water; she reels, maw open,
+   until she has her breath back; the others draw breath with her and are whole again; and its stump is left standing.
+   Two sing together, and the water of the eye begins to stir. With one left the eye turns in earnest and she calls her brood. With none she has
+   nothing to sing with. Her stumps hum then, and shots light one as they light a beacon, for a while: with all three alight at once she has to
+   draw breath and scream. Her scream goes out from her as a ring, the choir throws it back, and it goes out again; her throat is bare until it
+   is spent, and that is the only time she can be finished. Her strength gone, she goes under slowly, and everything of hers goes with her. */
+import { adiff, clamp, dist, rnd } from '../../engine/math.js';
 import { gTier, lightOf, upTo } from '../content/gems.js';
-import { CUR_SPEED, HOLD_MAX, SHIP_R, STATION } from '../content/tuning.js';
+import { ETYPES, kindOf } from '../content/shadows.js';
+import { CUR_SPEED, HOLD_MAX, SHIELD_R, SHIP_R, STATION } from '../content/tuning.js';
 import { floorOf, hurtShip, limbsOf, spawnEnemy } from './combat.js';
 import { los, solidAt } from './sea.js';
 import { say } from './story.js';
 
-const SWELL = 1.1, REEL = 5.5;                       // how long a trumpet warns before it sings, and how long a fallen one leaves her open
+const SWELL = 1.1, REEL = 5.5, DRAG = 390;           // how long a trumpet warns before it sings, how long a fallen one leaves her open, and how hard the one that pulls drags the ship
 const SONG = { pull: 3, seed: 2.4, spit: 2.4 };      // how long each sings
-const EVERY = { 3: 5.3, 2: 6.2, 1: 4.6 };            // from the start of one song to the start of the next, by how many trumpets are left. Two sing together, so they rest longer
-const STIR = { 1: .4, 0: 1 }, UP_TO = 4;             // how hard the eye turns by how many trumpets are left, as a share of its full speed, and how long it takes to get there
-const LAST = { seeds: 4.5, fan: [.6, 1, 1.4], gasp: 1.1, scream: 6, spit: 1.1 };   // with none left: how often she seeds the round and how far round from the ship the mines fall; her breath before a scream, how long she screams, and how often she spits in it
-const MINES = 6, LEAD = 240;                         // at most so many mines; a trumpet lays each so far ahead of the ship
+const EVERY = { 3: 5.3, 2: 6.4, 1: 5.3 };            // from the start of one song to the start of the next, by how many trumpets are left. Two sing together, so they rest longer
+const STIR = { 2: .45, 1: 1, 0: 1 }, UP_TO = 4;      // how hard the eye turns by how many trumpets are left, as a share of its full speed, and how long it takes to get there
+const SOWS = { most: 6, ahead: 1.15, least: 260, lasts: 10 };   // mines: at most so many; each is sown where the ship will be in so many seconds, and no nearer than this; and how long one lasts
+const SPIT = { every: .8, speed: 230, life: 3.6 };   // the trumpet that spits: how often, how fast and how far
+export const CRY = { burns: 18, gasp: 1.1, first: .3, speed: 260, wall: 560, rings: 2, knock: 260 };   // her last stand: how long a stump stays alight; her breath before a scream; then so many rings, each out from her to the wall of the choir and back
 const HIDDEN = 5, BROOD = 3, FAR = 560;              // a ship out of her sight, or so far off, for so long is sent for, while fewer than so many hunters are about
 const FALL = { burst: .12, stills: 1.2 };            // as she goes under: what is hers bursts one thing at a time, and the eye comes to rest
 
 const mother = enemies => enemies.find(e => e.type === 'boss' && kindOf(e).turns && !e.lurk);
 const stumpsOf = (st, e) => st.enemies.filter(z => z.of === e.id && ETYPES[z.type].lit);
-/* how hard the water of the eye turns, 0 to 1: it stirs when one trumpet is left, and turns in earnest when none is. Not while she sleeps, and not
+const hears = (st, from, ship) => los(st, from.x, from.y, ship.x, ship.y);   // a voice reaches only what it can see
+/* how hard the water of the eye turns, 0 to 1: it stirs when two trumpets are left, and turns in earnest from then on. Not while she sleeps, and not
    once she is going under. Takes the rules' shadows or a view's, so the picture can ask too */
 export function eyeTurn(enemies) {
   const m = mother(enemies); if (!m || m.mode === 'fall') return 0;
@@ -31,15 +36,23 @@ export function eyeTurn(enemies) {
 }
 export const eyeTurns = enemies => eyeTurn(enemies) > 0;
 
-// what her water does to the ship: a singing trumpet drags it to her, and the turning eye carries it round her. Neither reaches a ship she cannot see:
-// behind a pillar the song is broken and the water is still. Gives how it is carried
+/* Where the ring of her scream is, so far into it (0 to 1): how far out from her, and whether it is on its way back. Null before the first has left
+   her and between one and the next. For the rules and the picture alike */
+const OUT = r => (CRY.wall - r) / CRY.speed;
+export const screamLasts = r => CRY.first + CRY.rings * 2 * OUT(r);
+export function screamRing(u, r) {
+  const out = OUT(r), t = u * screamLasts(r) - CRY.first; if (t < 0 || t >= CRY.rings * 2 * out) return null;
+  const into = t % (2 * out); return into < out ? { r: r + into * CRY.speed, back: false } : { r: CRY.wall - (into - out) * CRY.speed, back: true };
+}
+
+// what her water does to the ship: a singing trumpet drags it to her, and the turning eye carries it round her. The trumpet drags only a ship it can
+// see, and the eye carries only a ship she can: behind a pillar the song is broken and the water is still. Gives how it is carried
 export function sirenWater(st, dt) {
   const m = mother(st.enemies), { ship } = st, none = [0, 0]; if (!m || m.hp <= 0) return none;
   const D = kindOf(m), d = dist(m.x, m.y, ship.x, ship.y); if (d < 1) return none;
-  const ox = (ship.x - m.x) / d, oy = (ship.y - m.y) / d, pulls = d < D.maw.reach && limbsOf(st, m).some(t => t.job === 'pull' && t.mode === 'sing');
-  if (!(pulls || m.turn) || !los(st, m.x, m.y, ship.x, ship.y)) return none;
-  if (pulls) { ship.vx -= ox * D.maw.pull * dt; ship.vy -= oy * D.maw.pull * dt; }
-  if (!m.turn) return none;
+  const ox = (ship.x - m.x) / d, oy = (ship.y - m.y) / d, horn = d < D.maw.reach && limbsOf(st, m).find(t => t.job === 'pull' && t.mode === 'sing');
+  if (horn && hears(st, horn, ship)) { ship.vx -= ox * DRAG * dt; ship.vy -= oy * DRAG * dt; }
+  if (!m.turn || !hears(st, m, ship)) return none;
   const carry = [-oy * D.turns * m.turn, ox * D.turns * m.turn]; ship.x += carry[0] * dt; ship.y += carry[1] * dt; return carry;
 }
 
@@ -50,48 +63,51 @@ export function eyeFlow(st) {
   return (x, y) => { const d = dist(m.x, m.y, x, y); return d > 1 && d < reach ? [-(y - m.y) / d * k, (x - m.x) / d * k] : null; };
 }
 
-// says whether the mine was laid
-function layMine(st, m, x, y) {
+// says whether the mine was sown
+function sow(st, m, x, y) {
   const A = st.arena;
-  if (st.enemies.filter(z => z.type === 'mine').length >= MINES || solidAt(st, x, y) || (A && dist(x, y, A.x, A.y) > A.r - 40) || dist(x, y, m.x, m.y) < m.r + 30) return false;
-  spawnEnemy(st, 'mine', x, y); st.events.push({ e: 'seed', x, y }); return true;
+  if (st.enemies.filter(z => z.sownBy === m.id).length >= SOWS.most || solidAt(st, x, y) || (A && dist(x, y, A.x, A.y) > A.r - 40) || dist(x, y, m.x, m.y) < m.r + 30) return false;
+  Object.assign(spawnEnemy(st, 'mine', x, y), { sownBy: m.id, sown: SOWS.lasts }); st.events.push({ e: 'seed', x, y }); return true;
 }
 
-// a mine in the ship's way: ahead of where it is going, or anywhere near a ship that is going nowhere. Where the rock is in the way, a little to one side
+// a mine in the ship's way: where it will be in a little over a second as it is going and as the eye is carrying it, or anywhere round a ship that is
+// going nowhere. Never nearer than a ship at full speed needs a second to cover. Where the rock is in the way, a little to one side
 function mineAhead(st, m, ship) {
-  const a = Math.hypot(ship.vx, ship.vy) > 40 ? Math.atan2(ship.vy, ship.vx) + rnd(-.25, .25) : rnd(0, Math.PI * 2);
-  for (const off of [0, .5, -.5, 1, -1]) if (layMine(st, m, ship.x + Math.cos(a + off) * LEAD, ship.y + Math.sin(a + off) * LEAD)) return;
+  const flow = eyeFlow(st), c = flow && hears(st, m, ship) && flow(ship.x, ship.y), vx = ship.vx + (c ? c[0] * CUR_SPEED : 0), vy = ship.vy + (c ? c[1] * CUR_SPEED : 0), going = Math.hypot(vx, vy);
+  const a = going > 40 ? Math.atan2(vy, vx) + rnd(-.25, .25) : rnd(0, Math.PI * 2), far = Math.max(SOWS.least, going * SOWS.ahead);
+  for (const off of [0, .5, -.5, 1, -1]) if (sow(st, m, ship.x + Math.cos(a + off) * far, ship.y + Math.sin(a + off) * far)) return;
 }
 
-// mines on the round the turning eye is carrying the ship: a fan of them, far enough ahead to be seen coming
-function minesRound(st, m, ship) {
-  const d = clamp(dist(ship.x, ship.y, m.x, m.y), 200, 600), at = Math.atan2(ship.y - m.y, ship.x - m.x);
-  LAST.fan.forEach(ahead => layMine(st, m, m.x + Math.cos(at + ahead) * d, m.y + Math.sin(at + ahead) * d));
+// a mine does not last, and none outlasts the trumpet that sowed it
+function tendMines(st, e, left, dt) {
+  const sows = left.some(t => t.job === 'seed');
+  for (const z of st.enemies) if (z.sownBy === e.id && z.hp > 0) { z.sown -= dt; if (z.sown <= 0 || !sows) z.hp = 0; }
 }
 
 function spitAt(st, from, ship) {
-  const a = Math.atan2(ship.y - from.y, ship.x - from.x) + rnd(-.12, .12);
-  st.blobs.push({ id: st.nextId++, x: from.x + Math.cos(a) * from.r, y: from.y + Math.sin(a) * from.r, vx: Math.cos(a) * 190, vy: Math.sin(a) * 190, life: 4.5 });
-  from.mouth = .5; st.events.push({ e: 'spit', x: from.x, y: from.y });
+  const a = Math.atan2(ship.y - from.y, ship.x - from.x) + rnd(-.08, .08);
+  st.blobs.push({ id: st.nextId++, x: from.x + Math.cos(a) * from.r, y: from.y + Math.sin(a) * from.r, vx: Math.cos(a) * SPIT.speed, vy: Math.sin(a) * SPIT.speed, life: SPIT.life });
+  st.events.push({ e: 'spit', x: from.x, y: from.y });
 }
 
+// how far a trumpet has swollen is told by its own mouth, and by nothing else
 export function trumpetMind(st, e, go, { dt, ship }) {
   go.tx = go.ty = 0; if (e.lurk) return;
-  if (e.mode === 'swell') { e.modeT -= dt; e.tele = clamp(1 - e.modeT / SWELL, .05, 1); if (e.modeT <= 0) { e.mode = 'sing'; e.modeT = SONG[e.job]; e.cool = 0; e.tele = 0; st.events.push({ e: 'sing', x: e.x, y: e.y, job: e.job }); } }
+  if (e.mode === 'swell') { e.modeT -= dt; e.mouth = clamp(1 - e.modeT / SWELL, .05, 1); if (e.modeT <= 0) { e.mode = 'sing'; e.modeT = SONG[e.job]; e.cool = 0; st.events.push({ e: 'sing', x: e.x, y: e.y, job: e.job }); } }
   else if (e.mode === 'sing') {
-    e.modeT -= dt; e.cool -= dt;
-    if (e.cool <= 0 && e.job !== 'pull') { e.cool = .8; const m = st.enemies.find(z => z.id === e.of); if (e.job === 'spit') spitAt(st, e, ship); else if (m) mineAhead(st, m, ship); }
-    if (e.modeT <= 0) e.mode = '';
+    e.modeT -= dt; e.cool -= dt; e.mouth = 1;
+    if (e.cool <= 0 && e.job !== 'pull') { e.cool = SPIT.every; const m = st.enemies.find(z => z.id === e.of); if (e.job === 'spit') spitAt(st, e, ship); else if (m) mineAhead(st, m, ship); }
+    if (e.modeT <= 0) { e.mode = ''; e.mouth = 0; }
   }
 }
 
-/* What is left when one of hers is shot through. A trumpet leaves its stump, where it stood and with its job. A stump that hums is lit, and stays
-   lit. And she herself does not burst: she begins to go under. Says whether the shadow stays in the sea */
+/* What is left when one of hers is shot through. A trumpet leaves its stump, where it stood and with its job. A stump that hums is lit. And she
+   herself does not burst: she begins to go under. Says whether the shadow stays in the sea */
 export function sirenKeeps(st, e) {
   const T = ETYPES[e.type], of = st.enemies.find(z => z.id === e.of);
   if (T.leaves && of && !of.fell) {
     st.events.push({ e: 'pop', x: e.x, y: e.y, big: true }); st.stats.kills++;
-    Object.assign(e, { type: T.leaves, hp: ETYPES[T.leaves].hp, r: ETYPES[T.leaves].r, mode: '', tele: 0, modeT: 0, flash: 0, burn: 0, barb: 0, stuck: 0 }); return true;
+    Object.assign(e, { type: T.leaves, hp: ETYPES[T.leaves].hp, r: ETYPES[T.leaves].r, mode: '', tele: 0, mouth: 0, modeT: 0, flash: 0, burn: 0, barb: 0, stuck: 0 }); return true;
   }
   if (T.lit && of && of.fell) { st.events.push({ e: 'pop', x: e.x, y: e.y, big: true }); e.faded = true; return false; }   // it withers with her, and is not counted twice
   if (T.lit && of && !of.fell) { e.hp = T.hp; if (e.mode === 'sing') { e.mode = 'lit'; st.events.push({ e: 'lit', x: e.x, y: e.y, job: e.job }); } return true; }
@@ -100,10 +116,10 @@ export function sirenKeeps(st, e) {
   e.hp = 1; return true;
 }
 
-// her strength is gone: she wails, her spit is gone from the air, the gem she kept comes aboard, and she starts to go under
+// her strength is gone: she wails, her scream dies in the air, the gem she kept comes aboard, and she starts to go under
 function fall(st, e) {
   const kinds = st.lv.gemKinds;
-  Object.assign(e, { fell: 'falling', mode: 'fall', modeT: kindOf(e).falls, cool: 0, reel: 0, gasp: 0, tele: 0, exposed: 0 });
+  Object.assign(e, { fell: 'falling', mode: 'fall', modeT: kindOf(e).falls, cool: 0, reel: 0, gasp: 0, cry: -1, mouth: 0, tele: 0, exposed: 0 });
   st.blobs.length = 0; st.queue.length = 0; st.ambientT = Math.max(st.ambientT, 30); st.shake = 1;
   st.events.push({ e: 'motherfall', x: e.x, y: e.y });
   if (st.hold.length < HOLD_MAX) { const k = kinds[Math.floor(Math.random() * kinds.length)]; st.hold.push(k); e.gave = true; st.events.push({ e: 'gem', k, x: e.x, y: e.y }); }
@@ -129,35 +145,58 @@ function conduct(st, e, go, left, dt) {
   e.mode = 'closed'; e.mawOpen = Math.max(0, (e.mawOpen || 0) - dt * 2); e.songT -= dt;
   if (e.songT > 0 || go.d > 900) return;
   const choir = left.length === 2 ? left.filter(t => !t.mode) : [nextToSing(e, left)].filter(Boolean); if (!choir.length) return;
-  for (const t of choir) { t.mode = 'swell'; t.modeT = SWELL; t.tele = .05; st.events.push({ e: 'swell', x: t.x, y: t.y, job: t.job }); }
+  for (const t of choir) { t.mode = 'swell'; t.modeT = SWELL; t.mouth = .05; st.events.push({ e: 'swell', x: t.x, y: t.y, job: t.job }); }
   e.songT = EVERY[left.length];
 }
 
-// a trumpet has fallen: she screams, the others fall silent, and her maw hangs open
+/* A trumpet has fallen. Its song is gone for good, and what it had put in the water with it: the spit in the air now, the mines in a moment. She
+   screams, her maw hangs open, and the trumpets she has left fall silent and draw breath: what was taken from them is given back */
 function reel(st, e, left) {
-  const D = kindOf(e);
-  e.voices = left.length; e.reel = REEL; e.mode = 'open'; e.tele = 0; e.songT = REEL + .8; e.cool = 0; e.gasp = 0; left.forEach(t => { t.mode = ''; t.tele = 0; });
+  const D = kindOf(e), gone = D.limbs.jobs.filter(job => !e.lost.includes(job) && !left.some(t => t.job === job));
+  e.lost.push(...gone); e.voices = left.length; e.reel = REEL; e.mode = 'open'; e.songT = REEL + .8; e.cool = 0; e.gasp = 0; e.mouth = 0;
+  left.forEach(t => { t.mode = ''; t.mouth = 0; t.hp = ETYPES[t.type].hp; });
+  if (gone.includes('spit')) { for (const b of st.blobs) st.events.push({ e: 'fizz', x: b.x, y: b.y }); st.blobs.length = 0; }
   st.shake = Math.max(st.shake, .9); st.events.push({ e: 'phase', variant: e.variant, p: 1 + D.limbs.jobs.length - left.length, x: e.x, y: e.y }); st.events.push({ e: 'bossmaw', x: e.x, y: e.y });
-  say(st, left.length ? D.lines.first : D.lines.last);
+  say(st, D.lines[gone[0]]); if (!left.length) say(st, D.lines.last);
 }
 
-/* No trumpet left. Her maw is shut, and she seeds the round the eye carries the ship on. Her stumps hum, and a stump that hums can be lit. With every
-   stump lit she draws breath, where the crew can see it, and screams: maw open, pulling, spitting. Then she shuts, and the stumps go dark */
-function lastStand(st, e, go, { dt, ship }) {
-  const stumps = stumpsOf(st, e);
-  if (e.mode === 'open') {
-    e.mawOpen = Math.min(1, (e.mawOpen || 0) + dt * 2.5); e.cool -= dt; e.spitT -= dt;
-    if (e.spitT <= 0) { e.spitT = LAST.spit; spitAt(st, e, ship); }
-    if (e.cool <= 0) { e.mode = 'closed'; e.seedT = LAST.seeds / 2; for (const s of stumps) { s.mode = 'sing'; s.hp = ETYPES[s.type].hp; } st.events.push({ e: 'hush', x: e.x, y: e.y }); }
-  } else if (e.gasp > 0) {
-    e.gasp -= dt; e.tele = clamp(1 - e.gasp / LAST.gasp, .05, 1); e.mawOpen = Math.min(.4, (e.mawOpen || 0) + dt * .5);
-    if (e.gasp <= 0) { e.mode = 'open'; e.cool = LAST.scream; e.spitT = .5; e.tele = 0; st.shake = Math.max(st.shake, .6); st.events.push({ e: 'bossmaw', x: e.x, y: e.y }); }
-  } else {
-    e.mode = 'closed'; e.tele = 0; e.mawOpen = Math.max(0, (e.mawOpen || 0) - dt * 2); e.seedT = (e.seedT ?? LAST.seeds / 2) - dt;
-    for (const s of stumps) if (!s.mode) s.mode = 'sing';
-    if (stumps.every(s => s.mode === 'lit')) { e.gasp = LAST.gasp; e.tele = .05; st.events.push({ e: 'gasp', x: e.x, y: e.y }); }
-    else if (e.seedT <= 0 && go.d < 900) { e.seedT = LAST.seeds; minesRound(st, e, ship); }
+/* No trumpet left, and nothing of theirs: she does not drag, sow or spit. Her maw is shut. Her stumps hum, and a stump that hums can be lit; one that
+   is lit burns down and hums again, and what light a humming one has been given leaks away as slowly. With every stump alight at once she draws
+   breath, where the crew can see it, and screams */
+function lastStand(st, e, near) {
+  const stumps = stumpsOf(st, e), { dt } = near;
+  if (e.cry >= 0) { scream(st, e, near, stumps); return; }
+  if (e.gasp > 0) {
+    e.gasp -= dt; e.mouth = clamp(1 - e.gasp / CRY.gasp, .05, 1); e.mawOpen = .45 * e.mouth;
+    if (e.gasp <= 0) { e.mode = 'open'; e.cry = 0; e.exposed = 1; e.mouth = .01; st.shake = Math.max(st.shake, .6); st.events.push({ e: 'bossmaw', x: e.x, y: e.y }); }
+    return;
   }
+  e.mode = 'closed'; e.mawOpen = Math.max(0, (e.mawOpen || 0) - dt * 2);
+  for (const s of stumps) {
+    const full = ETYPES[s.type].hp;
+    if (!s.mode) s.mode = 'sing';
+    else if (s.mode === 'sing') s.hp = Math.min(full, s.hp + full * dt / CRY.burns);
+    else { s.hp -= full * dt / CRY.burns; if (s.hp <= .01) { s.mode = 'sing'; s.hp = full; st.events.push({ e: 'dim', x: s.x, y: s.y, job: s.job }); } }
+  }
+  if (stumps.length && stumps.every(s => s.mode === 'lit')) { e.gasp = CRY.gasp; e.mouth = .05; for (const s of stumps) s.hp = ETYPES[s.type].hp; st.events.push({ e: 'gasp', x: e.x, y: e.y }); }
+}
+
+/* Her scream: her maw is open and her throat is bare for as long as it lasts. It goes out from her as a ring, the wall of the choir throws it back,
+   and it goes out again. The ring hurts a ship it passes and throws it the way the ring is going, unless the shield is turned to meet it: to her as
+   it goes out, away from her as it comes back. It does not reach a ship she cannot see. Spent, she shuts, and the stumps go dark */
+function scream(st, e, { dt, ship, arc }, stumps) {
+  const lasts = screamLasts(e.r), d = dist(e.x, e.y, ship.x, ship.y), was = screamRing(e.cry / lasts, e.r);
+  e.cry += dt; e.exposed = 1; e.mawOpen = Math.min(1, (e.mawOpen || 0) + dt * 2.5); e.mouth = clamp(e.cry / lasts, .01, 1);
+  const ring = screamRing(e.cry / lasts, e.r);
+  if (ring && !ring.back && (!was || was.back)) st.events.push({ e: 'cry', x: e.x, y: e.y });
+  if (was && ring && was.back === ring.back && (was.r - d) * (ring.r - d) <= 0 && d > 1 && hears(st, e, ship)) {
+    // where it comes from, as the ship has it
+    const from = Math.atan2(e.y - ship.y, e.x - ship.x) + (ring.back ? Math.PI : 0), ux = Math.cos(from), uy = Math.sin(from);
+    if (Math.abs(adiff(from, ship.shieldA)) < arc / 2) st.events.push({ e: 'block', x: ship.x + ux * SHIELD_R, y: ship.y + uy * SHIELD_R });
+    else hurtShip(st, ux, uy, CRY.knock);
+  }
+  if (e.cry < lasts) return;
+  e.cry = -1; e.exposed = 0; e.mouth = 0; e.mode = 'closed'; for (const s of stumps) { s.mode = 'sing'; s.hp = ETYPES[s.type].hp; } st.events.push({ e: 'hush', x: e.x, y: e.y });
 }
 
 // a ship in her mouth is bitten, and pushed back out of it whether it felt the bite or not
@@ -166,24 +205,30 @@ function bite(st, e, go, { dt, ship }) {
   hurtShip(st, -go.ux, -go.uy, 320); ship.vx += go.ux * 900 * dt; ship.vy += go.uy * 900 * dt;
 }
 
-// a ship that hides from her is sent for: hunters come up beside her, on the side the ship is on
-function sendFor(st, e, go, { dt, ship }) {
-  e.farT = go.d > FAR || !los(st, e.x, e.y, ship.x, ship.y) ? (e.farT || 0) + dt : 0;
-  if (e.farT < HIDDEN) return;
-  e.farT = 0; const about = st.enemies.filter(z => z.type === 'hunter').length, to = Math.atan2(go.uy, go.ux);
+// her brood: hunters come up beside her, on the side the ship is on, while fewer than so many are about
+function callBrood(st, e, go) {
+  const about = st.enemies.filter(z => z.type === 'hunter').length, to = Math.atan2(go.uy, go.ux);
   for (let k = 0; k < 2 && about + k < BROOD; k++) { const a = to + (k ? .6 : -.6); Object.assign(spawnEnemy(st, 'hunter', e.x + Math.cos(a) * (e.r + 40), e.y + Math.sin(a) * (e.r + 40)), { mode: 'circle', cool: rnd(1.5, 3) }); }
   st.events.push({ e: 'brood', x: e.x, y: e.y });
+}
+
+// a ship that hides from her is sent for
+function sendFor(st, e, go, { dt, ship }) {
+  e.farT = go.d > FAR || !hears(st, e, ship) ? (e.farT || 0) + dt : 0;
+  if (e.farT < HIDDEN) return;
+  e.farT = 0; callBrood(st, e, go);
 }
 
 // how far a light throws, by the gem in it, and the shorter throw of the ship's two lights
 const throwOf = g => { const { speed, life } = lightOf(g ? g.k : ''); return speed * upTo(life, gTier(g)); };
 const shortest = st => Math.min(throwOf(st.gems[STATION.FRONT_LIGHT]), throwOf(st.gems[STATION.BACK_LIGHT]));
 
-/* Where a helm would take the ship, for the copilot: in sight of what can be shot now, near enough for either of its lights, out of her mouth and off
-   her mines. What can be shot is her open maw, a trumpet that sings or is about to, a stump that hums. The nearest such place to where the ship is */
+/* Where a helm would take the ship, for the copilot: in sight of what it means to shoot, near enough for either of its lights, out of her mouth and off
+   her mines. That is her maw while it is open or she draws breath to scream; or else the trumpet nearest the ship, where it waits for that one to
+   sing and does not chase the song round her; or else the nearest stump that hums. The nearest such place to where the ship is */
 export function byHerSide(st, e) {
-  const { ship } = st, left = limbsOf(st, e), off = p => dist(p.x, p.y, ship.x, ship.y);
-  const at = e.mode === 'open' ? e : left.find(t => t.mode === 'sing') || left.find(t => t.mode === 'swell') || left[0] || stumpsOf(st, e).filter(s => s.mode === 'sing').sort((p, q) => off(p) - off(q))[0] || e;
+  const { ship } = st, off = p => dist(p.x, p.y, ship.x, ship.y), nearest = all => all.sort((p, q) => off(p) - off(q))[0];
+  const at = e.mode === 'open' || e.gasp > 0 ? e : nearest(limbsOf(st, e)) || nearest(stumpsOf(st, e).filter(s => s.mode === 'sing')) || e;
   const R = Math.min(at === e ? 340 : 300, shortest(st) + at.r - 45), clearOfHer = at === e ? 0 : 250; let best = null;   // no further off than the shorter of its lights throws
   // her own body stops a shot: not a place from which she stands in the way
   const inTheWay = (x, y) => { if (at === e) return false; const u = clamp(((e.x - x) * (at.x - x) + (e.y - y) * (at.y - y)) / (R * R), 0, 1); return dist(x + (at.x - x) * u, y + (at.y - y) * u, e.x, e.y) < e.r + 24; };
@@ -203,14 +248,15 @@ export function motherMind(st, e, go, near) {
   const D = kindOf(e), left = limbsOf(st, e), { dt } = near;
   go.tx = go.ty = 0;
   if (e.mode === 'fall') { goUnder(st, e, near); return; }
-  if (e.voices === undefined) { e.voices = D.limbs.jobs.length; e.songT = 1.4; e.next = 0; }   // she had them all when she rose: one shot off before she first looks is missed all the same
+  if (e.voices === undefined) { e.voices = D.limbs.jobs.length; e.songT = 1.4; e.next = 0; e.lost = []; e.cry = -1; }   // she had them all when she rose: one shot off before she first looks is missed all the same
   if (left.length < e.voices) reel(st, e, left);
   const turn = STIR[left.length] || 0; e.turn = clamp(turn, (e.turn || 0) - dt / UP_TO, (e.turn || 0) + dt / UP_TO);
-  bite(st, e, go, near);
-  // she reels until she has her breath back, or until the crew has taken all that this trumpet was worth
-  const reeled = e.reel > 0; e.hp = Math.max(e.hp, floorOf(st, e)); e.reel = e.hp <= floorOf(st, e) ? 0 : Math.max(0, (e.reel || 0) - dt); if (reeled && !e.reel) { e.songT = .8; e.mode = 'closed'; }
+  tendMines(st, e, left, dt); bite(st, e, go, near);
+  // she reels until she has her breath back, or until the crew has taken all that this trumpet was worth. With one voice left she calls her brood as she shuts
+  const reeled = e.reel > 0; e.hp = Math.max(e.hp, floorOf(st, e)); e.reel = e.hp <= floorOf(st, e) ? 0 : Math.max(0, (e.reel || 0) - dt);
+  if (reeled && !e.reel) { e.songT = .8; e.mode = 'closed'; if (left.length === 1) callBrood(st, e, go); }
   if (e.reel > 0) e.mawOpen = Math.min(1, (e.mawOpen || 0) + dt * 2.5);
   else if (left.length) conduct(st, e, go, left, dt);
-  else lastStand(st, e, go, near);
+  else lastStand(st, e, near);
   sendFor(st, e, go, near);
 }
