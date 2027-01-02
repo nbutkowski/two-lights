@@ -56,6 +56,7 @@ function plateFalls(st, e, left) {
   e.plates = left.length; e.mode = 'reel'; e.modeT = e.reel = REEL; e.crack = 0; e.tele = 0; e.sink = 0; e.again = e.last = null; e.dazed = false; e.vx = e.vy = 0;
   st.shake = Math.max(st.shake, .9); st.events.push({ e: 'plate', x: e.x, y: e.y }); st.events.push({ e: 'phase', variant: e.variant, p: 1 + D.limbs.jobs.length - left.length, x: e.x, y: e.y });
   say(st, left.length ? D.lines.plate : D.lines.bare);
+  if (!left.length) st.lv.beacons.forEach((b, k) => { if (b.g === D.den && st.beacon[k] > 0) { st.beacon[k] = 0; st.events.push({ e: 'fizz', x: b.x, y: b.y }); } });   // the Dark in him puts out the lamps of his hall. The door they opened stays open
 }
 
 // every step: the plates ride on him, the next one is loose while he is dazed, and one that has been shot off is missed
@@ -73,19 +74,23 @@ export function platesRide(st) {
 
 // every step, once a guardian with a den has fallen: the lamps of his hall light one after another, and the door of the den stays open
 export function lampsRelight(st, dt) {
-  const g = st.bossDead && (BOSS_DEF[st.lv.bossKind] || {}).den; if (!g || st.doorOpen[g]) return;
-  st.lampT = (st.lampT ?? LAMP.first) - dt; if (st.lampT > 0) return;
+  const g = st.bossDead && (BOSS_DEF[st.lv.bossKind] || {}).den; if (!g) return;
   const k = st.lv.beacons.findIndex((b, i) => b.g === g && st.beacon[i] < 1);
   if (k < 0) { st.doorOpen[g] = true; return; }
+  st.lampT = (st.lampT ?? LAMP.first) - dt; if (st.lampT > 0) return;
   st.beacon[k] = 1; st.lampT = LAMP.every; st.events.push({ e: 'lamp', x: st.lv.beacons[k].x, y: st.lv.beacons[k].y });
 }
 
-// his den: the door that shuts it, where he sits behind that door, and the way he looks out of it. Null in a sea that has none
-function denOf(st, e) {
-  const g = kindOf(e).den, door = g && doorMiddle(st.lv, g), A = st.arena; if (!door || !A) return null;
-  const d = dist(A.x, A.y, door.x, door.y) || 1, ux = (door.x - A.x) / d, uy = (door.y - A.y) / d, den = { g, door, ux, uy, x: door.x + ux * DEN.deep * CELL, y: door.y + uy * DEN.deep * CELL, out: Math.atan2(-uy, -ux) };
-  return !st.lv.doors.some(c => c.g === g && Math.floor(den.x / CELL) === c.c && Math.floor(den.y / CELL) === c.r) && st.lv.grid[Math.floor(den.y / CELL)][Math.floor(den.x / CELL)] !== '#' ? den : null;
+// a den: the door that shuts it, the place behind that door, and the way out of it, seen from the middle of the hall. Null where there is none
+function denBehind(lv, g, mid) {
+  const door = g && mid && doorMiddle(lv, g); if (!door) return null;
+  const d = dist(mid.x, mid.y, door.x, door.y) || 1, ux = (door.x - mid.x) / d, uy = (door.y - mid.y) / d, den = { g, door, ux, uy, x: door.x + ux * DEN.deep * CELL, y: door.y + uy * DEN.deep * CELL, out: Math.atan2(-uy, -ux) };
+  return !lv.doors.some(c => c.g === g && Math.floor(den.x / CELL) === c.c && Math.floor(den.y / CELL) === c.r) && lv.grid[Math.floor(den.y / CELL)][Math.floor(den.x / CELL)] !== '#' ? den : null;
 }
+// his den, in the fight
+const denOf = (st, e) => denBehind(st.lv, kindOf(e).den, st.arena);
+// and for the picture of him afterwards: the den the guardian of this sea goes home to
+export const homeOf = lv => denBehind(lv, (BOSS_DEF[lv.bossKind] || {}).den, lv.nestC);
 // is the ship in his den, or in its doorway? Then the door cannot shut on it. A ship in front of the door is in nobody's way: he goes in under the ground
 function shipInDen(st, den) {
   const { ship } = st, past = (ship.x - den.door.x) * den.ux + (ship.y - den.door.y) * den.uy, aside = Math.abs((ship.x - den.door.x) * den.uy - (ship.y - den.door.y) * den.ux);

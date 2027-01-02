@@ -4,8 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOSS_DEF } from '../../ship/content/shadows.js';
-import { CELL, FIREFLY, SHIP_MAX, STATION } from '../../ship/content/tuning.js';
-import { riseBoss } from '../../ship/rules/combat.js';
+import { CELL, FIREFLY, LIGHT_MAX, SHIP_MAX, STATION } from '../../ship/content/tuning.js';
+import { riseBoss, spawnEnemy } from '../../ship/rules/combat.js';
 import { copilot } from '../../ship/rules/copilot.js';
 import { solidAt } from '../../ship/rules/sea.js';
 import { guestView, hostView, snapshot } from '../../ship/rules/snapshot.js';
@@ -374,6 +374,28 @@ test('when he falls, the three lamps of his hall light one after another and the
   const after = run(st, 4); assert.equal(after.filter(e => e.e === 'lamp').length + heard.filter(e => e.e === 'lamp').length, 3);
   assert.deepEqual(lamps(st).map(b => st.beacon[b.k]), [1, 1, 1]); assert.equal(st.doorOpen.z, true);
   assert.ok(!names(after).includes('door') && !names(after).includes('beacon'), 'the crew is sent off to a door, with the nest open');
+});
+
+test('when his last plate falls the Dark in him puts out the lamps the crew lit; the door they opened stays open, and he does not go back in', () => {
+  const { st, king } = shutIn(); lamps(st).forEach(b => light(st, b)); run(st, 1); assert.deepEqual(lamps(st).map(b => st.beacon[b.k]), [1, 1, 1]);
+  const heard = names(shed(st, king, 'brow')); assert.deepEqual(lamps(st).map(b => st.beacon[b.k]), [0, 0, 0], 'the lamps are still lit'); assert.ok(heard.filter(e => e === 'fizz').length >= 3, 'they went out without a sign');
+  assert.equal(st.doorOpen.z, true); run(st, 12); assert.ok(king.mode !== 'den' && king.mode !== 'bolt'); assert.equal(st.doorOpen.z, true);
+});
+
+test('in a fight played to the end the lamps light again when he falls, one after another, as they do in a hall where they were never lit', () => {
+  const { st, king } = shutIn(); lamps(st).forEach(b => light(st, b)); run(st, 1); shed(st, king, 'brow'); run(st, 3);
+  king.hp = 0; const heard = run(st, 4); assert.ok(names(heard).includes('bossdead'));
+  assert.equal(heard.filter(e => e.e === 'lamp').length, 3); assert.deepEqual(lamps(st).map(b => st.beacon[b.k]), [1, 1, 1]); assert.equal(st.doorOpen.z, true);
+});
+
+test('when he falls he is not gone: the Dark is out of him and he is left where he fell, every shadow and clod about goes with it, and the lantern is full', () => {
+  const { st, king } = bare(); const at = { x: king.x, y: king.y }; st.ship.light = 2;
+  spawnEnemy(st, 'hunter', king.x + 200, king.y); spawnEnemy(st, 'hunter', king.x - 260, king.y + 40); st.blobs.push({ id: st.nextId++, x: king.x, y: king.y - 300, vx: 0, vy: 10, life: 3 });
+  king.hp = 0; run(st, .3);
+  assert.equal(st.bossDead, true); assert.deepEqual(st.enemies.map(e => e.type), [], 'something he called outlived him'); assert.equal(st.blobs.length, 0); assert.equal(st.ship.light, LIGHT_MAX);
+  assert.ok(st.woken && from(st.woken, at) < 1, 'nothing of him is left where he fell');
+  const guest = guestView({ lv: st.lv, snaps: [{ s: JSON.parse(JSON.stringify(snapshot(st))), at: 0, t: 0 }] }, 0);
+  assert.ok(from(hostView(st).woken, at) < 1 && from(guest.woken, at) < 1, 'the other devices are not told where he is');
 });
 
 test('a ship that goes dark in the ring meets him whole again: three plates, and all his strength', () => {

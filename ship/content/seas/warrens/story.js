@@ -10,7 +10,7 @@ export const LINES = {
   king_plate: ['pip', "A bit of him fell off! Is he meant to do that?"],
   king_burrow: ['pip', "He's gone under! I don't like not seeing him!"],
   kingp2: ['pip', "He's shut himself in his hole and sent hunters! That's cheating! Kings cheat!"],
-  king_bare: ['keeper', "That's the last of his shell. Oh, Horace."],
+  king_bare: ['keeper', "That's the last of his shell, and the lamps have gone out with it. Oh, Horace."],
   dead_king: ['keeper', "His shell's all over the floor and he's blinking at you. That took both of you."], dead_king2: ['robin', "Everything does."],
   dead_king3: ['pip', "The lamps! Look, they're all coming on!"],
 };

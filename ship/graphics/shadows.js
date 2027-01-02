@@ -7,6 +7,7 @@ import { SERIF, blobPath, leafPath } from './brushes.js';
 import { drawColdLamp, drawFlurry, drawWinterMother } from './mere.js';
 import { drawHollowMother, drawSac, drawWoken } from './hollow-mother.js';
 import { drawBared, drawCold } from './last-dark.js';
+import { drawHorace } from './shell-king.js';
 
 export function eyes(g, x, y, dx, dy, r, col = '#efe6ff') { g.fillStyle = col; g.beginPath(); g.arc(x - dx, y + dy, r, 0, TAU); g.fill(); g.beginPath(); g.arc(x + dx, y + dy, r, 0, TAU); g.fill(); }
 
@@ -505,7 +506,7 @@ function drawReticle(x, y, size, t) {
 export function drawShadows({ v, s, t, seen }) {
   drawRoots(v, t);
   kept = 0; for (const e of v.enemies) if (kindOf(e).cage) kept++;
-  drawWoken(ctx, v, t);
+  ((BOSS_DEF[v.lv.bossKind] || {}).den ? drawHorace : drawWoken)(ctx, v, t);   // what is left of a guardian that woke: a moth, or one with a den to go home to
   v.enemies.forEach(e => {
     if (!seen(e.x, e.y, e.r * 2.6 + (e.type === 'whirl' ? 260 : e.type === 'boss' ? 240 : e.type === 'siphon' || e.type === 'lightcage' || e.flare > 0 ? 130 : 40))) return;
     if (e.flare > 0) { const fl = .8 + .2 * Math.sin(t * 15); ctx.globalCompositeOperation = 'lighter'; glow(ctx, e.x, e.y, 120 * fl, '255,224,138', .6); ctx.globalCompositeOperation = 'source-over'; }
