@@ -3,13 +3,13 @@ import { device } from '../../engine/device.js';
 import { $, buzz } from '../../engine/dom.js';
 import { ring, screen, spawnParticles } from '../../engine/screen.js';
 import { seaDef } from '../content/journey.js';
-import { COMBOS, GEMS } from '../content/gems.js';
+import { GEMS } from '../content/gems.js';
 import { BOSS_DEF } from '../content/shadows.js';
-import { SHIP_R, STATION, STATIONS, TIMED } from '../content/tuning.js';
+import { SHIP_R, TIMED } from '../content/tuning.js';
 import { beaconAt, darkBeacons, doorMiddle } from '../rules/world.js';
 import { MUSIC, audio } from './audio.js';
 import { statsEvent } from './counts.js';
-import { toast } from './screens.js';
+import { gemNotice, toast } from './screens.js';
 import { session } from './session.js';
 import { subSay } from './talk.js';
 import { pointTo, stopGuide } from '../graphics/guide.js';
@@ -93,8 +93,8 @@ export function handleEvents(evs) {
       case 'gem': audio.gem(); toast(`${GEMS[ev.k].name} gem in the hold — tap it, then a station`, 3000); spawnParticles(ev.x, ev.y, GEMS[ev.k].col, 18, 90, 2, 1); break;
       case 'fit':
         audio.fit(ev.tier); spawnParticles(ev.x, ev.y, GEMS[ev.k].col, 24, 120, 2, 1);
-        if (ev.combo) { const c = COMBOS[ev.k], [p1, p2] = c.pair.split('+'); audio.combo(); toast(`${GEMS[p1].name} + ${GEMS[p2].name}: the ${c.name}${ev.tier > 2 ? ' II' : ''} on the ${STATIONS[ev.s].toLowerCase()} — ${c.desc}`, 5200); }
-        else toast(`${GEMS[ev.k].name} ${['', 'I', 'II', 'III'][ev.tier]} fitted to the ${STATIONS[ev.s].toLowerCase()}` + (ev.s === STATION.HELM && GEMS[ev.k].helm.feel ? ' — ' + GEMS[ev.k].helm.feel : ''), ev.s === STATION.HELM ? 4800 : 2600);
+        if (ev.combo) audio.combo();
+        gemNotice({ k: ev.k, tier: ev.tier, mix: ev.combo }, ev.s);
         break;
       case 'ignite': audio.ignite(); spawnParticles(ev.x, ev.y, '#ff9a3c', 10, 90, 2.2, .6); break;
       case 'slag': audio.ignite(); spawnParticles(ev.x, ev.y, '#ff6a30', 10, 80, 2, .6); break;

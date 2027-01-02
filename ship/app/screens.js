@@ -1,7 +1,10 @@
 /* The screens over the sea, and short words to the player. */
 import { $ } from '../../engine/dom.js';
+import { GEMS } from '../content/gems.js';
 import { SEA_COUNT, seaDef, seaNumber } from '../content/journey.js';
+import { STATIONS } from '../content/tuning.js';
 import { endCard } from './endings.js';
+import { fittedWords, gemTitle } from './gem-words.js';
 import { session } from './session.js';
 import { MUSIC } from './audio.js';
 
@@ -15,7 +18,13 @@ export function showWait({ title, sub, code, reload }) { $('btn-wait-reload').hi
 
 export function showEnd(which, log) { const { title, sub, again } = endCard(which); $('end-title').textContent = title; $('end-sub').textContent = sub; $('btn-again').textContent = again; $('end-log').textContent = log; show('s-end'); }
 
-export function toast(text, ms = 2200) { const el = $('toast'); el.textContent = text; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms); }
+export function toast(text, ms = 2200) { const el = $('toast'); el.classList.remove('gem'); el.textContent = text; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms); }
+
+// a gem was just fitted at station s: what it is and what it does, for as long as that takes to read with a hand on the helm
+export function gemNotice(g, s) {
+  const { pair } = GEMS[g.k], made = pair ? pair.split('+').map(k => GEMS[k].name).join(' + ') + '. ' : '', says = document.createElement('span'); says.textContent = made + fittedWords(g, s);
+  toast(`${gemTitle(g)} on the ${STATIONS[s].toLowerCase()}`, Math.max(6000, 3000 + says.textContent.length * 75)); $('toast').append(says); $('toast').classList.add('gem'); $('toast').style.setProperty('--g', GEMS[g.k].col);
+}
 
 export function showIntro(sea) {
   if (session.introShownFor === sea) return; session.introShownFor = sea; const def = seaDef(sea);

@@ -87,6 +87,10 @@
   #toast { position: absolute; left: 50%; top: 18px; transform: translateX(-50%) translateY(-8px); color: var(--text); padding: 9px 18px; font-family: var(--display); font-size: 15px; font-weight: 600; opacity: 0; transition: opacity .35s, transform .35s, top .25s; pointer-events: none; backdrop-filter: blur(6px); white-space: nowrap; }
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   #toast { z-index: 9; max-width: calc(100% - 28px); white-space: normal; text-align: center; }
+  /* what a gem just fitted does. On the refit screen each station says it itself */
+  #toast.gem { background: rgba(6,10,14,.9); border-left: 4px solid var(--g); border-radius: 4px; font-size: 17px; line-height: 1.25; }
+  #toast.gem span { display: block; margin-top: 3px; font-family: var(--sans); font-weight: 400; }
+  body.screen-refit #toast.gem { opacity: 0; transition: none; }
   body.screen-open #dlg { opacity: 0; pointer-events: none; }
   #dlg.show ~ #toast { top: 150px; }
   #sub.show ~ #toast { top: 96px; }
@@ -129,6 +133,9 @@
   #btn-dash.ready { opacity: .95; box-shadow: 0 0 22px color-mix(in srgb, var(--g, #ffb347) 55%, transparent); }
   #btn-dash:active { transform: scale(.93); }
   #btn-dash span { position: absolute; inset: 4px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 50% 35%, rgba(44,31,18,.98), rgba(12,8,5,.98)); color: var(--text); font-family: var(--display); font-size: 12px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; pointer-events: none; }
+  /* a gem's notice takes the whole width, over the map: a few lines there, and the ship stays in sight */
+  body:not(.tv) #stage:has(#mini) #toast.gem { left: 10px; right: 10px; top: 10px; max-width: none; text-align: left; }
+  body:not(.tv) #stage:has(#mini) #sub.show ~ #toast.gem { top: 72px; }
   #hold { z-index: 6; }
   #btn-dash.left ~ #hold, #hold.up { bottom: 104px; }
   .opts { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 4px; }
@@ -158,8 +165,10 @@
   .btn[hidden] { display: none; }
   .slots .slot .x { flex: none; font-size: 11px; font-weight: 600; color: var(--muted); padding: 4px 7px; border-radius: 2px; border: 1px solid rgba(var(--brass-rgb), .35); background: transparent; cursor: pointer; }
   .slots .slot .x.sure { color: #ff9ac0; border-color: #ff9ac0; }
-  #s-refit .rrow { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 340px; padding: 9px 12px; cursor: pointer; text-align: left; }
+  #s-refit .rrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; max-width: 340px; padding: 9px 12px; cursor: pointer; text-align: left; }
   #s-refit .rrow.fit { border-color: var(--gold); animation: pulse .8s ease-in-out infinite alternate; }
+  #s-refit .rsays { flex: 0 0 100%; font-size: 13.5px; line-height: 1.3; color: var(--text); }
+  #s-refit .rrow.fit .rsays { color: var(--gold); }
   #s-refit .rname { width: 84px; flex: none; font-family: var(--display); font-size: 14px; font-weight: 600; color: var(--text); }
   #s-refit .rname small { display: block; font-family: var(--sans); font-weight: 400; font-size: 10px; color: var(--muted); }
   #s-refit .rchips { flex: 1; display: flex; flex-wrap: wrap; gap: 5px; min-height: 26px; align-items: center; }
@@ -275,7 +284,7 @@
   body.tv #toast { font-size: 24px; padding: 14px 26px; }
   body.tv #intro .n { font-size: 20px; } body.tv #intro .t { font-size: 68px; } body.tv #intro .h { font-size: 26px; }
   body.tv .screen h2 { font-size: 44px; } body.tv .sub { font-size: 22px; max-width: 760px; } body.tv .status { font-size: 20px; max-width: 760px; } body.tv .tiny { font-size: 18px; max-width: 520px; }
-  body.tv #s-refit .rrow { max-width: 720px; padding: 14px 18px; } body.tv #s-refit .rname { width: 160px; font-size: 22px; } body.tv .chip { font-size: 18px; padding: 8px 14px; } body.tv #refit-hold { max-width: 720px; }
+  body.tv #s-refit .rrow { max-width: 720px; padding: 14px 18px; } body.tv #s-refit .rname { width: 160px; font-size: 22px; } body.tv #s-refit .rsays { font-size: 21px; } body.tv #toast.gem { font-size: 28px; max-width: 900px; } body.tv .chip { font-size: 18px; padding: 8px 14px; } body.tv #refit-hold { max-width: 720px; }
   body.tv .code { font-size: 96px; letter-spacing: 24px; padding: 18px 20px 18px 44px; }
   body.tv .btn { font-size: 26px; padding: 22px 40px; }
   body.tv .btn.ghost.small { font-size: 16px; }
@@ -330,6 +339,7 @@
 <link rel="modulepreload" href="app/events.js">
 <link rel="modulepreload" href="app/flow.js">
 <link rel="modulepreload" href="app/frame.js">
+<link rel="modulepreload" href="app/gem-words.js">
 <link rel="modulepreload" href="app/howto.js">
 <link rel="modulepreload" href="app/hud.js">
 <link rel="modulepreload" href="app/input.js">
@@ -616,10 +626,10 @@
   <section id="s-refit" class="screen translucent" hidden>
     <h2>Refit the ship</h2>
     <p class="sub" style="margin:0">Tap a gem on a station to take it out. Tap a gem in the hold, then a station, to fit it.</p>
-    <div class="rrow" data-s="0"><div class="rname">Helm<small></small></div><div class="rchips"></div></div>
-    <div class="rrow" data-s="1"><div class="rname">Front light<small></small></div><div class="rchips"></div></div>
-    <div class="rrow" data-s="2"><div class="rname">Back light<small></small></div><div class="rchips"></div></div>
-    <div class="rrow" data-s="3"><div class="rname">Shield<small></small></div><div class="rchips"></div></div>
+    <div class="rrow" data-s="0"><div class="rname">Helm<small></small></div><div class="rchips"></div><div class="rsays" hidden></div></div>
+    <div class="rrow" data-s="1"><div class="rname">Front light<small></small></div><div class="rchips"></div><div class="rsays" hidden></div></div>
+    <div class="rrow" data-s="2"><div class="rname">Back light<small></small></div><div class="rchips"></div><div class="rsays" hidden></div></div>
+    <div class="rrow" data-s="3"><div class="rname">Shield<small></small></div><div class="rchips"></div><div class="rsays" hidden></div></div>
     <div class="sub" style="margin:4px 0 0;font-size:12px">Hold</div>
     <div id="refit-hold"></div>
     <div id="refit-hint"></div>

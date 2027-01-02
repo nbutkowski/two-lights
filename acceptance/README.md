@@ -27,6 +27,7 @@ npm run bench                  # the benchmarks, alone on a quiet machine, about
 | Spec | Covers |
 |---|---|
 | [solo](specs/solo.spec.js) | controls, combat, gems, pause, going dark, saves |
+| [gems](specs/gems.spec.js) | what a player is told a gem does, at sea and while refitting |
 | [pair](specs/pair.spec.js) | joining, stations, pausing, conversations, dropping out |
 | [tv](specs/tv.spec.js) | lobby, controllers, copilot, dropping out |
 | [journey](specs/journey.spec.js) | every sea to the next, and the ending |
