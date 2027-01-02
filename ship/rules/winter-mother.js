@@ -13,10 +13,12 @@
 import { TAU, adiff, clamp, dist } from '../../engine/math.js';
 import { GREAT, LAST, LAST_SIEGE } from '../content/pillars.js';
 import { BOSS_DEF, kindOf } from '../content/shadows.js';
+import { SHIELD_R } from '../content/tuning.js';
 import { FLURRIES, LAMP_AT, RIME, WIND, WINTER, lampBearing as bearing, ringPlaces } from '../content/winter.js';
 import { floorOf, limbsOf, spawnEnemy } from './combat.js';
 import { newPillar } from './pillars.js';
 import { solidAt } from './sea.js';
+import { shieldArc } from './stations.js';
 import { say } from './story.js';
 
 const FOREVER = 1e9;   // how long she reels, as floorOf() asks it: her last share is never to be had by shooting
@@ -86,8 +88,12 @@ function rimeComes(st, m, lamps) {
     mk.k = ''; st.events.push({ e: 'rime', x: mk.x, y: mk.y });
   }
   if (st.marks.some(k => !k.k)) st.marks = st.marks.filter(k => k.k);
+  const { ship } = st, arc = shieldArc(st);
   for (const b of st.blobs) {
-    if (!b.rime || dist(b.x, b.y, b.px, b.py) > 30 || (b.px - b.x) * b.vx + (b.py - b.y) * b.vy < 0) continue;   // thrown back, it is on its way out and not in
+    if (!b.rime) continue;
+    // a shield turned to where a tooth comes from stops it, though it would only have grazed the ship's side
+    if (dist(b.x, b.y, ship.x, ship.y) < SHIELD_R + 12 && Math.abs(adiff(Math.atan2(-b.vy, -b.vx), ship.shieldA)) < arc / 2) { b.life = 0; st.events.push({ e: 'block', x: b.x, y: b.y }); continue; }
+    if (dist(b.x, b.y, b.px, b.py) > 30 || (b.px - b.x) * b.vx + (b.py - b.y) * b.vy < 0) continue;   // thrown back, it is on its way out and not in
     b.life = 0; const p = st.pillars.find(z => z.x === b.px && z.y === b.py && z.lit && !z.free);
     if (p) { p.heat = Math.max(0, p.heat - RIME.chill); st.events.push({ e: 'chip', x: b.x, y: b.y }); }
   }
