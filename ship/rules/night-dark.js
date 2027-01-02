@@ -187,7 +187,10 @@ function stalk(st, e, go, lit, freed, near) {
 function prowl(st, e, go, freed, lit, resting, { dt, ship, openSide }) {
   const want = openSide + Math.sin(e.wob * .5) * .9, hover = 250 + 40 * Math.sin(e.wob * .31), keep = FREED_R + e.r + EDGE;
   let px = ship.x + Math.cos(want) * hover, py = ship.y + Math.sin(want) * hover;
-  const f = st.freed.find(z => !(z.out > 0) && dist(z.x, z.y, px, py) < keep); if (f) { const d = dist(f.x, f.y, px, py) || 1; px = f.x + (px - f.x) / d * keep; py = f.y + (py - f.y) / d * keep; }
+  // it keeps out of a light that burns: beside a ship that sits in one it waits on the crossing's side, and otherwise at the nearest place outside that light where there is water for it
+  const f = st.freed.find(z => !(z.out > 0) && dist(z.x, z.y, px, py) < keep);
+  if (lit) [px, py] = edgeOf(st, e, lit);
+  else if (f) { const d = dist(f.x, f.y, px, py) || 1, qx = f.x + (px - f.x) / d * keep, qy = f.y + (py - f.y) / d * keep; [px, py] = waysIn(st, e, f).sort((p, q) => dist(p[0], p[1], qx, qy) - dist(q[0], q[1], qx, qy))[0] || [qx, qy]; }
   const s = seek(st, e, px, py), inIt = inFreedLight(st, e.x, e.y); go.tx = s.x; go.ty = s.y; go.speed = inIt ? 300 : 70;
   // caught in a light it cannot walk out of, out of sight of the ship for a while, or left far behind: into the dark, and out of it somewhere better
   e.blind = los(st, e.x, e.y, ship.x, ship.y) ? Math.max(0, (e.blind || 0) - dt * 2) : (e.blind || 0) + dt; e.farT = go.d > GONE.far ? (e.farT || 0) + dt : 0;
@@ -196,8 +199,11 @@ function prowl(st, e, go, freed, lit, resting, { dt, ship, openSide }) {
   e.cool -= dt;
   if (inIt || resting) { e.gatherT = 0; e.cool = Math.max(e.cool, SPIT.gathers); return; }
   const gouts = limbsOf(st, e).length;
-  if (!gouts) {   // nothing left to spit with: it comes itself, from where the shield is not
-    if (e.cool <= 0 && go.d < TURNS_ON && clearRun(st, e, [e.x, e.y], ship)) { e.mode = 'windup'; e.modeT = REAR; e.tele = .05; st.events.push({ e: 'rear', x: e.x, y: e.y }); }
+  if (!gouts) {   // nothing left to spit with: it comes itself, and from where the shield is not. If the shield is between them it goes under first, and comes up on the ship's open side
+    if (e.cool > 0) return;
+    const covered = Math.abs(adiff(Math.atan2(e.y - ship.y, e.x - ship.x), ship.shieldA)) < shieldArc(st) / 2 + ROUND.past;
+    if (covered && !e.round) { e.round = true; goesDark(e, comesUp(st, e, { ship, openSide })); }   // once: a shield turned to it after that has been turned in time
+    else if (go.d < TURNS_ON && clearRun(st, e, [e.x, e.y], ship)) { e.round = false; e.mode = 'windup'; e.modeT = REAR; e.tele = .05; st.events.push({ e: 'rear', x: e.x, y: e.y }); }
     return;
   }
   // its mouth is alight for a second before it spits: that is all the warning there is, and it is not the ring that closes on it when it rears
