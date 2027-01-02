@@ -153,9 +153,8 @@ export function hollowMotherMind(st, e, go, near) {
   else if (e.mode === 'windup') {
     still(go); e.modeT -= dt; e.tele = clamp(1 - e.modeT / REAR, .05, 1); if (e.modeT > SET) { e.dvx = go.ux; e.dvy = go.uy; }
     e.waits = (e.waits || 0) + dt;
-    // a shield nobody is holding has swung round to her while she reared: she breaks off, and comes round to where it is not
-    if (e.modeT <= 0 && e.waits < OPEN_SIDE.waits && !st.crew.some(c => c.station === STATION.SHIELD) && Math.abs(adiff(Math.atan2(e.y - near.ship.y, e.x - near.ship.x), near.ship.shieldA)) < near.arc / 2) { e.mode = ''; e.tele = 0; }
-    else if (e.modeT <= 0) { e.mode = 'charge'; e.modeT = SWOOP.lasts; e.tele = 0; e.swooped = true; e.waits = 0; st.events.push({ e: 'lunge', x: e.x, y: e.y }); }
+    // once she has reared she comes: a helm that turns the ship to her in that second has its shield, held or not, in her way
+    if (e.modeT <= 0) { e.mode = 'charge'; e.modeT = SWOOP.lasts; e.tele = 0; e.swooped = true; e.waits = 0; st.events.push({ e: 'lunge', x: e.x, y: e.y }); }
   }
   else if (e.mode === 'charge') {
     go.tx = e.dvx; go.ty = e.dvy; go.speed = SWOOP.speed; go.lock = true; e.modeT -= dt;

@@ -224,13 +224,12 @@ test('with a sac gone she will not bask again until she has swooped: however fas
   assert.deepEqual(heard, ['rear', 'bask'], 'what the crew saw after the sac burst');
 });
 
-test('a shield nobody is holding that swings round to her while she rears does not meet her: she breaks off, and comes round to where it is not', () => {
-  const { st, m } = ground(); burst(st, m, 'spit'); let reared = 0, brokeOff = false; const heard = [];
-  run(st, 40, { each: events => { quiet(st); heard.push(...names(events).filter(e => e === 'rear' || e === 'lunge' || e === 'expose'));
-    if (m.mode === 'windup' && !brokeOff) { reared += DT; if (reared > .6) st.ship.shieldA = Math.atan2(m.y - st.ship.y, m.x - st.ship.x); }   // the ship is knocked round, say, and its shield with it
-    if (reared > .6 && m.mode === '') brokeOff = true; return heard.filter(e => e === 'rear').length < 2; } });
-  assert.deepEqual(heard, ['rear', 'rear'], 'what she did when the shield swung round to her'); assert.equal(brokeOff, true);
-  assert.ok(Math.abs(adiff(Math.atan2(m.y - st.ship.y, m.x - st.ship.x), st.ship.shieldA)) > SHIELD_ARC / 2 + .3, 'she reared again where the shield was');
+test('a helm that turns the ship to her while she rears brings the shield left on its front round to her, and it meets her swoop though nobody holds it', () => {
+  const { st, m } = ground(); burst(st, m, 'spit'); let reared = 0; const heard = [];
+  run(st, 40, { each: events => { quiet(st); heard.push(...names(events).filter(e => e === 'rear' || e === 'lunge' || e === 'expose' || e === 'hurt'));
+    if (m.mode === 'windup') { reared += DT; if (reared > .6) st.ship.shieldA = Math.atan2(m.y - st.ship.y, m.x - st.ship.x); }   // the shield goes round with the ship
+    return !heard.includes('expose') && !heard.includes('hurt'); } });
+  assert.deepEqual(heard, ['rear', 'lunge', 'expose'], 'what she did when the shield swung round to her');
 });
 
 // she swoops at a ship whose shield is turned to her. `lit`: a light is on her as she comes. Gives how long her wings were open after she struck the shield
