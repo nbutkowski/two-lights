@@ -22,7 +22,7 @@ const TURN = 2.4;                                            // how fast he turn
 const REST = [0, 1.8, 1.6, 1.4, 1.1];                        // between two moves, by how far the fight has gone: whole, one plate gone, two, none left
 const CHARGE = { speed: 540, lasts: .85, lead: .22, again: .45 }, CLOD = { speed: 240, life: 3.6, fan: .22 };
 const UNDER = { speed: 300, faster: 340, lasts: 2.3, reach: 112 };
-const DEN = { after: 2, deep: 2, speed: 430, first: 3, every: 7, pack: 1, most: 2 };   // after: how many plates gone sends him there. deep: cells behind its door
+const DEN = { after: 2, deep: 2, speed: 430, first: 3, every: 7, pack: 1, most: 2, sill: 40, wide: 2 };   // after: how many plates gone sends him there. deep: cells behind its door. sill, wide: how far in front of the door, and how many cells to each side of its middle, a ship is in the doorway
 const LAMP = { first: .7, every: .55 };                      // after he falls: until the first lamp lights, and from one to the next
 
 // how far round from the way he faces a plate sits
@@ -79,12 +79,23 @@ export function lampsRelight(st, dt) {
   st.beacon[k] = 1; st.lampT = LAMP.every; st.events.push({ e: 'lamp', x: st.lv.beacons[k].x, y: st.lv.beacons[k].y });
 }
 
-// his den: the door that shuts it, where he sits behind that door, and the way he looks out of it. Null in a sea that has none, or with the ship in the way
+// his den: the door that shuts it, where he sits behind that door, and the way he looks out of it. Null in a sea that has none
 function denOf(st, e) {
   const g = kindOf(e).den, door = g && doorMiddle(st.lv, g), A = st.arena; if (!door || !A) return null;
-  const d = dist(A.x, A.y, door.x, door.y) || 1, ux = (door.x - A.x) / d, uy = (door.y - A.y) / d, den = { g, door, x: door.x + ux * DEN.deep * CELL, y: door.y + uy * DEN.deep * CELL, out: Math.atan2(-uy, -ux) };
-  const { ship } = st, clear = dist(ship.x, ship.y, door.x, door.y) > 2.5 * CELL && dist(ship.x, ship.y, den.x, den.y) > 2.5 * CELL;
-  return clear && !st.lv.doors.some(c => c.g === g && Math.floor(den.x / CELL) === c.c && Math.floor(den.y / CELL) === c.r) && st.lv.grid[Math.floor(den.y / CELL)][Math.floor(den.x / CELL)] !== '#' ? den : null;
+  const d = dist(A.x, A.y, door.x, door.y) || 1, ux = (door.x - A.x) / d, uy = (door.y - A.y) / d, den = { g, door, ux, uy, x: door.x + ux * DEN.deep * CELL, y: door.y + uy * DEN.deep * CELL, out: Math.atan2(-uy, -ux) };
+  return !st.lv.doors.some(c => c.g === g && Math.floor(den.x / CELL) === c.c && Math.floor(den.y / CELL) === c.r) && st.lv.grid[Math.floor(den.y / CELL)][Math.floor(den.x / CELL)] !== '#' ? den : null;
+}
+// is the ship in his den, or in its doorway? Then the door cannot shut on it. A ship in front of the door is in nobody's way: he goes in under the ground
+function shipInDen(st, den) {
+  const { ship } = st, past = (ship.x - den.door.x) * den.ux + (ship.y - den.door.y) * den.uy, aside = Math.abs((ship.x - den.door.x) * den.uy - (ship.y - den.door.y) * den.ux);
+  return past > -(CELL / 2 + DEN.sill) && aside < DEN.wide * CELL;
+}
+// does he want his den and not have it yet? With enough plates gone he does, until its door has shut behind him once
+const wantsDen = (st, e, stage) => stage > DEN.after && !e.denned && !!denOf(st, e);
+// he makes for his den, if he wants it and the ship is not in it. Says whether he went
+function makeForDen(st, e, stage) {
+  if (!wantsDen(st, e, stage) || shipInDen(st, denOf(st, e))) return false;
+  e.mode = 'bolt'; e.sink = 0; e.tele = 0; e.again = null; say(st, kindOf(e).lines.den); return true;
 }
 
 const turnTo = (e, go, dt, rate = TURN) => { e.face += clamp(adiff(Math.atan2(go.uy, go.ux), e.face), -rate * dt, rate * dt); };
@@ -94,7 +105,8 @@ const startUnder = (st, e) => { e.mode = 'sink'; e.sink = 0; e.stun = 0; };
 const START = { windup: startRear, scoop: startScoop, sink: startUnder };
 
 // what he does next: from far off he throws, or goes under once he has learned to; close by he charges, or goes under, never under twice running
-function pickMove(e, go, stage) {
+function pickMove(st, e, go, stage) {
+  if (wantsDen(st, e, stage)) return 'sink';                    // the ship is in his den: he does not charge it there, he digs it out
   if (e.again) return e.again;                                  // the second of a pair
   if (go.d > 520) return stage > 1 ? 'sink' : 'scoop';
   if (go.d > 370) return stage > 1 && e.last === 'scoop' ? 'sink' : 'scoop';
@@ -109,8 +121,9 @@ function prowl(st, e, go, { dt, ship }, stage) {
   if (solidAt(st, e.x + px * (e.r + 34), e.y + py * (e.r + 34))) { e.dir = -e.dir; e.turn = 1.5 + Math.random() * 1.5; const s = seek(st, e, ship.x, ship.y); px = s.x; py = s.y; }
   e.turn = (e.turn === undefined ? 2 + Math.random() * 2 : e.turn) - dt; if (e.turn <= 0) { e.dir = -e.dir; e.turn = 1.8 + Math.random() * 2.2; }
   go.tx = px; go.ty = py; go.speed = stage > 2 ? 180 : 150; e.sink = 0; turnTo(e, go, dt);
+  if (makeForDen(st, e, stage)) return;
   e.cool -= dt; if (e.cool > 0) return;
-  const pick = pickMove(e, go, stage); e.last = pick; e.n = (e.n || 0) + 1; START[pick](st, e);
+  const pick = pickMove(st, e, go, stage); e.last = pick; e.n = (e.n || 0) + 1; START[pick](st, e);
 }
 
 // dazed: the shield and the bark say that he is, and how long for is his own affair
@@ -125,8 +138,7 @@ function lieDazed(st, e, go, { dt }, stage) {
 // a plate has just come off. When he has his breath back he fights on, or with enough of them gone makes for his den, once
 function reel(st, e, go, { dt }, stage) {
   go.tx = go.ty = 0; go.lock = true; e.mouth = .6; e.modeT -= dt; e.reel = Math.max(0, e.modeT); if (e.modeT > 0) return;
-  if (stage > DEN.after && !e.denned && denOf(st, e)) { e.denned = true; e.mode = 'bolt'; e.sink = 0; say(st, kindOf(e).lines.den); }
-  else { e.mode = ''; e.cool = .9; }
+  if (!makeForDen(st, e, stage)) { e.mode = ''; e.cool = .9; }
 }
 
 function rear(st, e, go, { dt, ship }) {
@@ -180,7 +192,8 @@ function boltForDen(st, e, go, { dt }) {
   if (e.sink < 1) { e.sink = Math.min(1, (e.sink || 0) + dt * 2.6); if (e.sink >= 1) st.events.push({ e: 'burrow', x: e.x, y: e.y }); return; }
   const d = dist(e.x, e.y, den.x, den.y), sp = Math.min(d, DEN.speed * dt); if (d > 0) { e.x += (den.x - e.x) / d * sp; e.y += (den.y - e.y) / d * sp; }
   if (d - sp > 1) return;
-  st.doorOpen[den.g] = false; st.lv.beacons.forEach((b, k) => { if (b.g === den.g) st.beacon[k] = 0; });
+  if (shipInDen(st, den)) { e.aimed = false; e.mode = 'rumble'; e.modeT = RUMBLE; st.events.push({ e: 'rumble', x: e.x, y: e.y }); return; }   // the ship got in first: he comes up where he is, and the door stays open
+  e.denned = true; st.doorOpen[den.g] = false; st.lv.beacons.forEach((b, k) => { if (b.g === den.g) st.beacon[k] = 0; });
   e.mode = 'den'; e.face = den.out; e.cool = DEN.first; st.events.push({ e: 'denshut', x: den.door.x, y: den.door.y });
 }
 
@@ -195,12 +208,13 @@ function sendHunters(st) {
 
 // shut in his den. Nothing reaches him, and he sends hunters, until the lamps are lit and the door opens on him: then he is caught, dazed
 function sitInDen(st, e, go, { dt }) {
-  const den = denOf(st, e); go.tx = go.ty = 0; go.lock = true; e.vx = e.vy = 0; e.sink = Math.max(0, (e.sink || 0) - dt * 2.6); if (den) e.face = den.out;
-  if (!den || st.doorOpen[den.g]) {
-    e.mode = 'stunned'; e.modeT = DAZE.caught; e.crack = DAZE.caught + LOOSE; e.dazed = true; e.sink = 0; e.out = !!den;
+  const den = denOf(st, e); go.tx = go.ty = 0; go.lock = true; e.vx = e.vy = 0; e.sink = Math.max(0, (e.sink || 0) - dt * 2.6);
+  if (!den) { e.mode = ''; e.cool = .9; return; }
+  if (st.doorOpen[den.g]) {
+    e.mode = 'stunned'; e.modeT = DAZE.caught; e.crack = DAZE.caught + LOOSE; e.dazed = true; e.sink = 0; e.out = true;
     st.shake = Math.max(st.shake, .5); st.events.push({ e: 'crack', x: e.x, y: e.y }); say(st, kindOf(e).lines.crack, true); return;
   }
-  e.farT = e.blind = e.jam = 0;   // he is not looking for a way to the ship
+  e.face = den.out; e.farT = e.blind = e.jam = 0;   // he is not looking for a way to the ship
   e.cool -= dt; if (e.cool <= 0) { e.cool = DEN.every; sendHunters(st); }
 }
 

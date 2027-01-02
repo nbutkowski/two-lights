@@ -161,6 +161,33 @@ test('while he is shut in, hunters come into the hall from the way the crew came
   assert.equal(king.hp, king.hp); shoot(st, { x: king.x - 300, y: king.y }, king, 3); assert.equal(st.doorOpen.z, false);
 });
 
+test('a crew that flies up to the shut door of his den gets nothing for it: he stays shut in until the lamps are lit', () => {
+  const { st, king } = shutIn(), door = doorMiddle(st.lv, 'z'), A = st.arena, back = Math.hypot(door.x - A.x, door.y - A.y);
+  for (const off of [120, 250]) {
+    sail(st, { x: door.x - (door.x - A.x) / back * off, y: door.y - (door.y - A.y) / back * off }); const heard = names(run(st, 12));
+    assert.equal(king.mode, 'den', `with the ship ${off} from the door he left his den, and no lamp lit`); assert.ok(!heard.includes('crack'), 'he was caught with no lamp lit');
+    assert.equal(st.doorOpen.z, false); assert.ok(lamps(st).every(b => st.beacon[b.k] < 1));
+  }
+});
+
+test('a ship in front of his door when he makes for his den does not keep him out of it', () => {
+  const { st, king } = hall(); Math.random = dice(7); const door = doorMiddle(st.lv, 'z'), A = st.arena, back = Math.hypot(door.x - A.x, door.y - A.y);
+  sail(st, { x: door.x - (door.x - A.x) / back * 200, y: door.y - (door.y - A.y) / back * 200 });
+  shed(st, king, 'left'); shed(st, king, 'right', { wait: 0 }); run(st, 9, { each: () => king.mode !== 'den' });
+  assert.equal(king.mode, 'den', 'he never got to his den'); assert.equal(st.doorOpen.z, false);
+});
+
+test('a ship inside his den keeps him out of it only while it is there: he goes under after it, and shuts himself in as soon as it is out', () => {
+  const { st, king } = hall(); Math.random = dice(7); const door = doorMiddle(st.lv, 'z'), A = st.arena, back = Math.hypot(door.x - A.x, door.y - A.y);
+  lamps(st).forEach(b => light(st, b)); assert.equal(st.doorOpen.z, true, 'the lamps did not open the den before he had been in it');
+  const inside = { x: door.x + (door.x - A.x) / back * 150, y: door.y + (door.y - A.y) / back * 150 }; assert.ok(!solidAt(st, inside.x, inside.y)); sail(st, inside);
+  shed(st, king, 'left'); shed(st, king, 'right', { wait: 0 });
+  const heard = names(run(st, 14)); assert.notEqual(king.mode, 'den', 'he shut himself in with the ship'); assert.equal(st.doorOpen.z, true);
+  assert.ok(heard.includes('rumble'), 'he did not go under after a ship in his den'); assert.ok(!heard.includes('rear'), 'he charged a ship that has nowhere to go');
+  sail(st, middle(st)); run(st, 12, { each: () => king.mode !== 'den' });
+  assert.equal(king.mode, 'den', 'with the ship out of his den he still did not go in'); assert.equal(st.doorOpen.z, false);
+});
+
 test('the three lamps lit, the door opens on him: he is caught dazed, his brow plate loose, and can be shot from the hall', () => {
   const { st, king } = shutIn(), [a, b, c] = lamps(st);
   light(st, a); light(st, b); assert.equal(st.doorOpen.z, false); assert.equal(king.mode, 'den');
