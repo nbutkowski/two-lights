@@ -2,6 +2,7 @@
    is shut until the crew does what its own stretch of the climb taught. Each one shot off takes its trick with it, and lets the Big Dark be burnt down by a share. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { gTier, lightOf, upTo } from '../../ship/content/gems.js';
 import { BOSS_DEF, ETYPES } from '../../ship/content/shadows.js';
 import { FIREFLY, STATION } from '../../ship/content/tuning.js';
 import { damageEnemy, floorOf, riseBoss } from '../../ship/rules/combat.js';
@@ -176,6 +177,16 @@ test('each cold thing shot off lets some of the warmth in it out: the lantern ha
   dark.hp = floorOf(st, dark); run(st, .1); st.ship.light = 5; cold(st, 'maw').hp = 0; run(st, .05); assert.equal(st.ship.light, 5, 'a full lantern was given more');
 });
 
+test('reeling or cracked, it lies where it fell: the shots that strike it do not push it out of reach of a short light', () => {
+  const reeling = crown(); cold(reeling.st, 'shell').hp = 0; run(reeling.st, .05); assert.ok(reeling.dark.reel > 0);
+  const cracked = crown(); run(cracked.st, 14, { each: () => { facing(cracked.st, cracked.dark); return cold(cracked.st, 'shell').mode !== OPEN; } }); assert.equal(cold(cracked.st, 'shell').mode, OPEN); run(cracked.st, .4);
+  for (const [how, { st, dark }] of [['reeling', reeling], ['cracked', cracked]]) {
+    sail(st, { x: dark.x, y: dark.y + 170 }); const lay = { x: dark.x, y: dark.y }; let struck = 0;
+    for (let k = 0; k < 6; k++) struck += shoot(st, dark).filter(e => e === 'spark').length;
+    assert.ok(struck >= 3, `${how}: only ${struck} shots struck`); assert.ok(apart(dark, lay) < 25, `${how}: six shots pushed it ${apart(dark, lay).toFixed(0)} away`);
+  }
+});
+
 test('a share not burnt while it reels is not lost: it can be burnt the next time', () => {
   const { st, dark } = crown(); cold(st, 'shell').hp = 0; run(st, 8); assert.equal(dark.hp, D.hp); assert.notEqual(dark.mode, 'stun');
   cold(st, 'maw').hp = 0; run(st, .05); damageEnemy(st, dark, 500, dark.x, dark.y); assert.equal(dark.hp, D.hp - 2 * SHARE);
@@ -291,12 +302,12 @@ test('the bars open for a few seconds at the most, and the guards come again whe
   assert.ok(open > 4 && open < 8, `they hung open for ${open.toFixed(1)}s`);
 });
 
-test('while the bars hang open it backs away from the ship and does not spit', () => {
+test('while the bars hang open it backs a little away from the ship, slowly and no further than three hundred, and does not spit', () => {
   const { st, dark } = crown({ off: ['shell', 'maw'] }), bars = cold(st, 'bars');
   run(st, 6, { each: () => of(st, 'hunter').length < 2 }); of(st, 'hunter').forEach(h => { h.hp = 0; }); run(st, .2); st.blobs.length = 0;
-  Object.assign(dark, { x: st.lv.boss.x, y: st.lv.boss.y - 96, vx: 0, vy: 0 }); sail(st, { x: dark.x, y: dark.y + 270 });   // open water behind it
+  Object.assign(dark, { x: st.lv.boss.x, y: st.lv.boss.y - 96, vx: 0, vy: 0 }); sail(st, { x: dark.x, y: dark.y + 200 });   // open water behind it
   let far = 0; const from = apart(dark, st.ship), heard = names(run(st, 4, { each: () => { far = Math.max(far, apart(dark, st.ship)); return bars.mode === OPEN; } }));
-  assert.ok(!heard.includes('spit')); assert.ok(far > from + 30, `it was ${from.toFixed(0)} away and got no further than ${far.toFixed(0)}`);
+  assert.ok(!heard.includes('spit')); assert.ok(far > from + 30, `it was ${from.toFixed(0)} away and got no further than ${far.toFixed(0)}`); assert.ok(far < 320, `it got ${far.toFixed(0)} away`);
 });
 
 test('while its guards fly it spits at the ship from behind the bars, one at a time, and its mouth glows for a second first', () => {
@@ -498,6 +509,19 @@ test('a copilot at a light goes to the shield when it rears, and turns the shiel
   st.crew[1].station = STATION.FRONT_LIGHT; st.crew[1].travel = 0; copilot.reset(); let cracked = false;
   for (let i = 0; i < 10 * 60 && !cracked; i++) { const two = copilot.update(st, DT); step(st, [still, { ...two, h: 1, d: 0 }], DT); st.scene.length = 0; st.events.length = 0; cracked = cold(st, 'shell').mode === OPEN; }
   assert.ok(cracked, 'the copilot never met a charge with the shield');
+});
+
+test('a copilot at the helm stands no further from it than the lights aboard can reach: with Stone in them it brings the ship close enough for a Stone shot to land', () => {
+  const stands = gem => {
+    const { st, dark } = crown(); if (gem) st.gems[STATION.FRONT_LIGHT] = st.gems[STATION.BACK_LIGHT] = gem;
+    sail(st, { x: dark.x, y: dark.y + 420 }); const to = copilot.standOff(st, dark); assert.equal(to.why, 'boss');
+    const L = lightOf(gem ? gem.k : ''), shot = L.speed * upTo(L.life, gTier(gem));   // how far a shot of these lights flies
+    return { far: apart(dark, to), shot, r: dark.r };
+  };
+  const plain = stands(null), stone = stands({ k: 'metal', tier: 1 });
+  assert.equal(Math.round(plain.far), 330, 'plain lights reach it from where it always stood');
+  assert.ok(stone.shot < 150, 'Stone is the short light'); assert.ok(stone.far < stone.shot + stone.r, `with Stone it would stand ${stone.far.toFixed(0)} off, and a Stone shot flies ${stone.shot.toFixed(0)}`);
+  assert.ok(stone.far > stone.r + 30 + 50, 'and not so close that its body is on the ship');
 });
 
 test('a copilot at a light shoots into the maw when it opens, though a mine is nearer', () => {

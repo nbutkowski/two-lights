@@ -2,6 +2,7 @@
    grid path, aims with a little lag and scatter, and never dodges. Deliberately not optimal. */
 import { TAU, adiff, clamp, dist, lerpAngle, rnd } from '../../engine/math.js';
 import { actionAt, actionRest } from '../content/actions.js';
+import { gTier, lightOf, upTo } from '../content/gems.js';
 import { BOSS_DEF, STATIC, kindOf } from '../content/shadows.js';
 import { BULLET_SPEED, CELL, CUR_SPEED, FIREFLY, HOLD_MAX, LANTERN_ARC, SHIP_MAX, SHIP_R, STATION } from '../content/tuning.js';
 import { beyondLock } from './climb.js';
@@ -91,12 +92,13 @@ export const copilot = {
     if (cage) return { ...towardsTheMiddle(cage, 330), why: 'wait' };
     return { x: ship.x, y: ship.y, why: 'wait' };
   },
-  // against a guardian that wears its limbs: a little way off it, nearer while something of it drags the ship, and to the moss when the lantern is low
+  // against a guardian that wears its limbs: a little way off it, nearer while something of it drags the ship, never further than the lights the ship has can reach, and to the moss when the lantern is low
   standOff(st, b) {
     const { ship, lv } = st, A = st.arena, d = dist(b.x, b.y, ship.x, ship.y) || 1, here = { x: ship.x, y: ship.y, why: 'wait' };
     const moss = ship.light <= 2 && lv.moss.find((m, i) => st.moss[i] <= 0 && dist(m.x, m.y, A.x, A.y) < A.r - 60); if (moss) return { x: moss.x, y: moss.y, why: 'firefly' };
-    const drags = st.enemies.some(e => e.drags), want = drags ? 240 : 330;   // what drags opens for a ship that is near it
-    if (Math.abs(d - want) < (drags ? 30 : 70)) return here;
+    const reach = Math.min(...[STATION.FRONT_LIGHT, STATION.BACK_LIGHT].map(s => { const g = st.gems[s], L = lightOf(g ? g.k : ''); return L.speed * upTo(L.life, gTier(g)); })) + b.r - 30;   // a shot from the shorter light still lands on it
+    const drags = st.enemies.some(e => e.drags), want = Math.max(b.r + SHIP_R + 50, Math.min(drags ? 240 : 330, reach));   // what drags opens for a ship that is held near it
+    if (Math.abs(d - want) < (drags ? 30 : want < 330 ? 25 : 70)) return here;
     const x = b.x + (ship.x - b.x) / d * want, y = b.y + (ship.y - b.y) / d * want;
     return solidAt(st, x, y) || dist(x, y, A.x, A.y) > A.r - 60 ? here : { x, y, why: 'boss' };
   },

@@ -292,21 +292,24 @@ export function heartMind(st, e, go, near) {
   if (e.heartT >= HEART.hold) { e.hp = 0; e.faded = true; st.blobs.length = 0; st.events.push({ e: 'heart', x: e.x, y: e.y }); }   // it does not burst: it is lit
 }
 
+// stunned or reeling it lies where it fell: it goes nowhere, and what throws it back (the shield it struck, the shots that strike it) does not carry it far
+function lies(e, go, dt) { const slow = Math.pow(1e-6, dt); go.tx = go.ty = 0; e.vx *= slow; e.vy *= slow; }
+
 export function lastDarkMind(st, e, go, near) {
   const { dt, ship } = near, left = stillWorn(st, e), worn = outermost(left), floor = floorOf(st, e);
   e.exposed = Math.max(0, e.exposed - dt); e.tele = 0; e.hp = Math.max(e.hp, floor);   // a share it is not yet free to lose is not lost, whatever burns it
   e.bare = !worn || e.reel > 0;   // nothing is on it just now: for whoever has to choose what to shoot at
   if (e.reel > 0) {
     // reeling from the loss of a cold thing: bare until the share that thing kept is burnt, or it has its breath back
-    go.tx = go.ty = 0; e.reel = e.hp <= floor ? 0 : Math.max(0, e.reel - dt);
+    lies(e, go, dt); e.reel = e.hp <= floor ? 0 : Math.max(0, e.reel - dt);
     if (!e.reel) Object.assign(e, { mode: '', exposed: 0, cool: 1.2 });
   }
-  else if (e.mode === 'stun') { go.tx = go.ty = 0; e.modeT -= dt; if (e.modeT <= 0) Object.assign(e, { mode: '', cool: Math.max(e.cool, SHELL.every * .6), charged: false }); }
+  else if (e.mode === 'stun') { lies(e, go, dt); e.modeT -= dt; if (e.modeT <= 0) Object.assign(e, { mode: '', cool: Math.max(e.cool, SHELL.every * .6), charged: false }); }
   else if (e.mode === 'gape') { go.tx = go.ty = 0; go.lock = true; if (!worn || worn.job !== 'maw' || !worn.mode) e.mode = ''; }
   else if (!worn) bare(st, e, go, near);
   else if (worn.job === 'shell') charges(st, e, go, near);
   else if (worn.job === 'maw') { const s = seek(st, e, ship.x, ship.y), far = go.d > 340 ? 1 : 0; go.tx = s.x * far; go.ty = s.y * far; go.speed = 60; }   // it has no need to come close
-  else if (worn.mode === OPEN) { hover(st, e, go, near, 380, 70); e.cool = Math.max(e.cool, SPIT.glow + .4); }   // its guards are down: it backs away, and has no breath to spit
+  else if (worn.mode === OPEN) { hover(st, e, go, near, 300, 45); e.cool = Math.max(e.cool, SPIT.glow + .4); }   // its guards are down: it backs away, slowly and not far, and has no breath to spit
   else { hover(st, e, go, near, 270, 55); spits(st, e, go, near, BARS.spit, 1); }
   keepIn(st, e);
 }
