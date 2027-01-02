@@ -1,9 +1,12 @@
 /* The Shell King, in his hall at the bottom of the Warrens, and the three plates of his shell: one on each flank and one on his brow.
-   Nothing gets through a plate. Block his charge with the shield, lead it into a pillar, or be gone from where he comes up, and he lies dazed
-   with one plate loose: that one is shot off from its own side, and where it was he is bare from then on. Each plate lost changes him.
-   Whole, he charges, and throws clods at a ship that keeps away. One gone, he goes under the ground and comes up under the ship. Two gone,
-   he bolts for his den and shuts the door: hunters come until the three lamps of the hall are lit, and then the door opens on him. With none
-   left he is bare all round and does everything twice. When he falls, the lamps he used to mend light again. */
+   Nothing gets through a plate. The crew dazes him by doing something: his charge met with the shield (the longest), his charge led into
+   a pillar, or being gone from where he comes up. Dazed, one plate is loose: it is shot off from its own side, and where it was he is bare
+   from then on. He only rears at a ship he can see; one that hides from him he digs out, going under the ground after it.
+   Each plate lost changes him. Whole, he charges, and throws clods at a ship that keeps away. One gone, he also goes under the ground and
+   comes up under the ship. Two gone, he goes to his den and shuts the door: hunters come until the three lamps of the hall are lit, and then
+   the light drives him out of it, dazed. With none left the lamps go out, he is bare all round, and he goes under and charges turn and turn
+   about, each twice running; the ground comes up with him, in clods thrown at a ship that got clear.
+   When he falls he does not burst: the Dark goes out of him, the lamps he used to mend light again, and what is left is Horace. */
 import { TAU, adiff, clamp, dist } from '../../engine/math.js';
 import { BOSS_DEF, ETYPES, kindOf } from '../content/shadows.js';
 import { CELL } from '../content/tuning.js';

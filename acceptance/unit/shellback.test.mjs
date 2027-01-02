@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ETYPES, STATIC_CH } from '../../ship/content/shadows.js';
 import { CELL } from '../../ship/content/tuning.js';
-import { spawnEnemy } from '../../ship/rules/combat.js';
+import { hurtShip, spawnEnemy } from '../../ship/rules/combat.js';
 import { solidAt } from '../../ship/rules/sea.js';
 import { newState } from '../../ship/rules/state.js';
 import { step } from '../../ship/rules/step.js';
@@ -80,6 +80,9 @@ test('whole, a shellback turns a shot from the front like a carapace', () => {
 });
 
 test('a ship that has gone dark finds the shellback asleep again, and above the ground', () => {
-  const st = warrens(), e = shellback(st, 40); Object.assign(e, { mode: 'burrow', modeT: 2, sink: 1 }); st.ship.light = 1; st.ship.inv = 0;
-  st.events.length = 0; const { rests } = ETYPES.shellback; assert.equal(rests.mode, 'sleep'); assert.equal(rests.sink, 0); assert.equal(rests.crack, 0);
+  const st = warrens(), e = shellback(st, 400); Object.assign(e, { mode: 'burrow', modeT: 2, sink: 1, blind: 1.5 }); st.ship.light = 1; st.ship.inv = 0;
+  hurtShip(st, 0, 0, 0); for (let i = 0; i < 12; i++) { step(st, [still], DT); st.scene.length = 0; }   // the ship is not held here: it wakes at its crystal, far off
+  assert.ok(st.stats.dark > 0, 'the ship did not go dark');
+  const after = st.enemies.filter(z => z.type === 'shellback'); assert.equal(after.length, 1);
+  assert.equal(after[0].mode, 'sleep'); assert.ok(!(after[0].sink > 0), 'it is still under the ground'); assert.ok(!(after[0].crack > 0));
 });
