@@ -8,7 +8,7 @@ import { damageEnemy, riseBoss } from '../../ship/rules/combat.js';
 import { copilot } from '../../ship/rules/copilot.js';
 import { flyBullets } from '../../ship/rules/shots.js';
 import { los, solidAt } from '../../ship/rules/sea.js';
-import { CRY, eyeTurn, eyeTurns, meetsRing, screamLasts, screamRing } from '../../ship/rules/siren-mother.js';
+import { CRY, byHerSide, eyeTurn, eyeTurns, meetsRing, screamLasts, screamRing } from '../../ship/rules/siren-mother.js';
 import { guestView, hostView, snapshot } from '../../ship/rules/snapshot.js';
 import { newState } from '../../ship/rules/state.js';
 import { kitGems } from '../../ship/rules/stations.js';
@@ -426,15 +426,21 @@ test('a copilot at the helm waits for her well clear of her trumpets', () => {
 // the ship put a little way out beyond one of her trumpets or stumps, on the side away from her, with no choice made yet of where to wait
 const beyond = (st, mother, what, out = 200) => { const d = Math.hypot(what.x - mother.x, what.y - mother.y); Object.assign(st.ship, { x: what.x + (what.x - mother.x) / d * out, y: what.y + (what.y - mother.y) / d * out, vx: 0, vy: 0 }); mother.camp = mother.stand = undefined; };
 
-test('a copilot at the helm waits by the trumpet nearest the ship, leaving the one that pulls for last, and does not chase the song round her; then by her open maw; then by the nearest stump that hums', () => {
+test('a copilot at the helm takes the trumpet that spits first, then the one that seeds, and the one that pulls last, and does not chase the song round her; a helm that can step aside is sent to the nearest; then her open maw; then the nearest stump that hums', () => {
   const { st, mother } = nest(); run(st, 1.5); st.ff.forEach(f => { f.status = FIREFLY.ABOARD; }); st.gemTaken.fill(true); st.beacon.fill(1); copilot.reset();
-  const goalFor = what => { const goal = copilot.objective(st), d = Math.hypot(goal.x - what.x, goal.y - what.y); assert.ok(d < 380, `it stands ${d.toFixed(0)} from what is to be shot`); assert.ok(los(st, goal.x, goal.y, what.x, what.y), 'rock is in its way'); assert.ok(Math.hypot(goal.x - mother.x, goal.y - mother.y) >= 250, 'it stands in her mouth'); };
-  for (const job of ['seed', 'spit']) { beyond(st, mother, trumpet(st, job)); trumpets(st).forEach(t => { t.mode = t.job === job ? '' : 'swell'; }); goalFor(trumpet(st, job)); }
-  beyond(st, mother, trumpet(st, 'pull')); const notYet = copilot.objective(st); assert.ok(Math.hypot(notYet.x - trumpet(st, 'pull').x, notYet.y - trumpet(st, 'pull').y) > 380, 'it went for the one that pulls while it had another to go for');
-  // it keeps to the one it chose, and to its place there, though the ship is dragged nearer another and a mine falls somewhere else
-  beyond(st, mother, trumpet(st, 'seed')); const chosen = copilot.objective(st); Object.assign(st.ship, { x: trumpet(st, 'spit').x, y: trumpet(st, 'spit').y - 150 }); Object.assign(trumpet(st, 'spit'), { mode: 'sing', modeT: 2 });
+  const by = (goal, what) => { const d = Math.hypot(goal.x - what.x, goal.y - what.y); assert.ok(d < 380, `it stands ${d.toFixed(0)} from what is to be shot`); assert.ok(los(st, goal.x, goal.y, what.x, what.y), 'rock is in its way'); assert.ok(Math.hypot(goal.x - mother.x, goal.y - mother.y) >= 250, 'it stands in her mouth'); };
+  const goalFor = what => by(copilot.objective(st), what), apart = (goal, what) => Math.hypot(goal.x - what.x, goal.y - what.y);
+  // the copilot sits where it is put and cannot step out of the way of spit: wherever the ship is, it goes for the one that spits, so that the horn's drag never has spit in it
+  for (const job of JOBS) { beyond(st, mother, trumpet(st, job)); goalFor(trumpet(st, 'spit')); }
+  // a helm that can step aside is sent to the nearest, but not to the one that pulls while there is another
+  for (const job of ['seed', 'spit']) { beyond(st, mother, trumpet(st, job)); by(byHerSide(st, mother), trumpet(st, job)); }
+  beyond(st, mother, trumpet(st, 'pull')); assert.ok(apart(byHerSide(st, mother), trumpet(st, 'pull')) > 380, 'it went for the one that pulls while it had another to go for');
+  // it keeps to the one it chose, and to its place there, though the ship is dragged nearer another and that one sings
+  beyond(st, mother, trumpet(st, 'spit')); const chosen = copilot.objective(st); Object.assign(st.ship, { x: trumpet(st, 'seed').x, y: trumpet(st, 'seed').y - 150 }); Object.assign(trumpet(st, 'seed'), { mode: 'sing', modeT: 2 });
   const still = copilot.objective(st); assert.deepEqual([still.x, still.y], [chosen.x, chosen.y], 'it chased the song');
-  for (const job of ['seed', 'spit']) fell(st, trumpet(st, job)); mother.reel = 0; run(st, .3, { hold: true }); st.enemies = st.enemies.filter(e => e.type !== 'hunter'); beyond(st, mother, trumpet(st, 'pull')); goalFor(trumpet(st, 'pull'));
+  const gone = job => { fell(st, trumpet(st, job)); mother.reel = 0; run(st, .3, { hold: true }); st.enemies = st.enemies.filter(e => e.type !== 'hunter'); };
+  gone('spit'); beyond(st, mother, trumpet(st, 'pull')); goalFor(trumpet(st, 'seed'));
+  gone('seed'); beyond(st, mother, trumpet(st, 'pull')); goalFor(trumpet(st, 'pull'));
   fell(st, trumpet(st, 'pull')); goalFor(mother);
   mother.reel = 0; run(st, .3, { hold: true }); assert.equal(mother.mode, 'closed');
   for (const job of JOBS) { beyond(st, mother, stump(st, job)); goalFor(stump(st, job)); }
@@ -449,8 +455,7 @@ test('a copilot at the helm of a ship with short lights stands where those light
     const { speed, life } = lightOf('metal'), reach = speed * upTo(life, n);
     // from the middle of the ship to the edge of what is shot, with room for the light that sits at the far end of the deck
     const inReach = what => { const goal = copilot.objective(st), d = Math.hypot(goal.x - what.x, goal.y - what.y) - what.r; assert.ok(d < reach - 25, `with ${n} Stone it stands ${d.toFixed(0)} from the edge of a ${what.type}, and its lights throw ${reach.toFixed(0)}`); assert.ok(d > 60, `it stands ${d.toFixed(0)} from the edge of a ${what.type}`); assert.ok(los(st, goal.x, goal.y, what.x, what.y), 'rock is in its way'); };
-    for (const job of ['seed', 'spit']) { beyond(st, mother, trumpet(st, job)); inReach(trumpet(st, job)); }
-    for (const job of ['seed', 'spit']) fell(st, trumpet(st, job)); mother.reel = 0; run(st, .3, { hold: true }); st.enemies = st.enemies.filter(e => e.type !== 'hunter'); beyond(st, mother, trumpet(st, 'pull')); inReach(trumpet(st, 'pull'));
+    for (const job of ['spit', 'seed', 'pull']) { beyond(st, mother, trumpet(st, 'seed') || trumpet(st, 'pull')); inReach(trumpet(st, job)); if (job !== 'pull') { fell(st, trumpet(st, job)); mother.reel = 0; run(st, .3, { hold: true }); st.enemies = st.enemies.filter(e => e.type !== 'hunter'); } }
     fell(st, trumpet(st, 'pull')); inReach(mother);
     mother.reel = 0; run(st, .3, { hold: true }); assert.equal(mother.mode, 'closed');
     for (const job of JOBS) { beyond(st, mother, stump(st, job)); inReach(stump(st, job)); }

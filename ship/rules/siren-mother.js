@@ -250,11 +250,13 @@ const shortest = st => Math.min(throwOf(st.gems[STATION.FRONT_LIGHT]), throwOf(s
    her mines. That is her maw while it is open or she draws breath to scream; or else one trumpet, where it waits for that one to sing and does
    not chase the song round her: the nearest when it chose, but the one that pulls last, because a helm that is steering out of its drag has
    its back to what it came to shoot; or else a stump that hums, the nearest when it chose. It keeps to what it
-   chose, and to the place it chose, for as long as they will do: a helm that thinks again at every mine goes nowhere */
-export function byHerSide(st, e) {
+   chose, and to the place it chose, for as long as they will do: a helm that thinks again at every mine goes nowhere.
+   sitting: the helm that asks sits where it is put and does not step out of the way of spit, as the copilot does. It takes the trumpet that
+   spits first, wherever the ship is: what it cannot stand is the horn's drag with spit in it */
+export function byHerSide(st, e, sitting) {
   const { ship } = st, off = p => dist(p.x, p.y, ship.x, ship.y), nearest = all => all.sort((p, q) => off(p) - off(q))[0];
   const kept = all => all.find(z => z.id === e.camp);
-  const left = limbsOf(st, e), hum = stumpsOf(st, e).filter(s => s.mode === 'sing'), at = e.mode === 'open' || e.gasp > 0 ? e : kept(left) || nearest(left.filter(t => t.job !== 'pull')) || left[0] || kept(hum) || nearest(hum) || e;
+  const left = limbsOf(st, e), hum = stumpsOf(st, e).filter(s => s.mode === 'sing'), at = e.mode === 'open' || e.gasp > 0 ? e : kept(left) || (sitting && left.find(t => t.job === 'spit')) || nearest(left.filter(t => t.job !== 'pull')) || left[0] || kept(hum) || nearest(hum) || e;
   const R = Math.min(at === e ? 340 : 300, shortest(st) + at.r - 45), clearOfHer = at === e ? 0 : 250;   // no further off than the shorter of its lights throws
   // her own body stops a shot: not a place from which she stands in the way
   const inTheWay = (x, y) => { if (at === e) return false; const u = clamp(((e.x - x) * (at.x - x) + (e.y - y) * (at.y - y)) / (R * R), 0, 1); return dist(x + (at.x - x) * u, y + (at.y - y) * u, e.x, e.y) < e.r + 24; };
