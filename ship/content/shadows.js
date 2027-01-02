@@ -24,6 +24,7 @@ export const ETYPES = {
   barnacle:{ r: 17, hp: 3,  speed: 0,   stays: true, rooted: true, letter: 'k' },
   husk:    { r: 17, hp: 2,  speed: 0,   stays: true, rooted: true },
   carapace:{ r: 26, hp: 9,  speed: 150, big: true, heavy: true, stays: true, shell: true, starts: { mode: 'sleep' }, rests: { mode: 'sleep', crack: 0 }, letter: 'C' },
+  shellback:{ r: 26, hp: 9, speed: 150, big: true, heavy: true, stays: true, shell: true, unstuck: 'burrow', starts: { mode: 'sleep' }, rests: { mode: 'sleep', crack: 0, sink: 0, blind: 0 }, letter: 'D' },   // the Shell King's kin, in the Warrens: rules/shellback.js
   siphon:  { r: 46, hp: 18, speed: 30,  big: true, heavy: true, stays: true, maw: { pull: 330, reach: 600 }, starts: { mode: 'closed', cool: 4 }, rests: { mode: 'closed', cool: 5, mawOpen: 0 }, letter: 'Q' },
   brood:   { r: 30, hp: 10, speed: 55,  webbed: true, big: true, stays: true, starts: { mode: 'sleep' }, rests: { mode: 'sleep', crack: 0 }, letter: 'H' },
   whirl:   { r: 22, hp: 3,  speed: 0,   heavy: true, stays: true, rooted: true, letter: 'W' },
@@ -63,8 +64,8 @@ export const BOSS_DEF = {
     basks: true, wakes: true, gentle: true, limbs: { type: 'sac', jobs: ['spit', 'wisps', 'hunters'], out: 34 }, floor: .4, lines: { first: 'queen_sac', last: 'queen_hollow' } },
   winter: { name: 'the Winter Mother', r: 56, hp: 100, look: 'boss',     ep: 'Still keeping the Dark\u2019s door',    ph: { 2: 'One lamp out.', 3: 'Two lamps out.', 4: 'No lamp left. She draws the cold in round her.' },
     rime: true, limbs: { type: 'coldlamp', jobs: ['call', 'shard', 'snow'], out: 62 }, floor: .25, fell: 'The Winter Mother has thawed \u2726', lines: { first: 'winter_lamp', last: 'winter_last' } },
-  king:   { name: 'the Shell King',    r: 50, hp: 80,  look: 'carapace', ep: 'A shell like a mountain',           ph: { 2: 'One plate gone.', 3: 'Two plates gone. He wants his den.', 4: 'No shell left.' },
-    unstuck: 'burrow', blinkTo: 230, shell: true, limbs: { type: 'plate', jobs: ['left', 'right', 'brow'], out: 34 }, floor: .1, den: 'z', fell: 'The dark is out of the Shell King \u2726',
+  king:   { name: 'the Shell King',    r: 50, hp: 100, look: 'carapace', ep: 'A shell like a mountain',           ph: { 2: 'One plate gone.', 3: 'Two plates gone. He wants his den.', 4: 'No shell left.' },
+    unstuck: 'burrow', blinkTo: 230, shell: true, wakes: true, limbs: { type: 'plate', jobs: ['left', 'right', 'brow'], out: 34 }, floor: .5, den: 'z', fell: 'The dark is out of the Shell King \u2726',
     lines: { plate: 'king_plate', den: 'kingp2', bare: 'king_bare', burrow: 'king_burrow', crack: 'king_crack' } },
   mother: { name: 'the Siren Mother',  r: 62, hp: 100,  look: 'siphon',   ep: 'Keeper of the Dark\u2019s gate',    ph: { 2: 'One voice gone.', 3: 'Two voices gone.', 4: 'No voice left. She turns the sea itself.' },
     rooted: true, limbs: { type: 'trumpet', jobs: ['pull', 'seed', 'spit'], out: 230 }, floor: .3, turns: 130, maw: { pull: 390, reach: 760, shut: 0, soft: 2 }, rests: { mawOpen: 0 }, falls: 2.8, ending: { phase: 'theft', lasts: 16 }, lines: { first: 'mother_voice', last: 'motherp2' } },

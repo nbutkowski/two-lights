@@ -16,6 +16,7 @@
 //   h  glow moss: fly over it to regain a light; it regrows
 //   k  barnacle (crawls along rock, shoots down corridors)   K  husk barnacle (leaves a husk that wakes again)
 //   C  carapace (armoured charger: block its charge with the shield to crack it)
+//   D  shellback (a carapace that digs: out of its sight it goes under the ground and comes up under the ship; the bark cracks it too)
 //   Q  siphon (opens its maw to drag the ship in, seeds mines; hit it while open)
 //   H  brood mother (spits goo that bursts into wisps)   W  whirl (no damage, makes a current around itself)
 //   d  doom spore (wakes when you come close, blooms into a spreading dark; shoot it first or flee)
