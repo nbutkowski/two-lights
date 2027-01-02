@@ -6,7 +6,7 @@ import { BOSS_DEF, ETYPES } from '../../ship/content/shadows.js';
 import { FIREFLY, STATION } from '../../ship/content/tuning.js';
 import { damageEnemy, floorOf, riseBoss } from '../../ship/rules/combat.js';
 import { copilot } from '../../ship/rules/copilot.js';
-import { solidAt } from '../../ship/rules/sea.js';
+import { los, solidAt } from '../../ship/rules/sea.js';
 import { guestView, hostView, snapshot } from '../../ship/rules/snapshot.js';
 import { newState } from '../../ship/rules/state.js';
 import { step } from '../../ship/rules/step.js';
@@ -74,13 +74,13 @@ test('in its shell it does one thing: it rears for a second, and charges', () =>
   assert.ok(!heard.includes('spit') && !heard.includes('seed') && !heard.includes('swell')); assert.equal(of(st, 'hunter').length + of(st, 'mine').length + st.blobs.length, 0);
 });
 
-test('a charge met with the shield cracks the shell: for three seconds shots bite it, and then it is whole again', () => {
+test('a charge met with the shield cracks the shell: for four seconds shots bite it, and then it is whole again', () => {
   const { st, dark } = crown(); let open = 0;
   run(st, 14, { each: () => { facing(st, dark); if (cold(st, 'shell').mode === OPEN) return false; } });
   const shell = cold(st, 'shell'); assert.equal(shell.mode, OPEN, 'the shield never cracked it'); assert.equal(dark.mode, 'stun');
   assert.deepEqual(shoot(st, dark), ['spark']); assert.equal(shell.hp, 13); assert.equal(dark.hp, D.hp);
   run(st, 6, { each: () => { if (shell.mode !== OPEN) return false; open += DT; } });
-  assert.ok(open > 2.5 && open < 4, `it stayed cracked for ${open.toFixed(1)}s`); assert.deepEqual(shoot(st, dark), ['clank']);
+  assert.ok(open > 3.5 && open < 5, `it stayed cracked for ${open.toFixed(1)}s`); assert.deepEqual(shoot(st, dark), ['clank']);
 });
 
 test('one crack is worth half the shell and no more: half of it shot away, it is whole again and the Big Dark is up, and it takes a second charge met to have it off', () => {
@@ -267,6 +267,13 @@ test('with only the bars left it rattles them for a second and two hunters come 
   for (const h of of(st, 'hunter')) { assert.ok(!solidAt(st, h.x, h.y)); assert.ok(apart(h, dark) < 200, 'a guard came from somewhere else'); }
   run(st, 1); assert.notEqual(bars.mode, OPEN); st.events.length = 0; damageEnemy(st, bars, 5, bars.x, bars.y); assert.equal(bars.hp, 14); assert.deepEqual(names(st.events), ['clank']);
   of(st, 'hunter')[0].hp = 0; run(st, .2); assert.notEqual(bars.mode, OPEN, 'one guard still flies');
+});
+
+test('a guard that loses the ship behind the bark does not stay lost: within a few seconds it is back at the bars, and comes out in sight of the ship', () => {
+  const { st, dark } = crown({ off: ['shell', 'maw'] }); run(st, 8, { each: () => of(st, 'hunter').length < 2 }); const [guard, other] = of(st, 'hunter'); other.hp = 0;
+  sail(st, { x: 1162, y: 1007 }); const hid = { x: 990, y: 948 }; Object.assign(guard, hid, { vx: 0, vy: 0, mode: 'circle' });   // on top of a stump whose corner is between it and the ship: where a fight was seen to stall
+  let seen = 0; run(st, 8, { each: () => { if (los(st, guard.x, guard.y, st.ship.x, st.ship.y)) seen += DT; } });
+  assert.ok(guard.hp > 0); assert.ok(seen > 2, `in eight seconds it was in sight of the ship for ${seen.toFixed(1)}s`); assert.ok(apart(guard, dark) < 700);
 });
 
 test('both guards down, the bars hang open; half of them shot away, they shut, and it rattles for two more', () => {

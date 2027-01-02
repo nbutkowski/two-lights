@@ -18,14 +18,15 @@ const REEL = 4.5;                                     // how long it reels, bare
 // the shell: how long before the first charge, how long it rears, how late in that it stops watching the ship, how long and how fast it charges, from how far, how long between, how long a crack lasts
 // and how much of the shell one crack lets be shot away (half);
 // how far clear of the shield's edge it has to be before it will rear, and how squarely it has to meet the bark for that to count as head first (1 is dead square)
-const SHELL = { first: 1.6, rear: 1.05, aim: .3, charge: .75, speed: 500, from: 440, every: 2, crack: 3.2, share: 7, clear: .3, nose: .6 };
+const SHELL = { first: 1.6, rear: 1.05, aim: .3, charge: .75, speed: 500, from: 440, every: 2, crack: 4.2, share: 7, clear: .3, nose: .6 };
 // the maw: how long it swells, drags and stays shut, how hard it drags and from how far, how near the ship has to be for it to open and how far for it to shut again, how often it sows a mine, how many at most
 // and how many as it begins to swell;
 // how fast a ship is going in when it is being carried and not held, how long it has to be held before the lips part, how much of the maw one drag lets be shot away (half),
 // and how long a ship that is being carried in has to see a mine before it can be on it
 const MAW = { first: 2, swell: 1.1, drag: 4.2, shut: 2.6, pull: 330, reach: 700, near: 300, far: 340, seed: .9, mines: 4, first2: 2, carried: 45, hold: .4, share: 7, ahead: 1.1 };
-// the bars: how long it rattles them, how many guards, how long they hang open, how much of them can be shot away each time (half), and how often it spits while its guards fly
-const BARS = { first: 1, rattle: 1.05, guards: 2, open: 5.5, share: 7, spit: 4 };
+// the bars: how long it rattles them, how many guards, how long they hang open, how much of them can be shot away each time (half), how often it spits while its guards fly,
+// and how long a guard can be out of the ship's sight before it is called back
+const BARS = { first: 1, rattle: 1.05, guards: 2, open: 5.5, share: 7, spit: 4, lost: 2.5 };
 // bare: how often it throws a fan and of how many, how many wisps it keeps, and how much it takes in a breath before it steps into the dark, and how long before it will again
 const BARE = { spit: 2.1, fan: 5, wisps: 3, stung: 10, breath: 1.5, again: 5 };
 const SPIT = { glow: 1, speed: 190, spread: .3, life: 4.5 };   // its mouth glows this long before it spits
@@ -73,13 +74,23 @@ function shutMaw(e, dark) {
   if (dark.mode === 'gape') { dark.mode = ''; dark.cool = Math.max(dark.cool, .8); }
 }
 
+// the places guards come out from behind the bars: to either side of the way to the ship, the nearest to it first
+function* gaps(st, dark, ship) {
+  const at = Math.atan2(ship.y - dark.y, ship.x - dark.x);
+  for (let k = 0; k < 12; k++) {
+    const a = at + (k % 2 ? 1 : -1) * (1.1 + Math.floor(k / 2) * .45), x = dark.x + Math.cos(a) * (dark.r + 44), y = dark.y + Math.sin(a) * (dark.r + 44);
+    if (!solidAt(st, x, y)) yield { x, y };
+  }
+}
 // two guards from behind the bars, one to either side of the way to the ship
 function letOut(st, dark, ship) {
-  const at = Math.atan2(ship.y - dark.y, ship.x - dark.x);
-  for (let k = 0, out = 0; k < 12 && out < BARS.guards; k++) {
-    const a = at + (k % 2 ? 1 : -1) * (1.1 + Math.floor(k / 2) * .45), x = dark.x + Math.cos(a) * (dark.r + 44), y = dark.y + Math.sin(a) * (dark.r + 44);
-    if (solidAt(st, x, y)) continue;
-    Object.assign(spawnEnemy(st, 'hunter', x, y), { mode: 'circle', cool: rnd(1.2, 2.2), guards: dark.id }); out++;
+  let out = 0; for (const { x, y } of gaps(st, dark, ship)) { if (out++ >= BARS.guards) break; Object.assign(spawnEnemy(st, 'hunter', x, y), { mode: 'circle', cool: rnd(1.2, 2.2), guards: dark.id }); }
+}
+// a guard that has lost the ship behind the bark goes back to the bars, and comes out again where it can see it: the bars do not stay shut for a guard nobody can get at
+function callBack(st, dark, ship, dt) {
+  for (const g of guardsOf(st, dark)) {
+    g.lostT = los(st, g.x, g.y, ship.x, ship.y) ? 0 : (g.lostT || 0) + dt; if (g.lostT < BARS.lost) continue;
+    for (const at of gaps(st, dark, ship)) if (los(st, at.x, at.y, ship.x, ship.y)) { Object.assign(g, at, { vx: 0, vy: 0, mode: 'circle', cool: rnd(1.2, 2.2), lostT: 0 }); st.events.push({ e: 'blink', x: g.x, y: g.y }); break; }
   }
 }
 
@@ -137,7 +148,7 @@ const WORN = {
   // the bars are shut while a guard flies. With none left they hang open, until half of them is shot away or the Big Dark has had enough
   bars(st, e, dark, { dt, ship }) {
     if (e.mode === 'rattle') { e.modeT -= dt; e.mouth = .2; if (e.modeT <= 0) { letOut(st, dark, ship); e.mode = 'kept'; } }
-    else if (e.mode === 'kept') { if (!guardsOf(st, dark).length) { e.mode = OPEN; e.modeT = BARS.open; e.from = e.hp; st.events.push({ e: 'rattle', open: 1, x: e.x, y: e.y }); } }
+    else if (e.mode === 'kept') { callBack(st, dark, ship, dt); if (!guardsOf(st, dark).length) { e.mode = OPEN; e.modeT = BARS.open; e.from = e.hp; st.events.push({ e: 'rattle', open: 1, x: e.x, y: e.y }); } }
     else if (e.mode === OPEN) { e.modeT -= dt; if (e.modeT <= 0 || e.hp <= e.from - BARS.share) rattle(st, e); }
     else { e.cool -= dt; if (e.cool <= 0) rattle(st, e); }
   },
