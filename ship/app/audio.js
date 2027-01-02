@@ -56,6 +56,7 @@ export const audio = {
   maw() { this.tone(60, 1.2, 'sine', .07, 0, 140); this.noise(.8, .03, 200); },
   stump(job) { const f = { pull: 98, seed: 146.83, spit: 196 }[job] || 98; this.tone(f * 4, .5, 'sine', .05); this.tone(f * 6, .4, 'triangle', .02, .05); },   // a stump lit: the note its trumpet had, high and clear
   gasp() { this.noise(1.1, .05, 400); this.tone(70, 1.1, 'sine', .05, 0, 180); },   // the Siren Mother draws breath
+  cry() { [98, 146.83, 196].forEach(f => this.tone(f * 4, 1.1, 'sawtooth', .03, 0, f * 6)); this.noise(.9, .05, 1800); },   // a ring of her scream leaves her: her three notes at once, high and rising
   wail() { [196, 146.83, 98].forEach((f, i) => this.tone(f * 2, 1.6, 'sawtooth', .035, i * .5, f * .5)); this.noise(2.2, .04, 240); },   // and goes under: her three notes, one after another, each sliding down
   freed() { this.noise(.4, .06, 2200); [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, .7, 'sine', .05, i * .09)); },   // a cage gives, and the light in it rises
   sink() { this.tone(70, .12, 'sine', .035, 0, 45); },                                  // a shot gone into the cloak: nothing rings
