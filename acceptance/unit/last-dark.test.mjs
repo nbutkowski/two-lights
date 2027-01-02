@@ -252,6 +252,26 @@ test('spent, it leaves a heart: the lantern carried in and held there ends it, a
   sail(st, { x: dark.x, y: dark.y }); run(st, 4, { each: () => st.phase === 'play' }); assert.equal(st.phase, 'victory'); assert.equal(st.bossDead, true);
 });
 
+// the heart is open, with the ship well away from it
+function heartOpen(opts) {
+  const made = crown({ off: ['shell', 'maw', 'bars'], ...opts }), { st, dark } = made; dark.hp = 0; run(st, .1); assert.equal(dark.mode, 'heart');
+  sail(st, { x: dark.x, y: dark.y + 250 }); return made;
+}
+
+test('a shot that leaves fire in the heart ends nothing: from far off the crew cannot burn it out, with fire or with barbs', () => {
+  const { st, dark } = heartOpen(), d = apart(dark, st.ship);
+  st.bullets.push({ id: st.nextId++, x: st.ship.x, y: st.ship.y - d + dark.r + 40, vx: 0, vy: -580, life: 1, a: 0, k: 'flak', tier: 1, dmg: 1 });   // a Shale light, which sets what it strikes burning
+  run(st, .3); dark.barb = 3; dark.barbCt = 3;
+  run(st, 5, { each: () => st.phase === 'play' });
+  assert.equal(st.phase, 'play', 'the game ended with the lantern nowhere near the heart'); assert.equal(st.bossDead, false); assert.equal(dark.mode, 'heart');
+});
+
+test('what was burning it when its strength went does not burn on in the heart', () => {
+  const { st, dark } = crown({ off: ['shell', 'maw', 'bars'] }); dark.burn = 4; dark.barb = 4; dark.hp = 0; run(st, .1); assert.equal(dark.mode, 'heart');
+  sail(st, { x: dark.x, y: dark.y + 250 }); const heard = names(run(st, 3, { each: () => st.phase === 'play' }));
+  assert.equal(st.phase, 'play'); assert.ok(!heard.includes('ember'), 'embers still rose from the heart'); assert.ok(!(dark.burn > 0) && !(dark.barb > 0));
+});
+
 test('struck down with its cold things still on, it leaves the heart all the same, and they fall away', () => {
   const { st, dark } = crown(); dark.hp = 0; run(st, .2); assert.equal(dark.mode, 'heart'); assert.equal(colds(st).length, 0);
 });

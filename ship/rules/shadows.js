@@ -21,7 +21,7 @@ function shadowFalls(st, e, i) {
   if (e.hp <= 0 && ETYPES[e.type].cage) { freeLight(st, e); st.enemies.splice(i, 1); return true; }
   if (e.hp <= 0 && kindOf(e).heart && !e.heart) {
     // the last of its strength is gone, and what is left is a heart, and the heart is someone: the lantern has to be carried in
-    e.heart = 1; e.hp = 1; e.mode = 'heart'; e.heartT = 0; e.exposed = 0; e.roar = 1.1; e.tele = 0; e.cool = 2.5; e.vx = e.vy = 0; st.shake = 1; st.blobs.length = 0;
+    e.heart = 1; e.hp = 1; e.mode = 'heart'; e.heartT = 0; e.exposed = 0; e.burn = e.barb = 0; e.roar = 1.1; e.tele = 0; e.cool = 2.5; e.vx = e.vy = 0; st.shake = 1; st.blobs.length = 0;
     st.enemies.forEach(z => { if (z !== e && z.type !== 'hunter') z.hp = 0; });
     st.events.push({ e: 'bossheart', x: e.x, y: e.y }); cueStory(st, 'heart'); return true;
   }
@@ -50,7 +50,7 @@ function shadowFalls(st, e, i) {
 function shadowAilments(st, e, { dt }) {
   e.flash = Math.max(0, e.flash - dt); e.stun = Math.max(0, e.stun - dt); e.t += dt; e.wob += dt; e.mouth = Math.max(0, e.mouth - dt);
   e.slow = Math.max(0, e.slow - dt); e.burn = Math.max(0, e.burn - dt);
-  const shut = e.mode === 'hide' || cloaked(st, e);   // out of reach of fire and barbs
+  const shut = e.mode === 'hide' || e.heart || e.lurk || e.sink > .5 || cloaked(st, e);   // out of reach of fire and barbs: what a shot cannot touch, they cannot either
   if (e.burn > 0 && !shut) { e.hp -= dt * .9; if (Math.random() < dt * 6) st.events.push({ e: 'ember', x: e.x, y: e.y }); igniteNear(st, e.x, e.y, e.r, 1); }
   if (e.barb > 0) { e.barb -= dt; if (!shut && (!ETYPES[e.type].shell || e.crack > 0)) { e.hp -= (.45 + .3 * (e.barbCt || 1)) * dt; e.slow = Math.max(e.slow, .2); } }
   if (e.flare > 0) { e.flare -= dt; if (e.flare <= 0) { e.flare = 0; burst(st, e.x, e.y, 90 + 30 * (e.flareCt || 1), 2 + (e.flareCt || 1), null); st.events.push({ e: 'flareburst', x: e.x, y: e.y }); } }
