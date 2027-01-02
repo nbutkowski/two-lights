@@ -26,6 +26,7 @@ import { tvBegin } from './app/tv.js';
 // these need no introduction: they listen from the start
 import './app/messages.js';
 import './app/frame.js';
+import './app/slide-map.js';
 import './app/test-hook.js';
 
 audio.init();

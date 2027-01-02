@@ -3,6 +3,7 @@ import { TV } from '../../engine/device.js';
 import { TAU, clamp, dist } from '../../engine/math.js';
 import { cam, ctx, screen, shipScreen } from '../../engine/screen.js';
 import { CELL } from '../content/tuning.js';
+import { smallMap } from './small-map.js';
 
 const GUIDE_MS = 45000, REACHED = CELL * 1.4, GOLD = '255,214,130';
 export const guide = { on: false, kind: '', x: 0, y: 0, lv: null, since: 0 };
@@ -33,7 +34,7 @@ export function drawGuide({ v, now }) {
     const dx = sx - shipScreen.x, dy = sy - shipScreen.y, a = Math.atan2(dy, dx);
     const reach = Math.min(dx > 0 ? (x1 - shipScreen.x) / dx : dx < 0 ? (x0 - shipScreen.x) / dx : 1, dy > 0 ? (y1 - shipScreen.y) / dy : dy < 0 ? (y0 - shipScreen.y) / dy : 1);
     let ax = clamp(shipScreen.x + dx * reach, x0, x1), ay = clamp(shipScreen.y + dy * reach, y0, y1);
-    if (ax > screen.cssW - 176 * UI && ay < 136 * UI) ay = 136 * UI;
+    if (!smallMap.away && ax > screen.cssW - 176 * UI && ay < 136 * UI) ay = 136 * UI;
     const u = beat(now), push = Math.sin(u * Math.PI) * 7 * UI, s = 13 * UI;
     ctx.translate(ax + Math.cos(a) * push, ay + Math.sin(a) * push); ctx.rotate(a);
     ctx.shadowColor = `rgba(${GOLD},.9)`; ctx.shadowBlur = 14 * UI;

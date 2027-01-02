@@ -77,6 +77,7 @@ The word on the left is the one to use. Some of the code is older than the words
 **Crystal**: where the ship wakes after going dark, unless a lighthouse was lit since. In code: `checkpoint`, `cps`, and `cp` for where it will wake.
 **Beacon** and **door**: shoot the one to open the other. A **timed door** shuts again unless the ship gets through.
 
+**Small map**: what the ship has seen of the sea, in a corner. A player can slide it **away** to the side, and its **tab** brings it back. In code: `mini`, `smallMap`. _Avoid_: minimap.
 **Guide**: the gold arrow, and the ringing on the small map, that show the way to a door that just opened or to the next beacon it needs. In code: `guide`.
 
 ## The ship

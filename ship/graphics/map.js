@@ -6,6 +6,7 @@ import { GEMS } from '../content/gems.js';
 import { CELL, DOOR_CH, DOOR_GROUPS, FIREFLY, FREED_R } from '../content/tuning.js';
 import { $ } from '../../engine/dom.js';
 import { guide, pingGuide } from './guide.js';
+import { smallMap } from './small-map.js';
 
 export const mini = $('mini'), mctx = mini.getContext('2d');
 
@@ -59,6 +60,7 @@ let miniT = 0;
 
 export function drawMini(v) {
   // its own small canvas, so it need not be repainted with every frame
+  if (smallMap.away) { fogReveal(v.lv, v.ship.x, v.ship.y); return; }   // nobody sees it, but it goes on learning
   const nowM = performance.now(); if (nowM - miniT < (guide.on ? 80 : 120) && miniKey && miniKey.startsWith(v.lv.sea + ':')) { fogReveal(v.lv, v.ship.x, v.ship.y); return; } miniT = nowM;
   const lv = v.lv, M = TV ? 2.2 : 1, px = Math.min(150 * M / lv.cols, 110 * M / lv.rows), w = Math.ceil(lv.cols * px), h = Math.ceil(lv.rows * px);
   if (mini.width !== w * 2 || mini.height !== h * 2) { mini.width = w * 2; mini.height = h * 2; mini.style.width = w + 'px'; mini.style.height = h + 'px'; }

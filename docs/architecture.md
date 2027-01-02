@@ -62,6 +62,7 @@ Everything is a native ES module, so there is still no build step. The page list
 | what a guest is told | `ship/rules/snapshot.js`: `snapshot()`, `guestView()`, `hostView()` |
 | how it gets there | `engine/net.js`: `send()` for what must arrive, `sendNewest()` for what is soon out of date |
 | controls | `engine/stick.js`, `myInput()` |
+| the small map | what is on it, `drawMini()`; sliding it away, `ship/app/slide-map.js` |
 | joining and messages | `engine/net.js`, `onMessage()` |
 | how much time a picture stands for | `evenClock()` in `engine/clock.js` |
 | the TV | `ship/app/tv.js`: `tvStart()`, `tvSync()` |
