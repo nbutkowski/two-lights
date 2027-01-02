@@ -11,6 +11,7 @@ import { parseLevel } from '../rules/sea.js';
 import { dropGem, fitGem, setStation, unfitGem } from '../rules/stations.js';
 import { sceneNext, sceneSkip } from '../rules/story.js';
 import { audio } from './audio.js';
+import { giveLog, takeTvLog } from './debug-log.js';
 import { handleEvents } from './events.js';
 import { applyCommand, setSail, startGame } from './flow.js';
 import { setConn, voiceButton } from './hud.js';
@@ -141,11 +142,12 @@ const TV_COMMANDS = {
   lobby() { if (session.running) tvLobby(); },
   music() { audio.toggleMusic(); },
   sound() { audio.toggle(); },
+  log(d, who) { giveLog(who); },
 };
 
 function obey(d, who) {
   if (Object.hasOwn(COMMANDS, d.c)) COMMANDS[d.c](d, who);
-  else if (net.role === 'tv' && Object.hasOwn(TV_COMMANDS, d.c)) TV_COMMANDS[d.c](d);
+  else if (net.role === 'tv' && Object.hasOwn(TV_COMMANDS, d.c)) TV_COMMANDS[d.c](d, who);
   else applyCommand(d.c);
 }
 
@@ -161,13 +163,14 @@ const NEWS = {
   lobby(d) { if (session.running) ctrlToLobby(d); else ctrlLobbyRender(d); },
   go() { begin('ctrl'); },
   save(d) { writeSave(d.d); },
+  log(d) { takeTvLog(d); },
   ev(d) { if (session.remote && Array.isArray(d.ev)) handleEvents(d.ev); },
   s(d) { if (session.remote) askWhatWasMissed(session.remote, d.n); const snap = session.remote && makeWhole(session.remote.last, d); if (snap) takeSnapshot(session.remote.last = snap); },
 };
 
 function begin(mode) { if (!session.running) { startGame(mode); show('s-howto'); } }
 
-function askWhatWasMissed(remote, n) { if (missedAPart(remote.n, n)) net.send({ t: 'cmd', c: 'whole' }); remote.n = n; }
+function askWhatWasMissed(remote, n) { if (missedAPart(remote.n, n)) net.send({ t: 'cmd', c: 'whole' }); if (remote.n) remote.missed += Math.max(0, n - remote.n - 1); remote.n = n; }
 
 function takeSnapshot(d) {
   if (d.ak) session.hand.heard(d.ak, performance.now());

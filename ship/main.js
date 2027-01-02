@@ -10,6 +10,7 @@ import { VIEW_W } from './content/tuning.js';
 import { fitGem } from './rules/stations.js';
 import { render } from './graphics/render.js';
 import { audio } from './app/audio.js';
+import { askTvLog, startLog } from './app/debug-log.js';
 import { applyCommand, setSail } from './app/flow.js';
 import { howto, leaveHowto } from './app/howto.js';
 import { setConn } from './app/hud.js';
@@ -30,6 +31,7 @@ import './app/slide-map.js';
 import './app/test-hook.js';
 
 audio.init();
+startLog();
 // any tap anywhere is a chance to start or restart the sound; so is the page coming back to the front
 document.addEventListener('pointerdown', () => audio.ensure(), { capture: true, passive: true });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') audio.rest(); else { audio.wake(); if (audio.sil && audio.unmuted) { try { const p = audio.sil.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {} } } });
@@ -70,7 +72,7 @@ try { quality.cool = localStorage.getItem('ls-cool') === '1'; if (localStorage.g
 optLabels();
 $('btn-music').onclick = () => { if (device.mode === 'ctrl') { net.send({ t: 'cmd', c: 'music' }); toast('Music switched on the TV', 1600); } else audio.toggleMusic(); };
 $('btn-voice').onclick = () => { if (!voice.on) stats.send('/voice/on', '', true); voice.toggle(); };
-$('btn-menu').onclick = () => { if (!session.running) return; show('s-menu'); if (isRemote()) net.send({ t: 'cmd', c: 'pause' }); };
+$('btn-menu').onclick = () => { if (!session.running) return; show('s-menu'); askTvLog(); if (isRemote()) net.send({ t: 'cmd', c: 'pause' }); };
 $('btn-resume').onclick = () => { hideScreens(); if (isRemote()) net.send({ t: 'cmd', c: 'resume' }); };
 $('btn-restart').onclick = () => { hideScreens(); if (isRemote()) { net.send({ t: 'cmd', c: 'restart' }); net.send({ t: 'cmd', c: 'resume' }); } else applyCommand('restart'); };
 $('btn-skip').onclick = () => { hideScreens(); if (isRemote()) { net.send({ t: 'cmd', c: 'skip' }); net.send({ t: 'cmd', c: 'resume' }); } else applyCommand('skip'); };

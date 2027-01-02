@@ -16,6 +16,8 @@ export function playoutClock() {
       if (lag !== null && Math.abs(now - at - lag) > ANOTHER) { lags = []; lag = null; }
       newest = at; if (lag === null) { lag = now - at; last = now; }
     },
+    // how many ms the picture at `now` is behind the newest snapshot
+    behind(now) { return lag === null ? 0 : Math.max(0, newest - (now - lag)); },
     // the moment in the host's time to draw at `now`. Never past the newest snapshot: with nothing new, the picture stands, and goes on from there
     when(now) {
       if (lag === null) return 0;

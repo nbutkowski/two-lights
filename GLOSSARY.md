@@ -29,6 +29,7 @@ The word on the left is the one to use. Some of the code is older than the words
 
 ## The code
 
+**Debug log**: what a device has been doing lately, in lines of text a player can copy. Only with `?debug` in the address. In code: `makeLog()`. Not a journey's **log**.
 **Engine**: what any game can use, in `engine/`. It knows no game.
 **Content**, **rules**, **graphics**, **app**: the four layers of Lantern Ship. What there is, what happens, what it looks like, and what this device has to do with it.
 **Mind**: what a shadow does with itself. In code: `MINDS`. _Avoid_: AI.

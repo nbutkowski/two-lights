@@ -312,6 +312,12 @@
   #tv-qr { width: 300px; height: 300px; padding: 14px; box-sizing: content-box; background: #f6efe0; border-radius: 2px; }
   #tv-qr svg { width: 100%; height: 100%; display: block; }
 
+  /* with ?debug: pictures a second and the trip to the other phone. While a screen is open, a tap copies the log */
+  #debug-line { position: fixed; left: 0; top: 50%; z-index: 30; padding: 5px 7px; border: 0; background: rgba(0,0,0,.6); color: #cfe; font: 11px/1.3 ui-monospace, Menlo, monospace; text-align: left; white-space: pre; pointer-events: none; }
+  #debug-line[hidden] { display: none; }
+  body.screen-open #debug-line { pointer-events: auto; }
+  body.tv #debug-line { font-size: 20px; }
+
   /* the controller */
   body.ctrl #mini, body.ctrl #btn-map, body.ctrl #sub, body.ctrl #btn-voice, body.ctrl #btn-sound { display: none !important; }
   @media (orientation: landscape) and (max-height: 560px) {
@@ -329,6 +335,8 @@
 <link rel="modulepreload" href="../engine/clock.js">
 <link rel="modulepreload" href="../engine/device.js">
 <link rel="modulepreload" href="../engine/dom.js">
+<link rel="modulepreload" href="../engine/link-report.js">
+<link rel="modulepreload" href="../engine/log.js">
 <link rel="modulepreload" href="../engine/math.js">
 <link rel="modulepreload" href="../engine/music.js">
 <link rel="modulepreload" href="../engine/net.js">
@@ -341,6 +349,7 @@
 <link rel="modulepreload" href="app/ahead.js">
 <link rel="modulepreload" href="app/audio.js">
 <link rel="modulepreload" href="app/counts.js">
+<link rel="modulepreload" href="app/debug-log.js">
 <link rel="modulepreload" href="app/endings.js">
 <link rel="modulepreload" href="app/events.js">
 <link rel="modulepreload" href="app/flow.js">
@@ -350,6 +359,7 @@
 <link rel="modulepreload" href="app/hud.js">
 <link rel="modulepreload" href="app/input.js">
 <link rel="modulepreload" href="app/leave.js">
+<link rel="modulepreload" href="app/log-words.js">
 <link rel="modulepreload" href="app/messages.js">
 <link rel="modulepreload" href="app/mood.js">
 <link rel="modulepreload" href="app/parts.js">
@@ -508,6 +518,8 @@
       <span>Shield</span></button>
   </nav>
 
+  <button id="debug-line" aria-label="Copy the debug log" hidden></button>
+
   <!-- Title -->
   <section id="s-title" class="screen">
     <svg class="logo" viewBox="0 0 170 120" aria-hidden="true">
@@ -626,7 +638,7 @@
     <button class="btn ghost" id="btn-refit">Refit gems</button>
     <button class="btn ghost" id="btn-restart">Restart this cave</button>
     <button class="btn ghost" id="btn-skip">Skip this cave</button>
-    <div class="opts"><button class="btn ghost small" id="btn-music">Music: on</button><button class="btn ghost small" id="btn-steer">Steering: thumbstick</button><button class="btn ghost small" id="btn-cool">Picture: smooth</button></div>
+    <div class="opts"><button class="btn ghost small" id="btn-music">Music: on</button><button class="btn ghost small" id="btn-steer">Steering: thumbstick</button><button class="btn ghost small" id="btn-cool">Picture: smooth</button><button class="btn ghost small" id="btn-log" hidden>Copy log</button></div>
     <div class="spacer"></div>
     <button class="btn ghost small" id="btn-leave">Leave game</button>
   </section>

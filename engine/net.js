@@ -1,6 +1,7 @@
 /* Phone to phone, or phones to a TV, over WebRTC. PeerJS introduces them; nothing passes through a server of ours.
    This knows seats and messages, not what the messages mean: a game sets net.prefix and fills in net.on. */
 
+import { readLink } from './link-report.js';
 import { BEAT_MS, QUIET_MS, placeFor } from './seats.js';
 
 // A flat battery or a lost signal says no goodbye: the link turns "disconnected", and PeerJS waits for "failed", which can take minutes. A link that has
@@ -115,6 +116,8 @@ export const net = {
   },
   // the link is up, and for a while nothing has come: the other page is not in front, its phone is asleep or dead, or the network is stuck
   quiet(i = 0) { const c = this.links()[i], now = Date.now(); return !!(c && c.open) && now - this.beatAt <= 2 * BEAT_MS && now - c.heardAt > QUIET_MS; },
+  // how the link at place i is doing, or null while there is none
+  async report(i = 0) { const c = this.links()[i], pc = c && c.open && c.peerConnection; return pc ? readLink(await pc.getStats()) : null; },
   links() { return this.role === 'tv' ? this.conns : [this.conn]; },
   send(msg) { this.links().forEach(c => say(c, msg)); },   // arrives, and in order
   sendNewest(msg) { const d = { ...msg, n: ++this.count }; this.links().forEach(c => sayNewest(c, d)); return d.n; },   // arrives soon or not at all: say it again if it matters. Gives its number
